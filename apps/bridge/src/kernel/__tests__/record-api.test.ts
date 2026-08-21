@@ -157,6 +157,42 @@ describe("record API", () => {
     expect(getRecord(db, def.name, "after", owner).data.priority).toBe(2);
   });
 
+  it("allows inForm:false fields on StructureNode create but not update", () => {
+    db.exec(`
+      CREATE TABLE structure_nodes (
+        id TEXT PRIMARY KEY, parent_id TEXT, label TEXT NOT NULL, icon TEXT NOT NULL,
+        segment TEXT NOT NULL, kind TEXT NOT NULL, object_type TEXT, right_sidebar TEXT,
+        agent_id TEXT, built_in INTEGER NOT NULL DEFAULT 0,
+        sort_order INTEGER NOT NULL DEFAULT 0, tabs_json TEXT
+      )
+    `);
+    createRecord(
+      db,
+      "StructureNode",
+      {
+        id: "entropia",
+        label: "Entropia",
+        icon: "sparkles",
+        segment: "entropia",
+        kind: "placeholder",
+        sort_order: 80,
+      },
+      owner
+    );
+    expect(getRecord(db, "StructureNode", "entropia", owner).data.sort_order).toBe(
+      80
+    );
+    expect(() =>
+      updateRecord(
+        db,
+        "StructureNode",
+        "entropia",
+        { sort_order: 1 },
+        owner
+      )
+    ).toThrow(/Sort order is read-only/);
+  });
+
   it("propagates Structure mutation events", () => {
     db.exec(`
       CREATE TABLE structure_nodes (

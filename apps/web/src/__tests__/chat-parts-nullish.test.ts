@@ -87,6 +87,19 @@ describe("chat-parts nullish hardening (#471)", () => {
     ]);
   });
 
+  it("todosFromArgs accepts Bridge normalizeTodoItems aliases (text/list/name)", () => {
+    expect(
+      todosFromArgs({
+        list: [{ text: "Port calculator", state: "in_progress", name: "ignored" }],
+      })
+    ).toEqual([{ content: "Port calculator", status: "in_progress" }]);
+    expect(
+      todosFromArgs({
+        tasks: [{ name: "Scaffold plugin", status: "pending" }],
+      })
+    ).toEqual([{ content: "Scaffold plugin", status: "pending" }]);
+  });
+
   it("partsToPlainText skips nullish parts/todo rows", () => {
     const parts = [
       undefined,

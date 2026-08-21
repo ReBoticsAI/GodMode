@@ -113,6 +113,9 @@ export function createStructureNodeRecord(
           : data.right_sidebar == null || data.right_sidebar === ""
             ? null
             : String(data.right_sidebar),
+      ...(data.sort_order !== undefined
+        ? { sortOrder: Number(data.sort_order) }
+        : {}),
     });
     return nodeToRecord(node);
   } catch (err) {

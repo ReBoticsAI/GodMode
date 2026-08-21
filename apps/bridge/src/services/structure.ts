@@ -224,6 +224,8 @@ export function createNode(
     kind?: string;
     objectType?: string | null;
     rightSidebar?: string | null;
+    /** Explicit sidebar order. When omitted, appends after siblings. */
+    sortOrder?: number;
   }
 ): StructureNode {
   if (!isValidSlug(input.id)) {
@@ -258,11 +260,13 @@ export function createNode(
   const rightSidebar = normalizeRightSidebarInput(input.rightSidebar);
 
   const sortOrder =
-    ((db
-      .prepare(
-        `SELECT COALESCE(MAX(sort_order), -1) AS m FROM structure_nodes WHERE parent_id IS ?`
-      )
-      .get(parentId) as { m: number }).m ?? -1) + 1;
+    input.sortOrder != null && Number.isFinite(Number(input.sortOrder))
+      ? Math.trunc(Number(input.sortOrder))
+      : ((db
+          .prepare(
+            `SELECT COALESCE(MAX(sort_order), -1) AS m FROM structure_nodes WHERE parent_id IS ?`
+          )
+          .get(parentId) as { m: number }).m ?? -1) + 1;
 
   db.prepare(
     `INSERT INTO structure_nodes

@@ -452,10 +452,17 @@ function validateRecordData(
     if (field.secret) {
       throw new KernelError(400, `${field.label} cannot be written through Record API`);
     }
-    if (field.fieldType === "ReadOnly" || field.inForm === false) {
+    if (field.fieldType === "ReadOnly") {
       if (name === "id" && mode === "create") clean[name] = value;
       else throw new KernelError(400, `${field.label} is read-only`);
       continue;
+    }
+    // inForm:false hides the field from UI forms. Programmatic create
+    // (plugin manifest records, Intelligence, migrations) may still set it.
+    // Updates stay blocked so clients cannot overwrite server-managed columns
+    // through the Record form API.
+    if (field.inForm === false && mode === "update") {
+      throw new KernelError(400, `${field.label} is read-only`);
     }
     if (value != null) {
       if (field.fieldType === "Int" && !Number.isInteger(value)) {

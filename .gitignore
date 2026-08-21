@@ -133,3 +133,6 @@ Thumbs.db
 
 # Local Intelligence plugin scaffolds (not part of OSS core)
 /plugins/
+
+# Local reference copies (not part of OSS core)
+/reference/entropia/

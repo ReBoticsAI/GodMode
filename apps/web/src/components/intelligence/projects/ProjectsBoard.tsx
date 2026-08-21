@@ -2317,11 +2317,12 @@ export function ProjectsBoard({
       : fetchAiProjects(scope.agentId);
     req
       .then((r) => {
-        setColumns(r.columns);
-        setCards(r.cards);
+        setColumns(Array.isArray(r.columns) ? r.columns : []);
+        setCards(Array.isArray(r.cards) ? r.cards : []);
         setEditing((prev) => {
           if (!prev) return null;
-          return r.cards.find((c) => c.id === prev.id) ?? prev;
+          const nextCards = Array.isArray(r.cards) ? r.cards : [];
+          return nextCards.find((c) => c.id === prev.id) ?? prev;
         });
       })
       .catch((err) => {

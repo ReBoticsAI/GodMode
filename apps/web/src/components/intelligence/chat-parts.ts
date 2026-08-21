@@ -192,10 +192,17 @@ export function isTodoTool(name: string): boolean {
   return name === "todo_write" || name === "update_todos" || name === "write_todos";
 }
 
-/** Coerce arbitrary tool args into a todo list (incl. one level of nested subtasks). */
+/** Coerce arbitrary tool args into a todo list (incl. one level of nested subtasks).
+ * Keep aliases in sync with Bridge `normalizeTodoItems` so Kanban cards and the
+ * in-chat checklist stay aligned when models use `text`/`list`/`name`/etc.
+ */
 export function todosFromArgs(args: Record<string, unknown>): TodoItem[] {
-  const raw = (args.todos ?? args.items ?? args.tasks) as unknown;
-  if (!Array.isArray(raw)) return [];
+  const raw =
+    (Array.isArray(args.todos) && args.todos) ||
+    (Array.isArray(args.tasks) && args.tasks) ||
+    (Array.isArray(args.items) && args.items) ||
+    (Array.isArray(args.list) && args.list) ||
+    [];
   const parseOne = (t: unknown): TodoItem | null => {
     if (typeof t === "string") {
       const content = t.trim();
@@ -203,13 +210,16 @@ export function todosFromArgs(args: Record<string, unknown>): TodoItem[] {
     }
     if (!t || typeof t !== "object") return null;
     const o = t as Record<string, unknown>;
-    const content = String(o.content ?? o.title ?? o.task ?? "").trim();
+    const content = String(
+      o.content ?? o.text ?? o.title ?? o.task ?? o.name ?? o.description ?? ""
+    ).trim();
     if (!content) return null;
-    const status = String(o.status ?? "pending") as TodoStatus;
+    const status = String(o.status ?? o.state ?? "pending") as TodoStatus;
     const childRaw =
       (Array.isArray(o.subtasks) && o.subtasks) ||
       (Array.isArray(o.children) && o.children) ||
       (Array.isArray(o.steps) && o.steps) ||
+      (Array.isArray(o.subTasks) && o.subTasks) ||
       null;
     const subtasks = childRaw
       ? childRaw.map(parseOne).filter((x): x is TodoItem => x != null)

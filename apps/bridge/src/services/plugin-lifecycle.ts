@@ -110,11 +110,33 @@ export function prepareHostPackageLinks(pluginRoot: string): void {
   fs.mkdirSync(packageDir, { recursive: true });
 
   for (const name of HOST_LINKED_PACKAGES) {
-    let resolvedPackage: string;
+    let resolvedPackage: string | null = null;
     try {
-      resolvedPackage = path.dirname(hostRequire.resolve(`@godmode/${name}/package.json`));
+      resolvedPackage = path.dirname(
+        hostRequire.resolve(`@godmode/${name}/package.json`)
+      );
     } catch {
-      console.warn(`[plugins] host package @godmode/${name} not resolvable; skip link for ${root}`);
+      try {
+        // Fallback when package.json is not in exports (older host packages).
+        const entry = hostRequire.resolve(`@godmode/${name}`);
+        let dir = path.dirname(entry);
+        for (let i = 0; i < 6; i++) {
+          if (fs.existsSync(path.join(dir, "package.json"))) {
+            resolvedPackage = dir;
+            break;
+          }
+          const parent = path.dirname(dir);
+          if (parent === dir) break;
+          dir = parent;
+        }
+      } catch {
+        resolvedPackage = null;
+      }
+    }
+    if (!resolvedPackage) {
+      console.warn(
+        `[plugins] host package @godmode/${name} not resolvable; skip link for ${root}`
+      );
       continue;
     }
     if (!fs.existsSync(path.join(resolvedPackage, "dist", "index.js"))) continue;

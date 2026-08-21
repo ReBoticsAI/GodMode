@@ -197,7 +197,10 @@ import { getTenantDb } from "../tenant-registry.js";
 import { getShareBroker, broadcastCardActivity } from "../ws-broker.js";
 import { createRecord, KernelError } from "../kernel/record-api.js";
 import type { OperationContext } from "../kernel/adapter-registry.js";
-import { ensureAgentProject } from "../services/user-productivity.js";
+import {
+  ensureAgentProject,
+  parseBoardColumns,
+} from "../services/user-productivity.js";
 import { summarizeRunCardTitle } from "../services/run-card-title.js";
 import {
   beginActiveWorkRunCard,
@@ -2490,6 +2493,12 @@ export function createAiRouter(
         send("error", {
           error: "Chat turn was cancelled before it finished.",
         });
+      } else {
+        // Socket already gone (Bridge restart, proxy idle, tab close). Log so
+        // local dogfood can tie "stream ended" to a server-side abort reason.
+        console.warn(
+          `[ai-chat] turn aborted after transport close chat=${activeChatId} work=${work.requestId}`
+        );
       }
       if (!keepRunning) {
         markChatTurnIdle(workDb, activeChatId);
@@ -2701,18 +2710,35 @@ export function createAiRouter(
 
   router.get("/projects", (req, res) => {
     const agentId = String(req.query.agentId ?? "intelligence");
-    ensureAgentProject(agentId, tdb(req));
-    const projects = tdb(req)
+    const db = tdb(req);
+    const primaryId = ensureAgentProject(agentId, db);
+    const projects = db
       .prepare(`SELECT * FROM ai_projects WHERE agent_id = ? ORDER BY updated_at DESC`)
-      .all(agentId) as Array<{ id: string }>;
+      .all(agentId) as Array<{
+      id: string;
+      columns_json: string | null;
+    }>;
     const projectIds = projects.map((p) => p.id);
-    // Columns are the shared canonical set; cards are scoped to the agent's projects.
-    const columns = tdb(req)
-      .prepare(`SELECT * FROM ai_project_columns ORDER BY sort_order ASC`)
-      .all();
+    // Prefer columns_json (same source as TaskCard moves / user boards). The
+    // shared ai_project_columns table is keyed by lane id only, so agent and
+    // personal boards race on project_id and can leave the UI with empty or
+    // mismatched columns after Active Work / todo_write.
+    const primary =
+      projects.find((p) => p.id === primaryId) ?? projects[0] ?? null;
+    const columnDefs = primary
+      ? parseBoardColumns(primary.columns_json).filter((c) => !c.hidden)
+      : [];
+    const columns = columnDefs.map((c) => ({
+      id: c.id,
+      project_id: primaryId,
+      name: c.name,
+      sort_order: c.sort_order,
+      hidden: Boolean(c.hidden),
+      wip_limit: c.wip_limit ?? null,
+    }));
     const placeholders = projectIds.map(() => "?").join(",") || "''";
     const cards = projectIds.length
-      ? tdb(req)
+      ? db
           .prepare(
             `SELECT * FROM ai_project_cards WHERE project_id IN (${placeholders}) ORDER BY sort_order ASC`
           )

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "tsc",
-    "dev": "tsx watch src/index.ts",
+    "dev": "tsx watch --exclude ../../plugins/** --exclude ../../tenant-workspaces/** --exclude ../../reference/** src/index.ts",
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test:awaiting": "tsx src/services/__tests__/card-awaiting.test.ts"
