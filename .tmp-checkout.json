@@ -1,0 +1,1 @@
+﻿{"listingId":"dcba2f61-af67-4289-b2a7-d5c36e8c9e27","successUrl":"http://127.0.0.1:5173/marketplace?paid=1&session_id={CHECKOUT_SESSION_ID}&tab=community","cancelUrl":"http://127.0.0.1:5173/marketplace?canceled=1&tab=community","tosAccepted":true}

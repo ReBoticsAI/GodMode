@@ -1,0 +1,3 @@
+{
+  "query": "query { repository(owner: \"ReBoticsAI\", name: \"GodMode\") { issue(number: 596) { projectItems(first: 5) { nodes { id } } } } }"
+}

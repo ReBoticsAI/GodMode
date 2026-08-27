@@ -1,0 +1,17 @@
+=== In progress (0) ===
+=== Ready (0) ===
+=== Waiting Deploy (0) ===
+=== tracked ===
+#396 NOT IN LIST(limit)
+#172 Backlog | Design: path to Cursor-Cloud-like VM-grade coding isolation
+#591 NOT IN LIST(limit)
+#592 NOT IN LIST(limit)
+#173 Backlog | Decide: non-HTTP egress (SSH/git) for SaaS coding isolation
+#181 Backlog | Dedicated Layer 4 build worker pool (horizontal scale)
+#78 Backlog | Optional Hub scale storage (external Postgres for core)
+#68 Backlog | Polish Admin / staff Support inbox flows
+#636 NOT IN LIST(limit)
+#638 NOT IN LIST(limit)
+#588 NOT IN LIST(limit)
+#635 NOT IN LIST(limit)
+#538 NOT IN LIST(limit)

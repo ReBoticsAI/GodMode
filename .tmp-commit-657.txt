@@ -1,0 +1,3 @@
+Emit structure_changed after plugin install and uninstall.
+
+Plugin Structure seeds often use raw SQL and skip kernel StructureNode CRUD, so the sidebar stayed stale until a hard refresh. Broadcast once from plugin lifecycle so the web client reloads live (#657).

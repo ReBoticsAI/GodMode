@@ -1,0 +1,62 @@
+const runOnce = async (forceFresh: boolean): Promise<string> => {
+      const { agent: sdkAgent, continued } = await resolveCursorSdkAgent({
+        chatKey,
+        apiKey,
+        cwd,
+        fingerprint,
+        modelId,
+        modelParams,
+        mode: sdkMode,
+        mcpServers,
+        sandboxEnabled,
+        suppressProjectSettingSources: bridgeHostsMcp,
+        forceFresh,
+      });
+      const prompt = buildPrompt(req, {
+        includeTranscript: shouldIncludeTranscriptAppendix(continued),
+      });
+      const modelSelection = modelParams?.length
+        ? { id: modelId, params: modelParams }
+        : { id: modelId };
+      const run = await sdkAgent.send(prompt, {
+        model: modelSelection,
+        mode: sdkMode,
+        ...(mcpServers !== undefined ? { mcpServers } : {}),
+        local: { customTools },
+      });
+
+      let streamed = "";
+      for await (const event of run.stream()) {
+        if (req.abortSignal?.aborted) {
+          await run.cancel();
+          throw new DOMException("Aborted", "AbortError");
+        }
+        if (event.type === "assistant") {
+          for (const block of event.message.content) {
+            if (block.type === "text" && block.text) {
+              streamed += block.text;
+              req.onToken?.(block.text);
+            }
+          }
+        } else if (event.type === "thinking" && event.text) {
+          req.onReasoning?.(event.text);
+        }
+      }
+
+      const result = await run.wait();
+      if (result.status === "error") {
+        const detailParts: string[] = [];
+        const runErr = result.error;
+        if (runErr?.message?.trim()) detailParts.push(runErr.message.trim());
+        if (runErr?.code?.trim()) detailParts.push(`code=${runErr.code.trim()}`);
+        if (typeof result.result === "string" && result.result.trim()) {
+          detailParts.push(result.result.trim());
+        }
+        try {
+          console.error(
+            "[cursor_cloud] agent run error",
+            JSON.stringify(result, (_k, v) =>
+              typeof v === "string" && v.length > 2000 ? `${v.slice(0, 2000)}â€¦` : v
+            )
+          );
+      

@@ -1,0 +1,1367 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Entropia Crafting Profitability Calculator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a;
+            color: #e2e8f0;
+        }
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+        .input-group {
+            @apply flex flex-col sm:flex-row items-center space-y-2 sm:space-y-0 sm:space-x-4;
+        }
+        .dropdown {
+            position: absolute;
+            z-index: 10;
+            background-color: #1e293b;
+            border-radius: 0.5rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            max-height: 200px;
+            overflow-y: auto;
+            width: 100%;
+            top: 100%;
+        }
+        .dropdown-item {
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .dropdown-item:hover {
+            background-color: #334155;
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+    <div class="max-w-4xl mx-auto bg-slate-800 p-6 sm:p-8 rounded-xl shadow-lg border border-slate-700">
+        <h1 class="text-3xl sm:text-4xl font-bold text-center text-orange-400 mb-6 sm:mb-8">Crafting Profitability Calculator</h1>
+        <p class="text-center text-slate-400 mb-8">Enter your item's crafting details below to calculate profitability and the breakeven point.</p>
+        
+        <!-- File Operations Section -->
+        <div class="mb-8 p-4 bg-slate-700 rounded-lg border border-slate-600">
+            <h2 class="text-lg font-bold text-slate-300 mb-4 text-center">File Operations</h2>
+            <div class="flex justify-center mb-4">
+                <button id="load-file-btn" class="bg-purple-500 hover:bg-purple-600 text-white text-lg font-bold py-3 px-8 rounded-full transition duration-300 transform hover:scale-105 shadow-xl">
+                    📂 Load .log File
+                </button>
+            </div>
+            <div id="file-status" class="text-center text-slate-400 text-sm">
+                No file loaded - Create your first session or load an existing .log file
+            </div>
+        </div>
+        
+        <!-- Blueprint Management Section -->
+        <div class="space-y-4 mb-8 p-4 bg-slate-700 rounded-lg border border-slate-600">
+            <h2 class="text-lg font-bold text-slate-300 mb-4">Blueprint Management</h2>
+            
+            <!-- Load Existing Blueprint -->
+            <div class="flex flex-col">
+                <label for="blueprint_dropdown_select" class="text-sm font-semibold text-slate-400 mb-2">Load Existing Blueprint</label>
+                <select id="blueprint_dropdown_select" class="block w-full rounded-md bg-slate-600 border-transparent focus:border-orange-500 focus:ring-0 text-white p-3">
+                    <option value="">-- Select a saved blueprint --</option>
+                </select>
+                </div>
+            
+            <!-- New Blueprint Name -->
+            <div class="flex flex-col">
+                <label for="new_blueprint_name" class="text-sm font-semibold text-slate-400 mb-2">New Blueprint Name (for saving sessions)</label>
+                <input type="text" id="new_blueprint_name" placeholder="e.g., Basic Filter v2" class="block w-full rounded-md bg-slate-600 border-transparent focus:border-orange-500 focus:ring-0 text-white p-3">
+            </div>
+            
+            <div class="flex justify-center">
+                <button id="load_blueprint_btn" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-6 rounded-full transition duration-300 transform hover:scale-105 shadow-md">
+                    📋 Load Selected Blueprint
+            </button>
+            </div>
+            <div id="blueprint-status" class="text-center text-slate-400 text-sm">
+                Select a blueprint above to load its settings and materials
+            </div>
+        </div>
+
+        <!-- Item Type Selector -->
+        <div class="mb-6 p-4 bg-slate-700 rounded-lg border border-slate-600">
+            <label class="text-sm font-semibold text-slate-400 mb-3 block">Item Type</label>
+            <div class="flex space-x-8 justify-center">
+                <div class="flex items-center">
+                    <input type="radio" id="item_type_stackable" name="item_type" value="stackable" class="text-orange-500 focus:ring-orange-500" checked>
+                    <label for="item_type_stackable" class="ml-2 text-sm text-slate-300">Stackable</label>
+                </div>
+                <div class="flex items-center">
+                    <input type="radio" id="item_type_single" name="item_type" value="single" class="text-orange-500 focus:ring-orange-500">
+                    <label for="item_type_single" class="ml-2 text-sm text-slate-300">Single Item</label>
+                </div>
+            </div>
+            <div class="text-xs text-slate-400 mt-2 text-center">
+                Stackable: Basic Filters, Dampners | Single Item: Tools, Weapons, AP-30 Acid
+            </div>
+            <div class="flex items-center justify-center mt-4 gap-2">
+                <input type="checkbox" id="use_residue" class="text-orange-500 focus:ring-orange-500 rounded">
+                <label for="use_residue" class="text-sm text-slate-300">Use residue (single / Limited items only)</label>
+            </div>
+        </div>
+
+        <!-- General Inputs -->
+        <div class="space-y-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div class="flex flex-col">
+                    <label for="blueprint_cost" class="text-sm font-semibold text-slate-400">Blueprint Cost (PED per click)</label>
+                    <input type="number" id="blueprint_cost" value="0" class="mt-1 block w-full rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="0.01">
+                </div>
+                <div class="flex flex-col">
+                    <label for="final_product_tt" class="text-sm font-semibold text-slate-400">Final Product TT Value (PED per unit)</label>
+                    <input type="number" id="final_product_tt" value="0.01" class="mt-1 block w-full rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="0.01">
+                </div>
+                <div class="flex flex-col">
+                    <label for="current_markup" class="text-sm font-semibold text-slate-400">Current Market Markup (%)</label>
+                    <input type="number" id="current_markup" value="105" class="mt-1 block w-full rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="1">
+                </div>
+                <div class="flex flex-col">
+                    <label for="success_rate" class="text-sm font-semibold text-slate-400">Terminal Success Chance % (not-fail)</label>
+                    <input type="number" id="success_rate" value="95" class="mt-1 block w-full rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="1">
+                </div>
+                <div class="flex flex-col">
+                    <label for="material_return_rate" class="text-sm font-semibold text-slate-400">Near-success Return % (estimate)</label>
+                    <input type="number" id="material_return_rate" value="60" class="mt-1 block w-full rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="1">
+                </div>
+                 <div class="flex flex-col">
+                    <label for="residue_markup" class="text-sm font-semibold text-slate-400">Residue Markup (%)</label>
+                    <input type="number" id="residue_markup" value="103" class="mt-1 block w-full rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="1">
+                </div>
+                <div class="flex flex-col">
+                    <label for="auction_fee_variant" class="text-sm font-semibold text-slate-400">Auction Fee Formula</label>
+                    <select id="auction_fee_variant" class="mt-1 block w-full rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white p-3">
+                        <option value="calypso" selected>Calypso PED (recommended)</option>
+                        <option value="escuela">Escuela 0.75 PED variant</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <!-- Ingredients Section -->
+        <div class="mt-8">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-xl font-bold text-slate-300">Materials List</h2>
+                <div class="flex space-x-2">
+                <button id="add_material" class="bg-orange-500 hover:bg-orange-600 text-white font-bold py-2 px-4 rounded-full transition duration-300 transform hover:scale-105 shadow-md">
+                    + Add Material
+                </button>
+            </div>
+            </div>
+            
+
+            <div id="materials_container" class="space-y-4">
+                <!-- Materials will be dynamically added here -->
+                </div>
+            
+            <!-- Materials Cost Summary -->
+            <div id="materials_summary" class="mt-4 p-4 bg-slate-600 rounded-lg border border-slate-500">
+                <h3 class="text-lg font-semibold text-slate-300 mb-3">Materials Cost Summary</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-sm">
+                    <div class="text-center">
+                        <div class="text-slate-400">Total TT Value</div>
+                        <div id="total_tt_value" class="text-lg font-bold text-blue-400">0.00 PED</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-slate-400">Total with Markup</div>
+                        <div id="total_with_markup" class="text-lg font-bold text-orange-400">0.00 PED</div>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-slate-400">Markup Difference</div>
+                        <div id="markup_difference" class="text-lg font-bold text-yellow-400">+0.00 PED</div>
+                    </div>
+                </div>
+                <div id="individual_costs" class="mt-3 text-xs text-slate-300">
+                    <!-- Individual material costs will be shown here -->
+                </div>
+            </div>
+            
+            <!-- Save Blueprint Section -->
+            <div class="mt-6 flex flex-col sm:flex-row justify-center gap-4">
+                <button id="save_blueprint_btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-6 rounded-full transition duration-300 transform hover:scale-105 shadow-md">
+                    💾 Save Blueprint
+                </button>
+                <button id="clear_blueprint_btn" class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 px-6 rounded-full transition duration-300 transform hover:scale-105 shadow-md">
+                    🗑️ Clear Blueprint
+                    </button>
+                </div>
+            <div id="blueprint-save-status" class="text-center text-slate-400 text-sm mt-2">
+                Enter a blueprint name above, then save current settings and materials as a blueprint
+            </div>
+        </div>
+        
+        <!-- Session-Based Analysis Section -->
+        <div class="mt-8 pt-6 border-t border-slate-700">
+            <h2 class="text-xl font-bold text-slate-300 mb-4">Session-Based Analysis (Optional)</h2>
+            <p class="text-sm text-slate-400 mb-4">Optional. When both fields are set, session empirics override the predictive model. Returned materials should be leftovers only (not crafted sale items).</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                <div class="flex flex-col">
+                    <label for="total_attempts" class="text-sm font-semibold text-slate-400">Total Attempts</label>
+                    <input type="number" id="total_attempts" placeholder="e.g., 100" value="0" class="mt-1 block w-full rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="1">
+                </div>
+                <div class="flex flex-col">
+                    <label for="successful_items" class="text-sm font-semibold text-slate-400">True Success Count</label>
+                    <input type="number" id="successful_items" placeholder="e.g., 45 (count, not %)" value="0" class="mt-1 block w-full rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="1">
+                </div>
+            </div>
+
+            <!-- Returned Materials Sub-Section -->
+            <div class="mt-6">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-bold text-slate-400">Returned Materials</h3>
+                    <div class="flex space-x-2">
+                        <button id="populate_from_blueprint_btn" class="bg-green-500 hover:bg-green-600 text-white font-bold py-2 px-4 rounded-full transition duration-300 transform hover:scale-105 shadow-md">
+                            📋 From Blueprint
+                        </button>
+                        <button id="add_returned_material" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-full transition duration-300 transform hover:scale-105 shadow-md">
+                            + Add Returned
+                        </button>
+                        <button id="clear_returned_materials_btn" class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-full transition duration-300 transform hover:scale-105 shadow-md">
+                            🗑️ Clear All
+                        </button>
+                    </div>
+                </div>
+                <div id="returned_materials_container" class="space-y-4">
+                    <!-- Returned materials will be dynamically added here -->
+                </div>
+            </div>
+        </div>
+
+        <div class="flex flex-col sm:flex-row space-y-4 sm:space-y-0 sm:space-x-4 mt-8">
+            <button id="calculate-btn" class="w-full bg-green-500 hover:bg-green-600 text-white text-xl font-bold py-4 px-8 rounded-full transition duration-300 transform hover:scale-105 shadow-xl">
+                Calculate Profitability
+            </button>
+            <button id="save-btn" class="w-full bg-blue-500 hover:bg-blue-600 text-white text-xl font-bold py-4 px-8 rounded-full transition duration-300 transform hover:scale-105 shadow-xl">
+                Save Session
+            </button>
+        </div>
+
+        <!-- Results Section -->
+        <div id="results" class="mt-8 space-y-4 text-center">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-2xl font-bold text-slate-300">Results</h2>
+                <button id="clear_results_btn" class="bg-gray-500 hover:bg-gray-600 text-white font-bold py-2 px-4 rounded-full transition duration-300 transform hover:scale-105 shadow-md">
+                    🗑️ Clear Results
+                </button>
+            </div>
+            <div id="profit_loss_container" class="p-4 rounded-lg">
+                <p id="profit_loss_message" class="text-lg font-semibold"></p>
+                <p class="text-sm text-slate-400 mt-1">(Final Profit/Loss per item)</p>
+            </div>
+            <p id="breakeven_message" class="text-lg font-medium"></p>
+            
+            <!-- Detailed Profit Breakdown -->
+            <div id="profit_breakdown" class="mt-6 p-4 bg-slate-700 rounded-lg border border-slate-600 text-left">
+                <h3 class="text-lg font-bold text-slate-300 mb-4 text-center">Profit Calculation Breakdown</h3>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
+                    <div>
+                        <h4 class="font-semibold text-orange-400 mb-2">Revenue Calculation</h4>
+                        <div id="revenue_breakdown" class="space-y-1 text-slate-300">
+                            <!-- Revenue details will be inserted here -->
+                        </div>
+                    </div>
+                    <div>
+                        <h4 class="font-semibold text-red-400 mb-2">Cost Calculation</h4>
+                        <div id="cost_breakdown" class="space-y-1 text-slate-300">
+                            <!-- Cost details will be inserted here -->
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-4 pt-4 border-t border-slate-600">
+                    <div id="final_calculation" class="text-center">
+                        <!-- Final calculation will be inserted here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Saved Sessions Section -->
+        <div class="mt-8 pt-6 border-t border-slate-700">
+            <h2 class="text-xl font-bold text-slate-300 mb-4">Saved Sessions</h2>
+            <div id="saved_sessions_container" class="space-y-4">
+                <p class="text-slate-400 text-center" id="no_sessions_message">Load a .log file to see saved sessions, or save your first session.</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Local File Storage Implementation -->
+    <script>
+        // Global variables for file storage
+        let currentLogData = {
+            sessions: [],
+            blueprints: [],
+            metadata: {
+                created: new Date().toISOString(),
+                lastModified: new Date().toISOString(),
+                version: "1.0"
+            }
+        };
+        let currentFileHandle = null;
+        let currentBlueprintFileHandle = null;
+
+        // App log for tracking operations
+        let appLog = [];
+
+        function addToAppLog(message, type = 'info') {
+            const logEntry = {
+                timestamp: new Date().toISOString(),
+                type: type,
+                message: message
+            };
+            appLog.push(logEntry);
+            console.log(`[${type.toUpperCase()}] ${message}`);
+        }
+
+        // Check if File System Access API is supported
+        function isFileSystemAccessSupported() {
+            return 'showSaveFilePicker' in window && 'showOpenFilePicker' in window;
+        }
+
+        window.onload = function() {
+            addToAppLog('Application started');
+            
+            if (!isFileSystemAccessSupported()) {
+                            const userInfoElement = document.getElementById('user-id');
+                            if (userInfoElement) {
+                    userInfoElement.textContent = 'File System Access API not supported in this browser';
+                            }
+                addToAppLog('File System Access API not supported', 'warning');
+                // Fallback to download/upload approach will be implemented
+                        } else {
+                addToAppLog('File System Access API supported');
+            }
+
+            // Note: localStorage is used as backup during saving, but not auto-loaded on startup
+            // User must explicitly load a .log file to see sessions
+        };
+
+        // Function to save the current session to a .log file
+        async function saveSession() {
+            try {
+                addToAppLog('Starting session save...');
+                
+                // Gather data from all form inputs
+                const blueprintName = document.getElementById('new_blueprint_name').value;
+                const sessionData = {
+                    id: generateSessionId(),
+                    blueprintName: blueprintName,
+                    blueprintCost: parseFloat(document.getElementById('blueprint_cost').value),
+                    finalProductTT: parseFloat(document.getElementById('final_product_tt').value),
+                    currentMarkup: parseFloat(document.getElementById('current_markup').value),
+                    successRate: parseFloat(document.getElementById('success_rate').value),
+                    materialReturnRate: parseFloat(document.getElementById('material_return_rate').value),
+                    residueMarkup: parseFloat(document.getElementById('residue_markup').value),
+                    isStackableItem: document.querySelector('input[name="item_type"]:checked').value === 'stackable',
+                    totalAttempts: parseFloat(document.getElementById('total_attempts').value),
+                    successfulItems: parseFloat(document.getElementById('successful_items').value),
+                    materials: [],
+                    returnedMaterials: [],
+                    timestamp: new Date().toISOString()
+                };
+
+                document.querySelectorAll('#materials_container .input-group').forEach(group => {
+                    const inputs = group.querySelectorAll('input');
+                    sessionData.materials.push({
+                        name: inputs[0].value,
+                        tt: parseFloat(inputs[1].value),
+                        quantity: parseFloat(inputs[2].value),
+                        markup: parseFloat(inputs[3].value)
+                    });
+                });
+
+                document.querySelectorAll('#returned_materials_container .input-group').forEach(group => {
+                    const inputs = group.querySelectorAll('input');
+                    sessionData.returnedMaterials.push({
+                        name: inputs[0].value,
+                        tt: parseFloat(inputs[1].value),
+                        quantity: parseFloat(inputs[2].value),
+                        markup: parseFloat(inputs[3].value)
+                    });
+                });
+
+                // Save blueprint data if blueprint name is provided
+                if (blueprintName) {
+                    const blueprintData = {
+                        blueprintName: blueprintName,
+                        blueprintCost: sessionData.blueprintCost,
+                        finalProductTT: sessionData.finalProductTT,
+                        currentMarkup: sessionData.currentMarkup,
+                        successRate: sessionData.successRate,
+                        materialReturnRate: sessionData.materialReturnRate,
+                        residueMarkup: sessionData.residueMarkup,
+                        materials: sessionData.materials,
+                        timestamp: new Date().toISOString()
+                    };
+                    
+                    // Update or add blueprint to current data
+                    const existingBlueprintIndex = currentLogData.blueprints.findIndex(b => b.blueprintName === blueprintName);
+                    if (existingBlueprintIndex >= 0) {
+                        currentLogData.blueprints[existingBlueprintIndex] = blueprintData;
+                    } else {
+                        currentLogData.blueprints.push(blueprintData);
+                    }
+                }
+
+                // Add session to current data
+                currentLogData.sessions.push(sessionData);
+                currentLogData.metadata.lastModified = new Date().toISOString();
+
+                // Save to file
+                await saveToFile();
+                
+                // Save backup to localStorage
+                localStorage.setItem('entropalytics_backup', JSON.stringify(currentLogData));
+                
+                // Force refresh display after save
+                forceRefreshSessions();
+                
+                addToAppLog(`Session saved successfully! Session ID: ${sessionData.id}`);
+            } catch (e) {
+                addToAppLog(`Error saving session: ${e.message}`, 'error');
+                console.error("Error saving session:", e);
+            }
+        }
+
+        function generateSessionId() {
+            return 'session_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+        }
+
+                 // Force refresh sessions with complete rebuild
+         function forceRefreshSessions() {
+             const sessionsContainer = document.getElementById('saved_sessions_container');
+             
+             if (sessionsContainer) {
+                 // Completely clear and rebuild
+                 sessionsContainer.innerHTML = '';
+                 
+                 if (currentLogData.sessions.length === 0) {
+                     // Re-create the no sessions message since we cleared the container
+                     const noSessionsMessage = document.createElement('p');
+                     noSessionsMessage.className = 'text-slate-400 text-center';
+                     noSessionsMessage.id = 'no_sessions_message';
+                     noSessionsMessage.textContent = 'Load a .log file to see saved sessions, or save your first session.';
+                     sessionsContainer.appendChild(noSessionsMessage);
+                 } else {
+                     // Rebuild all sessions from scratch
+                     currentLogData.sessions.forEach((session, index) => {
+                         const sessionDate = new Date(session.timestamp).toLocaleString();
+                         const sessionDiv = document.createElement('div');
+                         sessionDiv.classList.add('p-4', 'rounded-md', 'bg-slate-700', 'hover:bg-slate-600', 'transition', 'duration-200');
+                         
+                         let sessionTitle = session.blueprintName || 'Unsaved Blueprint';
+                         sessionTitle += ` - ${sessionDate}`;
+                         
+                         sessionDiv.innerHTML = `
+                             <div class="flex justify-between items-center">
+                                 <div class="cursor-pointer flex-1">
+                                     <h4 class="font-bold text-lg">${sessionTitle}</h4>
+                                     <p class="text-sm text-slate-400">Total Attempts: ${session.totalAttempts || 'N/A'}</p>
+                                 </div>
+                                 <button class="delete-session-btn bg-red-500 hover:bg-red-600 text-white font-bold py-1 px-3 rounded-full transition duration-300 transform hover:scale-105 shadow-md ml-4" data-session-index="${index}">
+                                     🗑️
+                                 </button>
+                             </div>
+                         `;
+                         
+                         // Add click event for loading session
+                         const clickableDiv = sessionDiv.querySelector('.cursor-pointer');
+                         clickableDiv.addEventListener('click', () => loadSessionData(session));
+                         
+                         // Add click event for delete button
+                         const deleteBtn = sessionDiv.querySelector('.delete-session-btn');
+                         deleteBtn.addEventListener('click', (e) => {
+                             e.stopPropagation();
+                             deleteSession(index);
+                         });
+                         
+                         sessionsContainer.appendChild(sessionDiv);
+                     });
+                 }
+             }
+         }
+
+        // Function to populate blueprint dropdown
+        function populateBlueprintDropdown() {
+            const blueprintSelect = document.getElementById('blueprint_dropdown_select');
+            if (!blueprintSelect) return;
+
+            // Clear existing options except the first one
+            blueprintSelect.innerHTML = '<option value="">-- Select a saved blueprint --</option>';
+            
+            if (currentLogData.blueprints.length === 0) {
+                return;
+            }
+
+            // Sort blueprints alphabetically
+            const sortedBlueprints = [...currentLogData.blueprints].sort((a, b) => 
+                a.blueprintName.localeCompare(b.blueprintName)
+            );
+
+            sortedBlueprints.forEach((blueprint, index) => {
+                const option = document.createElement('option');
+                option.value = index;
+                option.textContent = blueprint.blueprintName;
+                blueprintSelect.appendChild(option);
+            });
+            
+            addToAppLog(`Populated blueprint dropdown with ${sortedBlueprints.length} blueprints`);
+        }
+
+        // File handling functions
+        async function saveToFile() {
+            try {
+                if (isFileSystemAccessSupported()) {
+                    // Use File System Access API if available
+                    if (!currentFileHandle) {
+                        currentFileHandle = await window.showSaveFilePicker({
+                            suggestedName: 'entropalytics_sessions.log',
+                            types: [{
+                                description: 'Log files',
+                                accept: {'text/plain': ['.log']},
+                            }],
+                        });
+                    }
+                    
+                    const writable = await currentFileHandle.createWritable();
+                    await writable.write(JSON.stringify(currentLogData, null, 2));
+                    await writable.close();
+                    
+                    updateFileStatus(currentFileHandle.name);
+                    addToAppLog(`Saved to file: ${currentFileHandle.name}`);
+                } else {
+                    // Fallback: download file
+                    const dataStr = JSON.stringify(currentLogData, null, 2);
+                    const dataBlob = new Blob([dataStr], {type: 'application/json'});
+                    const url = URL.createObjectURL(dataBlob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = 'entropalytics_sessions.log';
+                    link.click();
+                    URL.revokeObjectURL(url);
+                    addToAppLog('File downloaded as fallback');
+                }
+            } catch (e) {
+                addToAppLog(`Error saving file: ${e.message}`, 'error');
+                throw e;
+            }
+        }
+
+        async function loadFromFile() {
+            try {
+                if (isFileSystemAccessSupported()) {
+                    const [fileHandle] = await window.showOpenFilePicker({
+                        types: [{
+                            description: 'Log files',
+                            accept: {'text/plain': ['.log']},
+                        }],
+                    });
+                    
+                    currentFileHandle = fileHandle;
+                    const file = await fileHandle.getFile();
+                    const contents = await file.text();
+                    const data = JSON.parse(contents);
+                    
+                    currentLogData = data;
+                    forceRefreshSessions();
+                    populateBlueprintDropdown();
+                    updateFileStatus(fileHandle.name);
+                    addToAppLog(`Loaded file: ${fileHandle.name} with ${data.sessions.length} sessions and ${data.blueprints.length} blueprints`);
+                } else {
+                    // Fallback: file input
+                    const input = document.createElement('input');
+                    input.type = 'file';
+                    input.accept = '.log,.json';
+                    input.onchange = async (e) => {
+                        const file = e.target.files[0];
+                        if (file) {
+                            const contents = await file.text();
+                            const data = JSON.parse(contents);
+                            currentLogData = data;
+                            forceRefreshSessions();
+                            populateBlueprintDropdown();
+                            updateFileStatus(file.name);
+                            addToAppLog(`Loaded file: ${file.name} (fallback method)`);
+                        }
+                    };
+                    input.click();
+                }
+            } catch (e) {
+                addToAppLog(`Error loading file: ${e.message}`, 'error');
+            }
+        }
+
+        function updateFileStatus(filename) {
+            const statusElement = document.getElementById('file-status');
+            if (statusElement) {
+                statusElement.textContent = `File loaded: ${filename}`;
+                statusElement.classList.remove('text-slate-400');
+                statusElement.classList.add('text-green-400');
+            }
+        }
+
+        // Function to save current form as a new blueprint (from materials section)
+        async function saveMaterialsAsBlueprint() {
+            try {
+                const blueprintName = document.getElementById('new_blueprint_name').value.trim();
+                if (!blueprintName) {
+                    updateBlueprintSaveStatus('Please enter a blueprint name in the Blueprint Management section first', 'error');
+                    return;
+                }
+
+                const blueprintData = {
+                    blueprintName: blueprintName,
+                    blueprintCost: parseFloat(document.getElementById('blueprint_cost').value) || 0,
+                    finalProductTT: parseFloat(document.getElementById('final_product_tt').value) || 0,
+                    currentMarkup: parseFloat(document.getElementById('current_markup').value) || 105,
+                    successRate: parseFloat(document.getElementById('success_rate').value) || 95,
+                    materialReturnRate: parseFloat(document.getElementById('material_return_rate').value) || 60,
+                    residueMarkup: parseFloat(document.getElementById('residue_markup').value) || 103,
+                    isStackableItem: document.querySelector('input[name="item_type"]:checked').value === 'stackable',
+                    materials: [],
+                    timestamp: new Date().toISOString()
+                };
+
+                // Gather materials
+                document.querySelectorAll('#materials_container .input-group').forEach(group => {
+                    const inputs = group.querySelectorAll('input');
+                    if (inputs[0].value.trim()) {
+                        blueprintData.materials.push({
+                            name: inputs[0].value,
+                            tt: parseFloat(inputs[1].value) || 0,
+                            quantity: parseFloat(inputs[2].value) || 1,
+                            markup: parseFloat(inputs[3].value) || 103
+                        });
+                    }
+                });
+
+                if (blueprintData.materials.length === 0) {
+                    updateBlueprintSaveStatus('Please add at least one material before saving blueprint', 'error');
+                    return;
+                }
+
+                // Update or add blueprint to current data
+                const existingBlueprintIndex = currentLogData.blueprints.findIndex(b => b.blueprintName === blueprintName);
+                if (existingBlueprintIndex >= 0) {
+                    currentLogData.blueprints[existingBlueprintIndex] = blueprintData;
+                    updateBlueprintSaveStatus(`Blueprint "${blueprintName}" updated successfully!`, 'success');
+                } else {
+                    currentLogData.blueprints.push(blueprintData);
+                    updateBlueprintSaveStatus(`Blueprint "${blueprintName}" saved successfully!`, 'success');
+                }
+
+                currentLogData.metadata.lastModified = new Date().toISOString();
+                
+                // Update dropdown
+                populateBlueprintDropdown();
+                
+                // Save to file and localStorage
+                await saveToFile();
+                localStorage.setItem('entropalytics_backup', JSON.stringify(currentLogData));
+                
+                addToAppLog(`Blueprint "${blueprintName}" saved with ${blueprintData.materials.length} materials`);
+            } catch (e) {
+                updateBlueprintSaveStatus(`Error saving blueprint: ${e.message}`, 'error');
+                addToAppLog(`Error saving blueprint: ${e.message}`, 'error');
+            }
+        }
+
+        function updateBlueprintSaveStatus(message, type = 'info') {
+            const statusElement = document.getElementById('blueprint-save-status');
+            if (statusElement) {
+                statusElement.textContent = message;
+                statusElement.classList.remove('text-slate-400', 'text-green-400', 'text-red-400');
+                if (type === 'success') {
+                    statusElement.classList.add('text-green-400');
+                } else if (type === 'error') {
+                    statusElement.classList.add('text-red-400');
+                } else {
+                    statusElement.classList.add('text-slate-400');
+                }
+            }
+        }
+
+        function updateBlueprintStatus(message, type = 'info') {
+            const statusElement = document.getElementById('blueprint-status');
+            if (statusElement) {
+                statusElement.textContent = message;
+                statusElement.classList.remove('text-slate-400', 'text-green-400', 'text-red-400');
+                if (type === 'success') {
+                    statusElement.classList.add('text-green-400');
+                } else if (type === 'error') {
+                    statusElement.classList.add('text-red-400');
+                } else {
+                    statusElement.classList.add('text-slate-400');
+                }
+            }
+        }
+
+        function loadBlueprintData(data) {
+            document.getElementById('new_blueprint_name').value = data.blueprintName || '';
+            document.getElementById('blueprint_cost').value = data.blueprintCost !== undefined ? data.blueprintCost : '';
+            document.getElementById('final_product_tt').value = data.finalProductTT !== undefined ? data.finalProductTT : '';
+            document.getElementById('current_markup').value = data.currentMarkup !== undefined ? data.currentMarkup : '';
+            document.getElementById('success_rate').value = data.successRate !== undefined ? data.successRate : '';
+            document.getElementById('material_return_rate').value = data.materialReturnRate !== undefined ? data.materialReturnRate : '';
+            document.getElementById('residue_markup').value = data.residueMarkup !== undefined ? data.residueMarkup : '';
+            const itemType = data.isStackableItem !== undefined ? (data.isStackableItem ? 'stackable' : 'single') : 'stackable';
+            document.querySelector(`input[name="item_type"][value="${itemType}"]`).checked = true;
+
+            // Update materials list
+            const materialsContainer = document.getElementById('materials_container');
+            if (materialsContainer) {
+                 materialsContainer.innerHTML = '';
+                 data.materials.forEach(mat => {
+                     addMaterialElement(mat);
+                });
+            }
+            
+            updateBlueprintStatus(`Blueprint "${data.blueprintName}" loaded successfully!`, 'success');
+        }
+        
+        // Function to load a session's data into the form
+        function loadSessionData(data) {
+            document.getElementById('new_blueprint_name').value = data.blueprintName || '';
+            document.getElementById('blueprint_cost').value = data.blueprintCost !== undefined ? data.blueprintCost : '';
+            document.getElementById('final_product_tt').value = data.finalProductTT !== undefined ? data.finalProductTT : '';
+            document.getElementById('current_markup').value = data.currentMarkup !== undefined ? data.currentMarkup : '';
+            document.getElementById('success_rate').value = data.successRate !== undefined ? data.successRate : '';
+            document.getElementById('material_return_rate').value = data.materialReturnRate !== undefined ? data.materialReturnRate : '';
+            document.getElementById('residue_markup').value = data.residueMarkup !== undefined ? data.residueMarkup : '';
+            const itemType = data.isStackableItem !== undefined ? (data.isStackableItem ? 'stackable' : 'single') : 'stackable';
+            document.querySelector(`input[name="item_type"][value="${itemType}"]`).checked = true;
+            document.getElementById('total_attempts').value = data.totalAttempts !== undefined ? data.totalAttempts : '';
+            document.getElementById('successful_items').value = data.successfulItems !== undefined ? data.successfulItems : '';
+
+            const materialsContainer = document.getElementById('materials_container');
+            if (materialsContainer) {
+                 materialsContainer.innerHTML = '';
+                 data.materials.forEach(mat => {
+                     addMaterialElement(mat);
+                });
+            }
+
+            const returnedMaterialsContainer = document.getElementById('returned_materials_container');
+            if (returnedMaterialsContainer) {
+                 returnedMaterialsContainer.innerHTML = '';
+                 data.returnedMaterials.forEach(mat => {
+                     addReturnedMaterialElement(mat);
+                });
+            }
+            
+            calculateProfitability();
+        }
+
+        function addMaterialElement(mat = {}) {
+             const materialsContainer = document.getElementById('materials_container');
+             if (!materialsContainer) return;
+             
+             const newMaterialDiv = document.createElement('div');
+             newMaterialDiv.classList.add('input-group');
+             newMaterialDiv.innerHTML = `
+                 <input type="text" placeholder="Material Name" value="${mat.name || ''}" class="rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white">
+                 <input type="number" placeholder="TT Value (PED)" value="${mat.tt !== undefined ? mat.tt : ''}" class="w-20 rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="0.01">
+                 <input type="number" placeholder="Quantity" value="${mat.quantity !== undefined ? mat.quantity : ''}" class="w-20 rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="1">
+                 <input type="number" placeholder="Markup (%)" value="${mat.markup !== undefined ? mat.markup : ''}" class="w-24 rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="1">
+                 <button class="remove_material bg-red-500 hover:bg-red-600 text-white font-bold py-1 px-3 rounded-full transition duration-300 transform hover:scale-105 shadow-md">
+                     -
+                 </button>
+             `;
+             
+             // Add event listeners to update summary when values change
+             const inputs = newMaterialDiv.querySelectorAll('input');
+             inputs.forEach(input => {
+                 input.addEventListener('input', updateMaterialsSummary);
+             });
+             
+             materialsContainer.appendChild(newMaterialDiv);
+             updateMaterialsSummary(); // Update summary after adding material
+        }
+
+        function addReturnedMaterialElement(mat = {}) {
+             const returnedMaterialsContainer = document.getElementById('returned_materials_container');
+             if (!returnedMaterialsContainer) return;
+
+             const newReturnedMaterialDiv = document.createElement('div');
+             newReturnedMaterialDiv.classList.add('input-group');
+             newReturnedMaterialDiv.innerHTML = `
+                 <input type="text" placeholder="Material Name" value="${mat.name || ''}" class="rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white">
+                 <input type="number" placeholder="TT Value (PED)" value="${mat.tt !== undefined ? mat.tt : ''}" class="w-20 rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="0.01">
+                 <input type="number" placeholder="Quantity" value="${mat.quantity !== undefined ? mat.quantity : ''}" class="w-20 rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="1">
+                 <input type="number" placeholder="Markup (%)" value="${mat.markup !== undefined ? mat.markup : ''}" class="w-24 rounded-md bg-slate-700 border-transparent focus:border-orange-500 focus:ring-0 text-white" step="1">
+                 <span class="returned-percentage text-sm text-slate-400"></span>
+                 <button class="remove_material bg-red-500 hover:bg-red-600 text-white font-bold py-1 px-3 rounded-full transition duration-300 transform hover:scale-105 shadow-md">-</button>
+             `;
+             returnedMaterialsContainer.appendChild(newReturnedMaterialDiv);
+        }
+
+
+        function updateMaterialsSummary() {
+            const materials = [];
+            document.querySelectorAll('#materials_container .input-group').forEach(group => {
+                const inputs = group.querySelectorAll('input');
+                if (inputs[0].value.trim()) {
+                    materials.push({
+                        name: inputs[0].value,
+                        tt: parseFloat(inputs[1].value) || 0,
+                        quantity: parseFloat(inputs[2].value) || 0,
+                        markup: parseFloat(inputs[3].value) || 100
+                    });
+                }
+            });
+
+            let totalTT = 0;
+            let totalWithMarkup = 0;
+            let individualCosts = '';
+
+            materials.forEach(material => {
+                const materialTT = material.tt * material.quantity;
+                const materialWithMarkup = materialTT * (material.markup / 100);
+                totalTT += materialTT;
+                totalWithMarkup += materialWithMarkup;
+                
+                individualCosts += `<div class="flex justify-between">
+                    <span>${material.name} (${material.quantity}x):</span>
+                    <span>${materialTT.toFixed(4)} PED → ${materialWithMarkup.toFixed(4)} PED</span>
+                </div>`;
+            });
+
+            document.getElementById('total_tt_value').textContent = totalTT.toFixed(4) + ' PED';
+            document.getElementById('total_with_markup').textContent = totalWithMarkup.toFixed(4) + ' PED';
+            document.getElementById('markup_difference').textContent = '+' + (totalWithMarkup - totalTT).toFixed(4) + ' PED';
+            document.getElementById('individual_costs').innerHTML = individualCosts;
+        }
+
+        function clearBlueprint() {
+            // Clear blueprint-specific fields (preserve residue markup and material return rate)
+            document.getElementById('new_blueprint_name').value = '';
+            document.getElementById('blueprint_cost').value = '';
+            document.getElementById('final_product_tt').value = '';
+            document.getElementById('current_markup').value = '';
+            document.getElementById('success_rate').value = '';
+            // Keep: material_return_rate and residue_markup
+            document.getElementById('item_type_stackable').checked = true;
+            
+            // Clear materials container
+            const materialsContainer = document.getElementById('materials_container');
+            if (materialsContainer) {
+                materialsContainer.innerHTML = '';
+            }
+            
+            // Update materials summary
+            updateMaterialsSummary();
+            
+            // Clear blueprint status
+            updateBlueprintSaveStatus('Enter a blueprint name above, then save current settings and materials as a blueprint', 'info');
+            
+            addToAppLog('Blueprint cleared (session data preserved)');
+        }
+
+        function clearReturnedMaterials() {
+            const returnedMaterialsContainer = document.getElementById('returned_materials_container');
+            if (returnedMaterialsContainer) {
+                returnedMaterialsContainer.innerHTML = '';
+            }
+            
+            // Also clear session data
+            document.getElementById('total_attempts').value = '';
+            document.getElementById('successful_items').value = '';
+            
+            addToAppLog('Returned materials and session data cleared');
+        }
+
+        function populateReturnedMaterialsFromBlueprint() {
+            // Clear existing returned materials first
+            const returnedMaterialsContainer = document.getElementById('returned_materials_container');
+            if (returnedMaterialsContainer) {
+                returnedMaterialsContainer.innerHTML = '';
+            }
+
+            // Leftovers only: do NOT seed crafted sale items (avoids double-counting vs revenue).
+            const residueMarkup = document.getElementById('residue_markup').value || '103';
+
+            const materialsContainer = document.getElementById('materials_container');
+            if (materialsContainer) {
+                const materialElements = materialsContainer.querySelectorAll('.input-group');
+                
+                materialElements.forEach(materialElement => {
+                    const nameInput = materialElement.querySelector('input[placeholder="Material Name"]');
+                    const ttInput = materialElement.querySelector('input[placeholder="TT Value (PED)"]');
+                    const markupInput = materialElement.querySelector('input[placeholder="Markup (%)"]');
+                    
+                    if (nameInput && ttInput && nameInput.value.trim()) {
+                        addReturnedMaterialElement({
+                            name: nameInput.value.trim(),
+                            tt: ttInput.value,
+                            quantity: '', // User fills based on actual near-success returns
+                            markup: markupInput ? markupInput.value : '105'
+                        });
+                    }
+                });
+            }
+
+            addReturnedMaterialElement({
+                name: 'Energy Matter Residue',
+                tt: '0.01',
+                quantity: '',
+                markup: residueMarkup
+            });
+
+            addReturnedMaterialElement({
+                name: 'Metal Residue',
+                tt: '0.01',
+                quantity: '',
+                markup: residueMarkup
+            });
+
+            addReturnedMaterialElement({
+                name: 'Shrapnel',
+                tt: '0.0001',
+                quantity: '',
+                markup: '101'
+            });
+
+            addToAppLog('Returned leftovers populated from blueprint materials (no crafted product)');
+        }
+
+        function clearResults() {
+            // Clear profit/loss display
+            document.getElementById('profit_loss_message').textContent = '';
+            document.getElementById('profit_loss_container').className = 'p-4 rounded-lg';
+            
+            // Clear breakeven message
+            document.getElementById('breakeven_message').textContent = '';
+            
+            // Clear profit breakdown content but preserve structure
+            const revenueEl = document.getElementById('revenue_breakdown');
+            const costEl = document.getElementById('cost_breakdown');
+            const finalEl = document.getElementById('final_calculation');
+            
+            if (revenueEl) revenueEl.innerHTML = '';
+            if (costEl) costEl.innerHTML = '';
+            if (finalEl) finalEl.innerHTML = '';
+            
+            addToAppLog('Results cleared');
+        }
+
+
+
+        async function deleteSession(sessionIndex) {
+            try {
+                if (sessionIndex < 0 || sessionIndex >= currentLogData.sessions.length) {
+                    addToAppLog('Invalid session index for deletion', 'error');
+                    return;
+                }
+
+                const session = currentLogData.sessions[sessionIndex];
+                const sessionName = session.blueprintName || 'Unsaved Blueprint';
+                const sessionDate = new Date(session.timestamp).toLocaleString();
+                
+                // Confirm deletion
+                if (confirm(`Are you sure you want to delete this session?\n\n"${sessionName}" - ${sessionDate}\n\nThis action cannot be undone. Blueprints will not be affected.`)) {
+                    // Remove session from array
+                    currentLogData.sessions.splice(sessionIndex, 1);
+                    currentLogData.metadata.lastModified = new Date().toISOString();
+                    
+                    // Save to file and localStorage
+                    await saveToFile();
+                    localStorage.setItem('entropalytics_backup', JSON.stringify(currentLogData));
+                    
+                    // Force refresh display after deletion
+                    forceRefreshSessions();
+                    
+                    addToAppLog(`Session "${sessionName}" deleted successfully`);
+                }
+            } catch (e) {
+                addToAppLog(`Error deleting session: ${e.message}`, 'error');
+            }
+        }
+
+        function auctionFeePed(markupInPed, variant) {
+            const mu = Math.max(0, markupInPed);
+            if (variant === 'escuela') {
+                return 0.5 + ((99.5 * 0.75 * mu) / ((1990 * 0.75) + mu));
+            }
+            // Calypso Traders / Planet Calypso community form (PED, not percent)
+            return 0.5 + ((99.5 * mu) / (1990 + mu));
+        }
+
+        function estimateTrueSuccessRate(displaySuccessPercent) {
+            return Math.max(0, (0.6 * displaySuccessPercent - 15) / 100);
+        }
+
+        function failureRateFromDisplay(displaySuccessPercent) {
+            return Math.min(1, Math.max(0, (100 - displaySuccessPercent) / 100));
+        }
+
+        function updateProfitBreakdown(effectiveFinalProductTT, currentMarkup, grossSalePrice, markupInPED, auctionFee, auctionFeeVariant, netRevenue, totalManufacturingCost, finalProfit) {
+            // Revenue breakdown
+            const feeLabel = auctionFeeVariant === 'escuela' ? 'Escuela PED fee' : 'Calypso PED fee';
+            const revenueBreakdown = `
+                <div class="flex justify-between"><span>Item TT Value:</span><span>${effectiveFinalProductTT.toFixed(4)} PED</span></div>
+                <div class="flex justify-between"><span>Market Markup (${currentMarkup}%):</span><span>${grossSalePrice.toFixed(4)} PED</span></div>
+                <div class="flex justify-between"><span>Markup Amount:</span><span>+${markupInPED.toFixed(4)} PED</span></div>
+                <div class="flex justify-between"><span>Auction Fee (${feeLabel}):</span><span>-${auctionFee.toFixed(4)} PED</span></div>
+                <div class="flex justify-between font-bold border-t border-slate-500 pt-1"><span>Net Revenue:</span><span class="text-green-400">${netRevenue.toFixed(4)} PED</span></div>
+            `;
+
+            // Returned Materials Summary
+            let returnedMaterialsSummary = '';
+            const returnedMaterials = [];
+            let totalReturnedValue = 0;
+            
+            document.querySelectorAll('#returned_materials_container .input-group').forEach(group => {
+                const inputs = group.querySelectorAll('input');
+                const name = inputs[0].value.trim();
+                const tt = parseFloat(inputs[1].value) || 0;
+                const quantity = parseFloat(inputs[2].value) || 0;
+                const markup = parseFloat(inputs[3].value) || 100;
+                
+                if (name && quantity > 0) {
+                    const ttValue = tt * quantity;
+                    const marketValue = ttValue * (markup / 100);
+                    totalReturnedValue += marketValue;
+                    
+                    returnedMaterials.push({
+                        name: name,
+                        quantity: quantity,
+                        ttValue: ttValue,
+                        marketValue: marketValue,
+                        markup: markup
+                    });
+                }
+            });
+
+                         if (returnedMaterials.length > 0) {
+                 let totalTTValue = 0;
+                 const materialsListHtml = returnedMaterials.map(m => {
+                     totalTTValue += m.ttValue;
+                     return `<div class="flex justify-between text-sm">
+                         <span>${m.name} (${m.quantity}x):</span>
+                         <span>${m.marketValue.toFixed(4)} PED @ ${m.markup}%</span>
+                     </div>`;
+                 }).join('');
+                 
+                 const nextWholeValuePED = Math.ceil(totalReturnedValue);
+                 const nextMarkupPed = Math.max(0, nextWholeValuePED - totalReturnedValue);
+                 const nextAuctionFee = auctionFeePed(nextMarkupPed, auctionFeeVariant);
+                 
+                 returnedMaterialsSummary = `
+                     <div class="mt-4 p-3 bg-slate-600 rounded border border-slate-500">
+                         <h4 class="font-semibold text-slate-300 mb-2">Returned Materials Summary</h4>
+                         ${materialsListHtml}
+                         <div class="border-t border-slate-500 mt-2 pt-2">
+                             <div class="flex justify-between">
+                                 <span>Total TT Value:</span>
+                                 <span class="text-slate-300">${totalTTValue.toFixed(4)} PED</span>
+                             </div>
+                             <div class="flex justify-between font-semibold">
+                                 <span>Total Market Value:</span>
+                                 <span class="text-blue-400">${totalReturnedValue.toFixed(4)} PED</span>
+                             </div>
+                             <div class="text-xs text-slate-400 mt-1">
+                                 <div>Example fee if listing MU gap to ${nextWholeValuePED} PED: ${nextAuctionFee.toFixed(4)} PED</div>
+                             </div>
+                         </div>
+                     </div>
+                 `;
+             }
+
+            // Cost breakdown
+            const costBreakdown = `
+                <div class="flex justify-between"><span>Manufacturing Cost:</span><span>${totalManufacturingCost.toFixed(4)} PED</span></div>
+                <div class="text-xs text-slate-400 ml-4 mt-1">
+                    <div>• Materials + markup costs</div>
+                    <div>• Blueprint click costs (amortized)</div>
+                    <div>• Success / near-success / fail split</div>
+                    <div>• Near-success return estimate (or session leftovers)</div>
+                </div>
+            `;
+
+            // Final calculation
+            const finalCalculation = `
+                <div class="text-lg">
+                    <div class="flex justify-between items-center">
+                        <span>Net Revenue:</span>
+                        <span class="text-green-400">${netRevenue.toFixed(4)} PED</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span>Manufacturing Cost:</span>
+                        <span class="text-red-400">-${totalManufacturingCost.toFixed(4)} PED</span>
+                    </div>
+                    <div class="border-t border-slate-500 mt-2 pt-2 flex justify-between items-center font-bold text-xl">
+                        <span>Final Profit/Loss:</span>
+                        <span class="${finalProfit >= 0 ? 'text-green-400' : 'text-red-400'}">${finalProfit >= 0 ? '+' : ''}${finalProfit.toFixed(4)} PED</span>
+                    </div>
+                </div>
+            `;
+
+            // Safely update elements only if they exist
+            const revenueEl = document.getElementById('revenue_breakdown');
+            const costEl = document.getElementById('cost_breakdown');
+            const finalEl = document.getElementById('final_calculation');
+            
+            if (revenueEl) {
+                revenueEl.innerHTML = revenueBreakdown;
+            }
+            if (costEl) {
+                costEl.innerHTML = costBreakdown;
+            }
+            if (finalEl) {
+                finalEl.innerHTML = finalCalculation + returnedMaterialsSummary;
+            }
+        }
+
+        function calculateProfitability() {
+            try {
+                const blueprintCostEl = document.getElementById('blueprint_cost');
+                const finalProductTTEl = document.getElementById('final_product_tt');
+                const currentMarkupEl = document.getElementById('current_markup');
+                const residueMarkupEl = document.getElementById('residue_markup');
+                
+                if (!blueprintCostEl || !finalProductTTEl || !currentMarkupEl || !residueMarkupEl) {
+                    throw new Error("Missing required input elements.");
+                }
+
+                const blueprintCost = parseFloat(blueprintCostEl.value) || 0;
+                const finalProductTT = parseFloat(finalProductTTEl.value) || 0.01;
+                const currentMarkup = parseFloat(currentMarkupEl.value) || 105;
+                const residueMarkup = parseFloat(residueMarkupEl.value) || 103;
+                const useResidueEl = document.getElementById('use_residue');
+                const useResidue = useResidueEl ? useResidueEl.checked : false;
+                const feeVariantEl = document.getElementById('auction_fee_variant');
+                const auctionFeeVariant = feeVariantEl ? feeVariantEl.value : 'calypso';
+                
+                // Get item type with fallback to stackable
+                const checkedItemType = document.querySelector('input[name="item_type"]:checked');
+                const isStackableItem = checkedItemType ? checkedItemType.value === 'stackable' : true;
+                
+                const materials = [];
+                document.querySelectorAll('#materials_container .input-group').forEach(group => {
+                    const inputs = group.querySelectorAll('input');
+                    materials.push({
+                        tt: parseFloat(inputs[1].value),
+                        quantity: parseFloat(inputs[2].value),
+                        markup: parseFloat(inputs[3].value)
+                    });
+                });
+
+                let totalManufacturingCost = 0;
+
+                const totalAttemptsEl = document.getElementById('total_attempts');
+                const successfulItemsEl = document.getElementById('successful_items');
+                const totalAttempts = totalAttemptsEl ? parseFloat(totalAttemptsEl.value) : 0;
+                const successfulItems = successfulItemsEl ? parseFloat(successfulItemsEl.value) : 0;
+
+                if (totalAttempts > 0 && successfulItems > 0) {
+                    const totalMaterialCostPerAttempt = materials.reduce((sum, m) => sum + (m.tt * (m.markup / 100) * m.quantity), 0);
+                    
+                    const returnedMaterials = [];
+                    document.querySelectorAll('#returned_materials_container .input-group').forEach(group => {
+                        const inputs = group.querySelectorAll('input');
+                        const percentageElement = group.querySelector('.returned-percentage');
+                        returnedMaterials.push({
+                            tt: parseFloat(inputs[1].value),
+                            quantity: parseFloat(inputs[2].value),
+                            markup: parseFloat(inputs[3].value),
+                            element: percentageElement
+                        });
+                    });
+                    
+                    const totalReturnedValue = returnedMaterials.reduce((sum, m) => sum + (m.tt * (m.markup / 100) * m.quantity), 0);
+                    const grossSessionCost = (totalAttempts * blueprintCost) + (totalAttempts * totalMaterialCostPerAttempt);
+                    const netSessionCost = grossSessionCost - totalReturnedValue;
+                    totalManufacturingCost = netSessionCost / successfulItems;
+
+                    if (totalReturnedValue > 0) {
+                        returnedMaterials.forEach(material => {
+                            const materialValue = material.tt * (material.markup / 100) * material.quantity;
+                            const percentage = (materialValue / totalReturnedValue) * 100;
+                            if (material.element) {
+                                material.element.textContent = `(${percentage.toFixed(1)}%)`;
+                            }
+                        });
+                    } else {
+                        document.querySelectorAll('.returned-percentage').forEach(el => el.textContent = "(0%)");
+                    }
+                } else {
+                    document.querySelectorAll('.returned-percentage').forEach(el => el.textContent = "");
+                    
+                    const successRateEl = document.getElementById('success_rate');
+                    const materialReturnRateEl = document.getElementById('material_return_rate');
+                    const successRate = successRateEl ? parseFloat(successRateEl.value) : 0;
+                    const materialReturnRate = materialReturnRateEl ? parseFloat(materialReturnRateEl.value) : 0;
+
+                    const totalMaterialCostPerAttempt = materials.reduce((sum, m) => sum + (m.tt * (m.markup / 100) * m.quantity), 0);
+                    const totalTTPerAttempt = materials.reduce((sum, m) => sum + (m.tt * m.quantity), 0);
+                    
+                    const failureRate = failureRateFromDisplay(successRate);
+                    let actualSuccessRate = estimateTrueSuccessRate(successRate);
+                    const notFail = 1 - failureRate;
+                    if (actualSuccessRate > notFail) {
+                        actualSuccessRate = notFail;
+                    }
+                    const nearSuccessRate = Math.max(0, notFail - actualSuccessRate);
+                    
+                    const nearReturn = nearSuccessRate * totalMaterialCostPerAttempt * (materialReturnRate / 100);
+                    const netMaterialPerAttempt = totalMaterialCostPerAttempt - nearReturn;
+                    const materialCostPerSuccess = actualSuccessRate > 0
+                        ? netMaterialPerAttempt / actualSuccessRate
+                        : netMaterialPerAttempt;
+                    const blueprintCostPerSuccess = actualSuccessRate > 0
+                        ? blueprintCost / actualSuccessRate
+                        : blueprintCost;
+
+                    let residueCost = 0;
+                    if (useResidue && !isStackableItem) {
+                        const residueNeeded = Math.max(0, finalProductTT - totalTTPerAttempt);
+                        residueCost = residueNeeded * (residueMarkup / 100);
+                    }
+                    
+                    totalManufacturingCost = materialCostPerSuccess + blueprintCostPerSuccess + residueCost;
+                }
+
+                // Calculate effective final product value based on item type
+                const totalMaterialsTT = materials.reduce((sum, m) => sum + (m.tt * m.quantity), 0);
+                let effectiveFinalProductTT;
+                
+                if (isStackableItem) {
+                    // Stackable/consumable items: success gives materials TT worth of items
+                    effectiveFinalProductTT = totalMaterialsTT;
+                } else if (useResidue) {
+                    // Single with residue: full / max TT
+                    effectiveFinalProductTT = finalProductTT;
+                } else {
+                    // Single without residue: partial condition ≈ materials TT
+                    effectiveFinalProductTT = totalMaterialsTT > 0 ? totalMaterialsTT : finalProductTT;
+                }
+
+                const grossSalePrice = effectiveFinalProductTT * (currentMarkup / 100);
+                const markupInPED = Math.max(0, grossSalePrice - effectiveFinalProductTT);
+                
+                // Auction fee is PED (not percent of gross)
+                const auctionFee = auctionFeePed(markupInPED, auctionFeeVariant);
+                const netRevenue = grossSalePrice - auctionFee;
+
+                const finalProfit = netRevenue - totalManufacturingCost;
+
+                const profitLossMessage = document.getElementById('profit_loss_message');
+                const profitLossContainer = document.getElementById('profit_loss_container');
+                if (profitLossMessage && profitLossContainer) {
+                    if (finalProfit >= 0) {
+                        profitLossMessage.textContent = `Profit: +${finalProfit.toFixed(2)} PED`;
+                        profitLossContainer.classList.remove('bg-red-900', 'border-red-700');
+                        profitLossContainer.classList.add('bg-green-900', 'border-green-700');
+                    } else {
+                        profitLossMessage.textContent = `Loss: ${finalProfit.toFixed(2)} PED`;
+                        profitLossContainer.classList.remove('bg-green-900', 'border-green-700');
+                        profitLossContainer.classList.add('bg-red-900', 'border-red-700');
+                    }
+                }
+
+                let breakevenMarkup = 0;
+                if (totalManufacturingCost > 0 && effectiveFinalProductTT > 0) {
+                    for (let testMarkup = 100; testMarkup <= 5000; testMarkup += 0.25) {
+                        const testGrossSalePrice = effectiveFinalProductTT * (testMarkup / 100);
+                        const testMarkupInPED = Math.max(0, testGrossSalePrice - effectiveFinalProductTT);
+                        const testAuctionFee = auctionFeePed(testMarkupInPED, auctionFeeVariant);
+                        const testNetRevenue = testGrossSalePrice - testAuctionFee;
+                        const testProfit = testNetRevenue - totalManufacturingCost;
+                        if (testProfit >= 0) {
+                            breakevenMarkup = testMarkup;
+                            break;
+                        }
+                    }
+                }
+                
+                const breakevenMessageElement = document.getElementById('breakeven_message');
+                if (breakevenMessageElement) {
+                    breakevenMessageElement.textContent = `Breakeven Markup: ${breakevenMarkup.toFixed(2)}%`;
+                }
+
+                // Update materials summary
+                updateMaterialsSummary();
+
+                // Update detailed profit breakdown
+                updateProfitBreakdown(effectiveFinalProductTT, currentMarkup, grossSalePrice, markupInPED, auctionFee, auctionFeeVariant, netRevenue, totalManufacturingCost, finalProfit);
+
+            } catch (e) {
+                console.error("Calculation Error:", e);
+                const profitLossMessage = document.getElementById('profit_loss_message');
+                const profitLossContainer = document.getElementById('profit_loss_container');
+                if (profitLossMessage && profitLossContainer) {
+                    profitLossMessage.textContent = "Please ensure all fields are filled with valid numbers.";
+                    profitLossContainer.classList.remove('bg-green-900', 'bg-red-900');
+                    profitLossContainer.classList.add('bg-slate-700');
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const materialsContainer = document.getElementById('materials_container');
+            const returnedMaterialsContainer = document.getElementById('returned_materials_container');
+            
+            document.getElementById('calculate-btn').addEventListener('click', calculateProfitability);
+            document.getElementById('save-btn').addEventListener('click', saveSession);
+
+            document.getElementById('add_material').addEventListener('click', () => addMaterialElement());
+            document.getElementById('add_returned_material').addEventListener('click', () => addReturnedMaterialElement());
+
+            // File operation button
+            document.getElementById('load-file-btn').addEventListener('click', loadFromFile);
+
+            // Blueprint operation buttons
+            document.getElementById('load_blueprint_btn').addEventListener('click', () => {
+                const blueprintSelect = document.getElementById('blueprint_dropdown_select');
+                const selectedIndex = blueprintSelect.value;
+                
+                if (selectedIndex === '') {
+                    updateBlueprintStatus('Please select a blueprint first', 'error');
+                    return;
+                }
+                
+                const sortedBlueprints = [...currentLogData.blueprints].sort((a, b) => 
+                    a.blueprintName.localeCompare(b.blueprintName)
+                );
+                const selectedBlueprint = sortedBlueprints[selectedIndex];
+                
+                if (selectedBlueprint) {
+                    loadBlueprintData(selectedBlueprint);
+                }
+            });
+            
+            document.getElementById('save_blueprint_btn').addEventListener('click', saveMaterialsAsBlueprint);
+            document.getElementById('clear_blueprint_btn').addEventListener('click', clearBlueprint);
+            document.getElementById('populate_from_blueprint_btn').addEventListener('click', populateReturnedMaterialsFromBlueprint);
+            document.getElementById('clear_returned_materials_btn').addEventListener('click', clearReturnedMaterials);
+            document.getElementById('clear_results_btn').addEventListener('click', clearResults);
+
+            document.body.addEventListener('click', (e) => {
+                if (e.target.classList.contains('remove_material')) {
+                    const parentDiv = e.target.closest('.input-group');
+                    if (parentDiv) {
+                        parentDiv.remove();
+                        updateMaterialsSummary(); // Update summary after removing material
+                    }
+                }
+                
+                // Handle delete session button clicks
+                if (e.target.classList.contains('delete-session-btn')) {
+                    const sessionIndex = parseInt(e.target.getAttribute('data-session-index'));
+                    deleteSession(sessionIndex);
+                }
+            });
+        });
+    </script>
+</body>
+</html>

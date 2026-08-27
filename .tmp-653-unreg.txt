@@ -1,0 +1,11 @@
+apability-index.js";
+import { getTenantDb } from "../tenant-registry.js";
+import {
+  applyPluginObjectTypeSeeds,
+  registerPluginObjectTypes,
+} from "../kernel/plugin-object-types.js";
+import { unregisterObjectTypesByPlugin } from "../kernel/registry.js";
+import { listInstalledPlugins } from "../plugins/plugin-install.js";
+import { revokeCapabilityGrants } from "./plugin-capabilities.js";
+import { getPluginChild } from "../plugins/plugin-child-registry.js";
+import { closePluginSqlite }

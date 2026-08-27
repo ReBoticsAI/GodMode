@@ -1,0 +1,4 @@
+Prefer generated plugin ObjectType tools after domain install in the same chat.
+
+Part of #661
+Part of #619

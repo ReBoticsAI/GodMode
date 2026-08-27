@@ -1,0 +1,26 @@
+/**
+ * Shared wall-clock bounds for subagent runs (#70 / #118).
+ * Chat, workflows, and hooks use {@link runBoundedSubagentDelegation}.
+ * Autonomous ticks use {@link raceWithTimeout} only (different recovery semantics).
+ */
+
+import { runSubagent, type RunSubagentOptions } from "./runner.js";
+
+/** Default wall-clock cap for chat / workflow / hook subagent runs. */
+export const DELEGATE_DEFAULT_TIMEOUT_MS = 120_000;
+/** Hard ceiling for optional `timeoutMs` overrides. */
+export const DELEGATE_MAX_TIMEOUT_MS = 300_000;
+
+/** Sentinel returned by {@link raceWithTimeout} when the deadline fires. */
+export const TIMEOUT_SENTINEL = Symbol("timeout");
+
+export async function raceWithTimeout<T>(
+  p: Promise<T>,
+  ms: number
+): Promise<T | typeof TIMEOUT_SENTINEL> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<typeof TIMEOUT_SENTINEL>((resolve) => {
+    timer = setTimeout(() => resolve(TIMEOUT_SENTINEL), ms);
+  });
+  try {
+    ret

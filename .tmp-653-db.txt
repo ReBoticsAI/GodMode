@@ -1,0 +1,32 @@
+id: "implement",
+      type: "agent",
+      label: "Implement on openPluginDb",
+      config: {
+        system:
+          "Follow the plugin-authoring skill already loaded via use_skill. Keep all plugin business data on host.openPluginDb. Register an ObjectType with a RecordAdapter over openPluginDb (domain scaffold helper). Never set dataPlane core-records or native workspace ObjectTypes to bypass gates. Do not hand-register primary CRUD tools.",
+        prompt:
+          "Skill load result (reference): {{load_skill}}\nScaffold result: {{scaffold}}\nUser request JSON: {{trigger}}\nEdit under plugins/<id>/; keep domain Records on plugin SQLite via ObjectType + openPluginDb adapter.",
+        autoApproveTools: [
+          "read_file",
+          "edit_file",
+          "write_file",
+          "grep",
+          "glob",
+          "list_dir",
+        ],
+        maxIterations: 16,
+      },
+      position: { x: 700, y: 200 },
+    },
+    {
+      id: "build",
+      type: "tool",
+      label: "Build plugin",
+      config: {
+        tool: "build_plugin",
+        args: { pluginId: "{{trigger.id}}" },
+      },
+      position: { x: 940, y: 200 },
+    },
+    {
+      

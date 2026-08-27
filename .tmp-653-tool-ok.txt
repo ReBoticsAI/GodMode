@@ -1,0 +1,26 @@
+rse(scrubbed);
+          } catch {
+            scrubbedResult = scrubbed;
+          }
+          req.onToolResult?.(name, scrubbedResult, context.toolCallId, false);
+          return scrubbed;
+        } catch (err) {
+          const message = err instanceof Error ? err.message : String(err);
+          const scrubbedMsg = budgetAndScrubToolResult(message, {
+            db: toolCtx.db,
+            agentId: toolCtx.activeAgentId ?? req.agent.id,
+            maxChars: 50_000,
+          });
+          const payload = { error: scrubbedMsg };
+          req.onToolResult?.(name, payload, context.toolCallId, true);
+          return { content: [{ type: "text", text: scrubbedMsg }], isError: true };
+        }
+      },
+    };
+  }
+  return tools;
+}
+
+/**
+ * Runs Intelligence on Cursor subscription models via @cursor/sdk.
+ * GodMode tools are exposed as SDK customTools (same tool 

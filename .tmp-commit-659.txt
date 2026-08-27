@@ -1,0 +1,3 @@
+Add get_workflow_run and list_workflow_runs Intelligence tools.
+
+Dogfood stalled because run_workflow only returned a queue job id with no way to poll durable ai_workflow_runs. Register poll tools, return a poll hint from run_workflow, and re-seed scaffold-domain-plugin with clearer implement fail-loud copy (#659).

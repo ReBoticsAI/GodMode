@@ -1,0 +1,30 @@
+runBoundedSubagentDelegation({
+    agentId,
+    run: () =>
+      runSubagent({
+        db: deps.db,
+        llm: deps.llm,
+        agentId,
+        prompt: promptText,
+        systemExtra: cfg.system ? String(cfg.system) : undefined,
+        toolCtx: {
+          db: deps.db,
+          bridgePort: deps.bridgePort,
+          llm: deps.llm,
+          ...(deps.tenantId ? { tenantId: deps.tenantId } : {}),
+        },
+        maxIterations: Number(cfg.maxIterations ?? 8),
+        onConfirmRequired: async ({ name }) =>
+          allow.includes(name) && !NEVER_AUTO_APPROVE.has(name),
+      }),
+  });
+  if (bounded.status !== "ok") {
+    throw new Error(
+      bounded.error ?? `Workflow agent node ${bounded.status} for ${agentId}`
+    );
+  }
+  return bounded.answer ?? "";
+}
+
+/** Records a node's output into the run state (string + best-effort JSON view). */
+function re

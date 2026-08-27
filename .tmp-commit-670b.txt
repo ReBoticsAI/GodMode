@@ -1,0 +1,3 @@
+﻿Keep scaffold prove seed compatible with workflow-seeds assertions.
+
+Part of #670.

@@ -1,0 +1,3 @@
+Prune plugin Structure departments on uninstall.
+
+Uninstall left seeded Structure nodes behind, so the sidebar kept ghost departments until manual deletes. Remove plugin department subtrees during uninstallPluginForTenant before emitting structure_changed (#658).

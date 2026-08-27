@@ -1,0 +1,4 @@
+﻿hot-reload:https://github.com/ReBoticsAI/GodMode/issues/645
+cap-index:https://github.com/ReBoticsAI/GodMode/issues/646
+prefer-wf:https://github.com/ReBoticsAI/GodMode/issues/647
+tenantId:https://github.com/ReBoticsAI/GodMode/issues/648

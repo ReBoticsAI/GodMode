@@ -1,0 +1,1 @@
+{"query":"query { repository(owner: \"ReBoticsAI\", name: \"GodMode\") { issue(number: 597) { projectItems(first: 10) { nodes { id project { number title } fieldValues(first: 15) { nodes { ... on ProjectV2ItemFieldSingleSelectValue { name field { ... on ProjectV2SingleSelectField { name } } } } } } } } } }"}

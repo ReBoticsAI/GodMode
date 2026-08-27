@@ -1,0 +1,3 @@
+Local Sell syncs Community publish to Cloud for checkout (#709).
+
+Mirror catalog publishes onto Cloud via seller-link before writing the local hub row, add seller listing tenant for seller-only accounts, and match catalog display names to GitHub logins.

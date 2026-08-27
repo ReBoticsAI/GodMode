@@ -1,0 +1,1 @@
+{"query":"query { user(login:\"ReBoticsAI\") { projectV2(number:1) { items(first:100) { nodes { id content { ... on Issue { number title } } } } } } }"}

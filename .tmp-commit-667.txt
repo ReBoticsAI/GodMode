@@ -1,0 +1,4 @@
+Propagate tenantId on StructureNode bus events so SaaS sidebar live-reloads after install.
+
+Part of #667
+Part of #619

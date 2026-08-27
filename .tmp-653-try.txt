@@ -1,0 +1,33 @@
+sage : err
+      );
+      evictCursorSdkAgent(chatKey);
+      try {
+        return await runOnce(true);
+      } catch (retryErr) {
+        if (isCursorSdkAuthStaleError(retryErr)) {
+          throw new Error(
+            "Cursor session expired for this agent run (your API key is usually still valid). " +
+              "Open Platform Vault â†’ Cursor subscription â†’ Refresh session, then retry. " +
+              "You do not need a new API key unless Connect itself fails."
+          );
+        }
+        throw retryErr;
+      }
+    }
+    });
+  }
+}
+
+/** Whether this agent backend requires a running local llama-server. */
+export function agentNeedsLocalLlm(backend: string): boolean {
+  return backend === "local" || backend === "remote";
+}
+
+/** Whether chat can proceed without local llama (cloud / cursor backends). */
+export function agentCanRunWithoutLocalLlm(
+  backend: string,
+  db: AppDatabase,
+  agentId?: string | null
+): boolean {
+  if (backend === "cursor_cloud") return resolveCursorApiKey(db, agentId) != null;
+  if (backend === "provider" || backen

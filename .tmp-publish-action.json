@@ -1,0 +1,11 @@
+{
+  "kind": "plugin",
+  "catalog_entry_id": "community-ping",
+  "title": "Community Ping",
+  "description": "Tiny OSS health-ping tool. Adds a community_ping Bridge tool that returns process health and can optionally fetch example.com.",
+  "price_cents": 100,
+  "currency": "usd",
+  "seller_kind": "user",
+  "delivery_mode": "clone",
+  "stripe_connect_attestation": true
+}

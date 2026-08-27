@@ -1,0 +1,117 @@
+===CURSOR_BUILD===
+function buildCustomTools(
+  req: AgentRunRequest,
+  db: AppDatabase,
+  toolCtx: ToolExecContext,
+  chatMode?: IntelligenceChatMode
+): Record<string, import("@cursor/sdk").SDKCustomTool> {
+  const schemas =
+    req.toolSchemas ?? filterSchemas(req.agent.toolAllow, req.agent.id, db, chatMode);
+  const tools: Record<string, import("@cursor/sdk").SDKCustomTool> = {};
+  for (const schema of schemas) {
+    const name = schema.function.name;
+    const rawSchema = schema.function.parameters ?? {
+      type: "object",
+      properties: {},
+    };
+    const inputSchema = sanitizeSdkJsonValue(rawSchema);
+    tools[name] = {
+      description: schema.function.description?.trim() || name,
+      inputSchema:
+        inputSchema && typeof inputSchema === "object" && !Array.isArray(inp
+
+===CURSOR_RUN_TAIL===
+const customTools = buildCustomTools(req, this.db, toolCtx, chatMode);
+    const sys = req.messages.find((m) => m.role === "system")?.content ?? "";
+    const modelId = cfg.model?.trim() || "auto";
+    const modelParams = toSdkModelParams(
+      cfg.modelParams as Record<string, unknown> | undefined
+    );
+    const paramsHash = cursorModelParamsHash(
+      cfg.modelParams as Record<string, unknown> | undefined
+    );
+    const settingSources = resolveCursorSettingSources(cwd);
+    const mcpEnabled = resolveMcpFromWorkspace(cfg, { isSaas: config.isSaas });
+    const mcpDisabled = Array.isArray(cfg.mcpDisabledServers)
+      ? cfg.mcpDisabledServers.filter((n): n is string => typeof n === "string")
+      : undefined;
+    const mcpWorkspace = getWorkspaceMcpOverlay(this.db);
+    const sdkMode = toSdkAgentMode(chatMode);
+    const sandboxEnabled = cursorSdkSandboxEnabled();
+    // Sandboxed SaaS: Bridge hosts MCP as customTools (Auto-review safe).
+    // Non-sandbox: keep SDK inline mcpServers.
+    const bridgeHostsMcp = resolveBridgeMcpHostEnabled({
+      backend: "cursor_cloud",
+      mcpFromWorkspace: cfg.mcpFromWorkspace,
+      isSaas: config.isSaas,
+      sdkSandboxEnabled: sandboxEnabled,
+    });
+    // Bridge host: empty mcpServers + no project settingSources so ambient
+    // `.cursor/mcp.json` cannot Auto-review-block. Tools are customTools.
+    // GodMode Knowledge/rules sections still cover agent guidance.
+    const mcpServers: CursorSdkMcpServers | undefined = bridgeHostsMcp
+      ? {}
+      : mcpEnabled
+        ? loadCursorMcpServersForSdk(cwd, {
+            disabled: mcpDisabled,
+            workspace: mcpWorkspace,
+          })
+        : undefined;
+    const mcpKey = `${cursorMcpServersFingerprint(
+      cwd,
+      mcpEnabled,
+      mcpDisabled,
+      mcpWorkspace
+    )}|${bridgeHostsMcp ? "bridge" : "sdk"}`;
+    const effectiveSettingSources = bridgeHostsMcp ? [] : settingSources;
+    if (sandboxEnabled) {
+      ensureTenantCursorSandboxJson(cwd);
+    }
+    const fingerprint = cursorCloudCacheFingerprint(
+      modelId,
+      systemHash(sys),
+      paramsHash,
+      cursorSettingSourcesFingerprint(effectiveSettingSources),
+      sdkMode,
+      mcpKey,
+      cursorSdkSandboxFingerprint(sandboxEnabled),
+      cursorToolSchemasFingerprint(req.toolSchemas ?? Object.keys(customTools).map((name) => ({
+        function: { name },
+      })))
+    );
+
+    const runOnce = async (forceFresh: boolea
+
+===AI_WF===
+tool-executor.js";
+import { runSubagent } from "./agents/runner.js";
+import { runBoundedSubagentDelegation } from "./agents/subagent-bounds.js";
+
+/**
+ * Workflows are directed graphs executed by a stateful, ready-queue runner.
+ * Supported node kinds:
+ *   trigger   â†’ seeds the run with input text/data
+ *   prompt    â†’ single-shot LLM completion; interpolates {{input}}/{{nodeId}}
+ *   tool      â†’ runs a registered platform tool (ai-tool-executor)
+ *   output    â†’ terminal node; its incoming value becomes the run result
+ *   condition â†’ evaluates a safe predicate and fires the matching true/false edge
+ *   loop      â†’ iterates over an array, firing the "each" edge per 
+
+===DB_IMPL===
+id: "implement",
+      type: "agent",
+      label: "Implement on openPluginDb",
+      config: {
+        system:
+          "Follow the plugin-authoring skill already loaded via use_skill. Keep all plugin business data on host.openPluginDb. Register an ObjectType with a RecordAdapter over openPluginDb (domain scaffold helper). Never set dataPlane core-records or native workspace ObjectTypes to bypass gates. Do not hand-register primary CRUD tools.",
+        prompt:
+          "Skill load result (reference): {{load_skill}}\nScaffold result: {{scaffold}}\nUser request JSON: {{trigger}}\nEdit under plugins/<id>/; keep domain Records on plugin SQLite via ObjectType + openPluginDb adapter.",
+        autoApproveTools: [
+          "read_file",
+          "edit_file",
+          "write_file",
+          "grep",
+          "glob",
+          "list_dir",
+        ],
+        maxIterations: 1

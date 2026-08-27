@@ -1,0 +1,2 @@
+﻿gh: Argument 'login' on Field 'user' has an invalid value (ReBoticsAI). Expected type 'String!'.
+{"errors":[{"path":["query","user","login"],"extensions":{"code":"argumentLiteralsIncompatible","typeName":"Field","argumentName":"login"},"locations":[{"line":2,"column":3}],"message":"Argument 'login' on Field 'user' has an invalid value (ReBoticsAI). Expected type 'String!'."}]}

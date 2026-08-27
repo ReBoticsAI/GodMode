@@ -1,0 +1,4 @@
+Domain scaffold Welcome lists live plugin SQLite rows; seed Items record-list; prove verifies structure + page smoke.
+
+Part of #660
+Part of #619

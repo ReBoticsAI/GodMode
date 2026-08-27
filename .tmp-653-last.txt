@@ -1,0 +1,19 @@
+ throw error;
+  }
+  if (!core.prepare(`SELECT 1 FROM tenant_plugins WHERE plugin_id=? LIMIT 1`).get(pluginId)) {
+    unregisterObjectTypesByPlugin(pluginId);
+    if (pluginRoot) {
+      try {
+        revokeCapabilityGrants(pluginRoot);
+      } catch {
+        /* grants file may already be gone with the install tree */
+      }
+    }
+  }
+}
+
+export async function activatePluginForTenant(
+  core: CoreDatabase,
+  tenantId: string,
+  pluginRoot: string,
+  opts: { buildIfNeeded?: boolean; installForTenant?: boolean; reload?: boolean 

@@ -1,0 +1,3 @@
+﻿Give workflow install/build tool nodes Idempotency-Key and trusted confirm.
+
+Part of #669. Part of #619.
