@@ -22,7 +22,6 @@ import {
   MessageCircleIcon,
   Minimize2Icon,
   MinusIcon,
-  PanelLeftIcon,
   PlusIcon,
   Share2Icon,
   Trash2Icon,
@@ -118,6 +117,7 @@ import {
 import { useAgentMentionSources } from "@/hooks/use-agent-mention-sources";
 import { useKanbanTodosForChat } from "@/hooks/use-kanban-todos-for-chat";
 import {
+  createAiMemory,
   deleteAiChat,
   fetchAiAgent,
   fetchAiChats,
@@ -167,6 +167,13 @@ import { AgentSearch } from "./AgentSearch";
 import { ActiveWorkPanel } from "./projects/ActiveWorkPanel";
 import { Markdown } from "./Markdown";
 import { ArtifactViewerDialog, artifactViewerHref } from "./ArtifactViewerDialog";
+import { useOptionalChatShellChrome } from "@/components/chat-shell/chat-shell-chrome-context";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   applyGuideUiAction,
   cancelGraphTour,
@@ -184,7 +191,10 @@ import {
   partsAnswerText,
   type MsgPart,
 } from "./chat-parts";
-import { type ComposerSubmit } from "./IntelligenceComposer";
+import {
+  IntelligenceComposer,
+  type ComposerSubmit,
+} from "./IntelligenceComposer";
 import { syncMissionsAfterChat } from "@/components/graph/GraphMissionsPanel";
 
 interface UiMessage {
@@ -244,7 +254,11 @@ class PanelErrorBoundary extends Component<
         </div>
       );
     }
-    return this.props.children;
+    return (
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {this.props.children}
+      </div>
+    );
   }
 }
 
@@ -372,7 +386,7 @@ function ChatWindowTabs({
   tab: PanelTab;
   onTabChange: (tab: PanelTab) => void;
 }) {
-  const group = isAgentWindowTab(tab) ? "intelligence" : "chat";
+  const group = isAgentWindowTab(tab) ? "profile" : "chat";
   const [agentTab, setAgentTab] = useState<AgentWindowTab>("projects");
 
   useEffect(() => {
@@ -384,11 +398,11 @@ function ChatWindowTabs({
     "inline-flex h-[calc(100%-1px)] min-w-0 flex-1 items-center justify-center rounded-md px-2 py-0.5 text-sm font-medium";
 
   return (
-    <div className="flex min-w-0 shrink-0 flex-col gap-1 pt-1">
-      <div className="px-2">
+    <div className="flex min-w-0 shrink-0 flex-col gap-1 border-b pt-1">
+      <div className="px-2 pb-1">
         <div
           role="tablist"
-          aria-label="Social"
+          aria-label="Conversation"
           className="flex h-9 w-full items-center rounded-lg bg-muted p-[3px]"
         >
           <button
@@ -405,32 +419,60 @@ function ChatWindowTabs({
           >
             Chat
           </button>
-          <AgentSearch
-            appearance="tab"
-            active={group === "intelligence"}
-            onActivate={() => onTabChange(agentTab)}
-          />
+          <button
+            type="button"
+            role="tab"
+            aria-selected={group === "profile"}
+            className={cn(
+              topTabClass,
+              group === "profile"
+                ? "bg-background text-foreground shadow-sm dark:bg-input/30 dark:text-foreground"
+                : "text-foreground/60 hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground"
+            )}
+            onClick={() => onTabChange(agentTab)}
+          >
+            Profile
+          </button>
         </div>
       </div>
-      {group === "intelligence" && (
-        <Tabs
-          value={tab}
-          onValueChange={(value) => onTabChange(value as PanelTab)}
-          className="min-w-0"
-        >
-          <TabsList
-            variant="line"
-            className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto px-1 pb-1.5"
+      {group === "profile" && (
+        <>
+          <div className="flex items-center px-2 pb-1">
+            <AgentSearch appearance="inline" />
+          </div>
+          <Tabs
+            value={tab}
+            onValueChange={(value) => onTabChange(value as PanelTab)}
+            className="min-w-0"
           >
-            <TabsTrigger value="projects" className={subtabClass}>Automations</TabsTrigger>
-            <TabsTrigger value="calendar" className={subtabClass}>Calendar</TabsTrigger>
-            <TabsTrigger value="knowledge" className={subtabClass}>Knowledge</TabsTrigger>
-            <TabsTrigger value="bank" className={subtabClass}>Bank</TabsTrigger>
-            <TabsTrigger value="vault" className={subtabClass}>Agent Vault</TabsTrigger>
-            <TabsTrigger value="notifications" className={subtabClass}>Notifications</TabsTrigger>
-            <TabsTrigger value="support" className={subtabClass}>Support</TabsTrigger>
-          </TabsList>
-        </Tabs>
+            <TabsList
+              variant="line"
+              className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto px-1 pb-1.5"
+            >
+              <TabsTrigger value="projects" className={subtabClass}>
+                Automations
+              </TabsTrigger>
+              <TabsTrigger value="calendar" className={subtabClass}>
+                Calendar
+              </TabsTrigger>
+              <TabsTrigger value="knowledge" className={subtabClass}>
+                Knowledge
+              </TabsTrigger>
+              <TabsTrigger value="bank" className={subtabClass}>
+                Bank
+              </TabsTrigger>
+              <TabsTrigger value="vault" className={subtabClass}>
+                Agent Vault
+              </TabsTrigger>
+              <TabsTrigger value="notifications" className={subtabClass}>
+                Notifications
+              </TabsTrigger>
+              <TabsTrigger value="support" className={subtabClass}>
+                Support
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        </>
       )}
     </div>
   );
@@ -456,6 +498,7 @@ export function IntelligencePanel({
   const {
     panelOpen,
     setPanelOpen,
+    openPanel,
     autoSendPrompt,
     setAutoSendPrompt,
     pendingComposerImages,
@@ -490,6 +533,7 @@ export function IntelligencePanel({
     clearNewChatRequest,
     toolAutonomy,
     chatMode,
+    seedText,
     setSeedText,
     phoneCanGoBack,
     phoneGoBack,
@@ -596,7 +640,7 @@ export function IntelligencePanel({
   const userTooling = sharesUserTooling(activeAgentId);
   useAgentMentionSources(
     activeAgentId,
-    !isDmMode && panelOpen && effectiveTab === "chat"
+    !isDmMode && (panelOpen || isShell) && effectiveTab === "chat"
   );
   const activeConversationId =
     chatTarget.kind === "conversation" ? chatTarget.conversationId : null;
@@ -713,13 +757,18 @@ export function IntelligencePanel({
     return null;
   }, [messages, tourLines.length]);
   const [chats, setChats] = useState<AiChat[]>([]);
-  const [directoryOpen, setDirectoryOpen] = useState(false);
+  const shellChrome = useOptionalChatShellChrome();
+  const [localDirectoryOpen, setLocalDirectoryOpen] = useState(false);
+  const directoryOpen = shellChrome?.directoryOpen ?? localDirectoryOpen;
+  const setDirectoryOpen =
+    shellChrome?.setDirectoryOpen ?? setLocalDirectoryOpen;
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
   const kanbanTodoCards = useKanbanTodosForChat(
     activeAgentId,
     activeChatId,
     !isDmMode && effectiveTab === "chat"
   );
+  const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   // "Engine vs Work" UI state: whether the active agent is shared TO the user
   // (so chats save to THEIR workspace), the opt-in to contribute new memories
@@ -1133,6 +1182,13 @@ export function IntelligencePanel({
       setSharingSession(false);
     }
   }, [activeChatId, activeAgentId]);
+
+  // Seed text from launchers / Edit into the composer.
+  useEffect(() => {
+    if (!seedText) return;
+    setInput(seedText);
+    setSeedText("");
+  }, [seedText, setSeedText]);
 
   const loadChat = useCallback(
     async (chatId: string) => {
@@ -2010,14 +2066,21 @@ export function IntelligencePanel({
 
   // Auto-send onboarding or launcher prompts (e.g. "Create New Agent").
   useEffect(() => {
-    if (!autoSendPrompt || !panelOpen || effectiveTab !== "chat" || busy) return;
+    if (
+      !autoSendPrompt ||
+      !(panelOpen || isShell) ||
+      effectiveTab !== "chat" ||
+      busy
+    ) {
+      return;
+    }
     const text = autoSendPrompt;
     const images = pendingComposerImages.slice();
     setAutoSendPrompt(null);
     setPendingComposerImages([]);
     void send({ text, images, mentionIds: [] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoSendPrompt, panelOpen, panelTab, busy, setAutoSendPrompt]);
+  }, [autoSendPrompt, panelOpen, isShell, panelTab, busy, setAutoSendPrompt]);
 
   const resolveInlineToolConfirm = useCallback((toolCallId: string, approved: boolean) => {
     const builder = pendingConfirmRef.current;
@@ -2288,7 +2351,7 @@ export function IntelligencePanel({
       className={cn(
         "flex min-h-0 flex-col overflow-hidden text-foreground",
         isShell
-          ? "relative h-full w-full flex-1 border-0 bg-background shadow-none"
+          ? "relative min-h-0 w-full flex-1 border-0 bg-background shadow-none"
           : cn(
               "bg-muted shadow-xl",
               isPhone
@@ -2461,113 +2524,165 @@ export function IntelligencePanel({
 
       <div
         data-phone-sole-scroll={
-          isPhone && effectiveTab !== "chat" ? "" : undefined
+          // Graph floating phone sheets only. Shell keeps a real flex column so
+          // Profile tabs fill the pane and pin the footer.
+          !isShell && isPhone && effectiveTab !== "chat" ? "" : undefined
         }
         className={cn(
-          "min-h-0 flex-1",
-          // Phone non-chat tabs: sheet owns scroll (zoom + overflow-hidden clips).
-          // Chat keeps a nested flex scrollport for the message list.
-          isPhone && effectiveTab !== "chat"
-            ? "overflow-y-auto overscroll-y-contain touch-pan-y"
-            : "flex flex-col overflow-hidden"
+          "flex min-h-0 flex-1 overflow-hidden",
+          // Desktop with directory: side rail | center column.
+          showChatDirectory &&
+            !isMobile &&
+            (isShell || effectiveTab === "chat")
+            ? "flex-row"
+            : "flex-col",
+          // Floating Graph phone: sole scrollport for tall Profile tabs.
+          !isShell &&
+            isPhone &&
+            effectiveTab !== "chat" &&
+            "overflow-y-auto overscroll-y-contain touch-pan-y"
         )}
         style={
           {
-            zoom: contentDensity,
-            ["--gm-window-density"]: String(contentDensity),
+            // Zoom on the shell flex column breaks height containment on mobile.
+            ...(isShell
+              ? { ["--gm-window-density"]: String(contentDensity) }
+              : {
+                  zoom: contentDensity,
+                  ["--gm-window-density"]: String(contentDensity),
+                }),
             WebkitOverflowScrolling: "touch",
           } as CSSProperties
         }
       >
-      <ChatWindowTabs tab={effectiveTab} onTabChange={setPanelTab} />
+      {showChatDirectory &&
+      (isShell || effectiveTab === "chat") &&
+      isMobile ? (
+        <Sheet open={directoryOpen} onOpenChange={setDirectoryOpen}>
+          <SheetContent side="left" className="w-[min(92vw,18rem)] p-0">
+            <SheetHeader className="sr-only">
+              <SheetTitle>Directory</SheetTitle>
+            </SheetHeader>
+            <ChatDirectorySidebar
+              agentId={activeAgentId}
+              agentName={agentName}
+              agentRows={agentDmRows}
+              chatTarget={chatTarget}
+              conversations={dmConversations.filter(
+                (c) => c.kind === "direct" || c.kind === "group"
+              )}
+              installChannels={installChannels}
+              cloudChannels={cloudChannels}
+              cloudLobbyOnline={cloudLobbyOnline}
+              entitlement={publicEntitlement}
+              className="w-full border-0"
+              onSelectAgent={(id) => {
+                if (isChannelAgentId(id)) {
+                  void ensureAgentDm(id)
+                    .then((res) => {
+                      setChatTarget({
+                        kind: "conversation",
+                        conversationId: res.conversation.id,
+                      });
+                      setActiveAgentId(id, { retainChatTarget: true });
+                      void refreshDmConversations();
+                      setDirectoryOpen(false);
+                    })
+                    .catch((err) => {
+                      toast.error(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not open channel agent DM"
+                      );
+                    });
+                  return;
+                }
+                setChatTarget({ kind: "agent", agentId: id });
+                setActiveAgentId(id);
+                setDirectoryOpen(false);
+              }}
+              onSelectConversation={(id) => {
+                setChatTarget({ kind: "conversation", conversationId: id });
+                setDirectoryOpen(false);
+              }}
+              onSelectCloudChannel={(slug) => {
+                const cloudRow = cloudChannels.find((c) => c.slug === slug);
+                if (!cloudRow) return;
+                setChatTarget({
+                  kind: "conversation",
+                  conversationId: cloudRow.id,
+                });
+                setDirectoryOpen(false);
+              }}
+              onCreated={() => void refreshDmConversations()}
+            />
+          </SheetContent>
+        </Sheet>
+      ) : null}
+
+      {showChatDirectory &&
+      (isShell || effectiveTab === "chat") &&
+      !isMobile ? (
+        <ChatDirectorySidebar
+          agentId={activeAgentId}
+          agentName={agentName}
+          agentRows={agentDmRows}
+          chatTarget={chatTarget}
+          conversations={dmConversations.filter(
+            (c) => c.kind === "direct" || c.kind === "group"
+          )}
+          installChannels={installChannels}
+          cloudChannels={cloudChannels}
+          cloudLobbyOnline={cloudLobbyOnline}
+          entitlement={publicEntitlement}
+          onSelectAgent={(id) => {
+            if (isChannelAgentId(id)) {
+              void ensureAgentDm(id)
+                .then((res) => {
+                  setChatTarget({
+                    kind: "conversation",
+                    conversationId: res.conversation.id,
+                  });
+                  setActiveAgentId(id, { retainChatTarget: true });
+                  void refreshDmConversations();
+                  setDirectoryOpen(false);
+                })
+                .catch((err) => {
+                  toast.error(
+                    err instanceof Error
+                      ? err.message
+                      : "Could not open channel agent DM"
+                  );
+                });
+              return;
+            }
+            setChatTarget({ kind: "agent", agentId: id });
+            setActiveAgentId(id);
+            setDirectoryOpen(false);
+          }}
+          onSelectConversation={(id) => {
+            setChatTarget({ kind: "conversation", conversationId: id });
+            setDirectoryOpen(false);
+          }}
+          onSelectCloudChannel={(slug) => {
+            const cloudRow = cloudChannels.find((c) => c.slug === slug);
+            if (!cloudRow) return;
+            setChatTarget({
+              kind: "conversation",
+              conversationId: cloudRow.id,
+            });
+            setDirectoryOpen(false);
+          }}
+          onCreated={() => void refreshDmConversations()}
+        />
+      ) : null}
+
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <ChatWindowTabs tab={effectiveTab} onTabChange={setPanelTab} />
 
       <PanelErrorBoundary resetKey={effectiveTab}>
         {effectiveTab === "chat" && (
-          <div className="relative flex min-h-0 flex-1 overflow-hidden">
-            {showChatDirectory && isPhone && directoryOpen ? (
-              <button
-                type="button"
-                className="absolute inset-0 z-10 bg-background/40"
-                aria-label="Hide conversations"
-                onClick={() => setDirectoryOpen(false)}
-              />
-            ) : null}
-            {showChatDirectory ? (
-              <ChatDirectorySidebar
-                agentId={activeAgentId}
-                agentName={agentName}
-                agentRows={agentDmRows}
-                chatTarget={chatTarget}
-                conversations={dmConversations.filter(
-                  (c) => c.kind === "direct" || c.kind === "group"
-                )}
-                installChannels={installChannels}
-                cloudChannels={cloudChannels}
-                cloudLobbyOnline={cloudLobbyOnline}
-                entitlement={publicEntitlement}
-                className={cn(
-                  isPhone && !directoryOpen && "hidden",
-                  isPhone &&
-                    directoryOpen &&
-                    "absolute inset-y-0 left-0 z-20 w-64 shadow-md"
-                )}
-                onSelectAgent={(id) => {
-                  if (isChannelAgentId(id)) {
-                    void ensureAgentDm(id)
-                      .then((res) => {
-                        setChatTarget({
-                          kind: "conversation",
-                          conversationId: res.conversation.id,
-                        });
-                        setActiveAgentId(id, { retainChatTarget: true });
-                        void refreshDmConversations();
-                        setDirectoryOpen(false);
-                      })
-                      .catch((err) => {
-                        toast.error(
-                          err instanceof Error
-                            ? err.message
-                            : "Could not open channel agent DM"
-                        );
-                      });
-                    return;
-                  }
-                  setChatTarget({ kind: "agent", agentId: id });
-                  setActiveAgentId(id);
-                  setDirectoryOpen(false);
-                }}
-                onSelectConversation={(id) => {
-                  setChatTarget({ kind: "conversation", conversationId: id });
-                  setDirectoryOpen(false);
-                }}
-                onSelectCloudChannel={(slug) => {
-                  const cloudRow = cloudChannels.find((c) => c.slug === slug);
-                  if (!cloudRow) return;
-                  setChatTarget({
-                    kind: "conversation",
-                    conversationId: cloudRow.id,
-                  });
-                  setDirectoryOpen(false);
-                }}
-                onCreated={() => void refreshDmConversations()}
-              />
-            ) : null}
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              {showChatDirectory && isPhone ? (
-                <div className="flex shrink-0 items-center border-b px-2 py-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Show conversations"
-                    aria-expanded={directoryOpen}
-                    onClick={() => setDirectoryOpen((open) => !open)}
-                  >
-                    <PanelLeftIcon data-icon="inline-start" />
-                    Conversations
-                  </Button>
-                </div>
-              ) : null}
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {effectiveTab === "chat" && !isDmMode && agentShared && (
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-muted/30 px-3 py-1.5 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-1">
@@ -2967,12 +3082,11 @@ export function IntelligencePanel({
           )}
         </div>
         )}
-            </div>
           </div>
         )}
 
 {effectiveTab === "notifications" && (
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
+            <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
               <NotificationsList compact />
             </div>
           )}
@@ -2992,7 +3106,7 @@ export function IntelligencePanel({
             )}
 
           {effectiveTab === "calendar" && (
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2">
+            <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-2 py-2">
               <CalendarBoard
                 scope={
                   userTooling
@@ -3004,7 +3118,7 @@ export function IntelligencePanel({
           )}
 
         {effectiveTab === "projects" && (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
             <AutomationsPanel
               agentId={userTooling ? undefined : activeAgentId}
               userOwned={userTooling}
@@ -3015,19 +3129,19 @@ export function IntelligencePanel({
         )}
 
         {effectiveTab === "knowledge" && (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
             <KnowledgePanel />
           </div>
         )}
 
         {effectiveTab === "bank" && (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
+          <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
             <Bank embedded agentId={userTooling ? null : activeAgentId} />
           </div>
         )}
 
         {effectiveTab === "vault" && (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
+          <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
             {userTooling ? (
               <Vault mode="user" embedded />
             ) : (
@@ -3037,7 +3151,7 @@ export function IntelligencePanel({
         )}
 
         {effectiveTab === "support" && (
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+          <div className="h-full min-h-0 flex-1 overflow-y-auto px-3 py-2">
             <SupportContent embedded />
           </div>
         )}
@@ -3108,6 +3222,38 @@ export function IntelligencePanel({
             )}
           </div>
         )}
+
+        {effectiveTab === "chat" && (
+          <div className="shrink-0 px-3 pb-2 pt-1">
+            <IntelligenceComposer
+              variant="panel"
+              value={input}
+              onChange={setInput}
+              onSubmit={send}
+              busy={busy}
+              onStop={stop}
+              disabled={publicChatLocked}
+              dmMode={isDmMode}
+              onNewChat={newChat}
+              onOpenRules={() =>
+                openPanel({ tab: "knowledge", knowledgeSubTab: "rules" })
+              }
+              onMemoryAdd={async (text) => {
+                await createAiMemory({
+                  text,
+                  agentId: activeAgentId,
+                  scope: "global",
+                });
+                toast("Memory saved");
+              }}
+              placeholder={
+                isDmMode
+                  ? `Message ${dmTitle}…  (Enter to send, Shift+Enter for newline)`
+                  : `Ask ${agentName} anything…  (Enter to send, Shift+Enter for newline)`
+              }
+            />
+          </div>
+        )}
       </PanelErrorBoundary>
 
       <footer className="flex h-7 shrink-0 items-center justify-between gap-2 border-t px-2 text-[10px] text-muted-foreground">
@@ -3140,7 +3286,6 @@ export function IntelligencePanel({
           </>
         ) : (
           <>
-            {authenticated ? (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -3258,17 +3403,6 @@ export function IntelligencePanel({
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            ) : (
-              <span
-                className="inline-flex max-w-[55%] items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-                title="Model"
-              >
-                <span
-                  className={cn("size-1.5 shrink-0 rounded-full", modelDotClass)}
-                />
-                <span className="truncate">{modelLabel}</span>
-              </span>
-            )}
             <span className="inline-flex shrink-0 items-center gap-1.5">
               {status?.tokensPerSecond != null && running && (
                 <span className="tabular-nums">
@@ -3317,6 +3451,7 @@ export function IntelligencePanel({
           </>
         )}
       </footer>
+      </div>
       </div>
 
       <ArtifactViewerDialog />

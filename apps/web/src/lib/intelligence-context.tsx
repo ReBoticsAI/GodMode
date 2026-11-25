@@ -260,7 +260,7 @@ interface IntelligenceContextValue {
   /** Session toggle: auto-approve confirm-gated tools (kill-switches still prompt). */
   autoAcceptTools: boolean;
   setAutoAcceptTools: (enabled: boolean) => void;
-  /** Agent / Plan / Ask chat mode (Cursor parity). */
+  /** Legacy Agent / Plan / Ask mode. UI removed; Auto router owns routing. */
   chatMode: IntelligenceChatMode;
   setChatMode: (mode: IntelligenceChatMode) => void;
   /** Tool autonomy profile for the session. */

@@ -10,6 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import {
+  AppWindowIcon,
   ArrowUpIcon,
   AtSignIcon,
   CameraIcon,
@@ -18,11 +19,11 @@ import {
   ImageIcon,
   PlusIcon,
   BotIcon,
-  FileCodeIcon,
   XIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import { ChatAttachmentImage } from "@/components/intelligence/ChatAttachmentLightbox";
+import { useOptionalCollaborationCanvas } from "@/components/chat-shell/collaboration-canvas-context";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -33,15 +34,15 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { clampComposerWidth, useIntelligence, type IntelligenceChatMode, type ToolAutonomyLevel } from "@/lib/intelligence-context";
-import { useAiStatus } from "@/hooks/use-ai-status";
+import {
+  clampComposerWidth,
+  useIntelligence,
+  type ToolAutonomyLevel,
+} from "@/lib/intelligence-context";
 import {
   fetchAiCommands,
-  fetchModelCatalog,
-  selectIntelligenceModel,
   uploadDmFile,
   type AiChatCommand,
-  type CatalogModel,
   type DmAttachmentInput,
 } from "@/api";
 import {
@@ -168,15 +169,11 @@ export function IntelligenceComposer({
     panelOpen,
     composerWidth,
     setComposerWidth,
-    chatMode,
-    setChatMode,
     toolAutonomy,
     setToolAutonomy,
   } = useIntelligence();
-  const { status, refresh } = useAiStatus();
+  const collaboration = useOptionalCollaborationCanvas();
 
-  const [catalog, setCatalog] = useState<CatalogModel[]>([]);
-  const [activeModel, setActiveModel] = useState<CatalogModel | null>(null);
   const [slashCommands, setSlashCommands] = useState<AiChatCommand[]>([]);
   const [images, setImages] = useState<string[]>([]);
   const [dmAttachments, setDmAttachments] = useState<DmAttachmentInput[]>([]);
@@ -217,30 +214,10 @@ export function IntelligenceComposer({
 
   useEffect(() => {
     if (!isPanel || dmMode) return;
-    fetchModelCatalog()
-      .then((r) => {
-        setCatalog(r.models);
-        setActiveModel(r.active);
-      })
-      .catch(() => {
-        setCatalog([]);
-        setActiveModel(null);
-      });
     fetchAiCommands()
       .then((r) => setSlashCommands(r.commands))
       .catch(() => setSlashCommands([]));
   }, [isPanel, dmMode]);
-
-  const catalogBySource = useMemo(() => {
-    const groups: Record<CatalogModel["source"], CatalogModel[]> = {
-      local: [],
-      cursor: [],
-      provider: [],
-      remote: [],
-    };
-    for (const m of catalog) groups[m.source].push(m);
-    return groups;
-  }, [catalog]);
 
   const mentionIndex = useMemo(() => {
     const skills = new Map<string, string>();
@@ -328,12 +305,9 @@ export function IntelligenceComposer({
         if (slash.action === "screenshot") await handleScreenshot();
         if (slash.action === "open-rules") onOpenRules?.();
         if (slash.action === "start-model" && slash.modelName) {
-          const match =
-            catalog.find((m) => m.id === slash.modelName) ??
-            catalog.find((m) =>
-              m.label.toLowerCase().includes(slash.modelName!.toLowerCase())
-            );
-          if (match) await handleCatalogSelect(match);
+          toast.message(
+            `Choose “${slash.modelName}” from the model menu in the chat footer.`
+          );
         }
         onChange("");
         return;
@@ -491,60 +465,6 @@ export function IntelligenceComposer({
     );
   };
 
-  const handleCatalogSelect = async (model: CatalogModel) => {
-    try {
-      const res = await selectIntelligenceModel({
-        id: model.id,
-        source: model.source,
-        path: model.path,
-        model: model.model,
-        provider: model.provider,
-        endpointId: model.endpointId,
-        transport: model.transport,
-      });
-      if (!res.active || typeof res.active.id !== "string") {
-        throw new Error("Model catalog returned no active model");
-      }
-      setActiveModel(res.active);
-      setCatalog((prev) =>
-        prev
-          .filter((m) => m && typeof m.id === "string")
-          .map((m) => ({ ...m, active: m.id === res.active.id }))
-      );
-      window.dispatchEvent(new Event("godmode:model-selected"));
-      refresh();
-      toast.success(`Using ${res.active.label}`);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to switch model");
-    }
-  };
-
-  const modeLabel: Record<IntelligenceChatMode, string> = {
-    agent: "Agent",
-    plan: "Plan",
-    ask: "Ask",
-  };
-
-  const running = status?.state === "running";
-  const modelLabel =
-    activeModel?.label ??
-    (running
-      ? status?.modelName?.replace(/\.gguf$/i, "") ?? "Model"
-      : status?.state === "starting"
-        ? "Starting…"
-        : "Select model");
-
-  const modelDotClass =
-    activeModel?.source === "local"
-      ? running
-        ? "bg-emerald-500"
-        : status?.state === "starting"
-          ? "bg-amber-500"
-          : "bg-muted-foreground/60"
-      : activeModel
-        ? "bg-sky-500"
-        : "bg-muted-foreground/60";
-
   // Footer launcher: compact pill in the app footer; submit opens the floating panel.
   if (!isPanel) {
     return (
@@ -630,18 +550,25 @@ export function IntelligenceComposer({
     );
   }
 
-  // Panel composer: full Cursor-style input with context chips + toolbar.
+  // Panel composer: + add menu, autonomy beside send. Model lives in the footer.
+  const hasAttachments =
+    mentionIds.length > 0 || artifactMentions.length > 0 || images.length > 0;
+  const autonomyLabel: Record<ToolAutonomyLevel, string> = {
+    off: "Confirm",
+    writes: "Writes",
+    full: "Auto",
+  };
+
   return (
     <form
       onSubmit={handleSubmit}
       className="flex flex-col gap-2 rounded-xl border border-border/70 bg-card/60 p-2"
     >
-      {!dmMode && (
+      {!dmMode && hasAttachments && (
         <div className="flex flex-wrap items-center gap-1">
           <span className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-background/70 px-1.5 py-0.5 text-[11px] text-muted-foreground">
             <AtSignIcon className="size-3" />
             {currentPageLabel}
-            <span className="text-muted-foreground/60">(current page)</span>
           </span>
           {mentionIds.map((id) => {
             const src = mentionSources.find((s) => s.id === id);
@@ -666,7 +593,7 @@ export function IntelligenceComposer({
             <span
               key={a.id}
               className="inline-flex items-center gap-1 rounded-md border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 text-[11px] text-foreground"
-              title="Artifact attached — full content is sent with your message"
+              title="Artifact attached"
             >
               <FileTextIcon className="size-3 shrink-0 text-emerald-600" />
               {a.name}
@@ -679,69 +606,6 @@ export function IntelligenceComposer({
               </button>
             </span>
           ))}
-
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-0.5 rounded-md border border-dashed border-border/60 px-1.5 py-0.5 text-[11px] text-muted-foreground hover:text-foreground"
-                >
-                  <AtSignIcon className="size-3" />
-                  Add context
-                </button>
-              }
-            />
-            <DropdownMenuContent align="start" className="max-h-72 w-64 overflow-y-auto">
-              <DropdownMenuLabel>Mention context</DropdownMenuLabel>
-              {mentionSources.length === 0 && (
-                <DropdownMenuItem disabled>Loading agent context…</DropdownMenuItem>
-              )}
-              {MENTION_CATEGORIES.map((cat) => {
-                const items = groupedSources.get(cat);
-                if (!items?.length) return null;
-                return (
-                  <div key={cat}>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                      {cat}
-                    </DropdownMenuLabel>
-                    {items.map((src) => (
-                      <DropdownMenuItem
-                        key={src.id}
-                        onClick={() => toggleMention(src.id)}
-                      >
-                        <AtSignIcon className="size-3.5 shrink-0" />
-                        <span className="truncate">{src.label}</span>
-                        {mentionIds.includes(src.id) && (
-                          <span className="ml-auto text-xs text-primary">added</span>
-                        )}
-                      </DropdownMenuItem>
-                    ))}
-                  </div>
-                );
-              })}
-              {[...groupedSources.entries()]
-                .filter(([cat]) => !MENTION_CATEGORIES.includes(cat as (typeof MENTION_CATEGORIES)[number]))
-                .map(([cat, items]) => (
-                  <div key={cat}>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                      {cat}
-                    </DropdownMenuLabel>
-                    {items.map((src) => (
-                      <DropdownMenuItem
-                        key={src.id}
-                        onClick={() => toggleMention(src.id)}
-                      >
-                        <AtSignIcon className="size-3.5 shrink-0" />
-                        <span className="truncate">{src.label}</span>
-                      </DropdownMenuItem>
-                    ))}
-                  </div>
-                ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
         </div>
       )}
 
@@ -829,7 +693,7 @@ export function IntelligenceComposer({
           onPaste={handlePaste}
           placeholder={
             placeholder ??
-            "Ask Intelligence anything…  (@ context, / commands, Enter to send)"
+            "Message�  (@ context, / commands, Enter to send)"
           }
           rows={2}
           className={cn(
@@ -848,177 +712,113 @@ export function IntelligenceComposer({
           hidden
           onChange={(e) => addImagesFromFiles(e.target.files)}
         />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label="Attach image"
-          title="Attach image (or paste from clipboard)"
-          onClick={() => fileRef.current?.click()}
-        >
-          <ImageIcon />
-        </Button>
-        {!dmMode && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Screenshot current page"
-            title="Attach screenshot of current page"
-            onClick={handleScreenshot}
-          >
-            <CameraIcon />
-          </Button>
-        )}
 
-        {!dmMode && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 rounded-md border border-border/60 bg-background/60 px-1.5 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                  title="Chat mode"
-                >
-                  {modeLabel[chatMode]}
-                  <ChevronDownIcon className="size-3" />
-                </button>
-              }
-            />
-            <DropdownMenuContent align="start" className="w-44">
-              <DropdownMenuLabel>Mode</DropdownMenuLabel>
-              {(["agent", "plan", "ask"] as IntelligenceChatMode[]).map((m) => (
-                <DropdownMenuItem key={m} onClick={() => setChatMode(m)}>
-                  {modeLabel[m]}
-                  {chatMode === m && (
-                    <span className="ml-auto text-xs text-primary">●</span>
-                  )}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-
-        {!dmMode && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  className="ml-1 inline-flex items-center gap-1 rounded-md border border-border/60 bg-background/60 px-1.5 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                  title="Model"
-                >
-                  <span className={cn("size-1.5 rounded-full", modelDotClass)} />
-                  {modelLabel}
-                  <ChevronDownIcon className="size-3" />
-                </button>
-              }
-            />
-            <DropdownMenuContent align="end" className="max-h-80 w-72 overflow-y-auto">
-              <DropdownMenuLabel>Local models</DropdownMenuLabel>
-              {catalogBySource.local.length === 0 && (
-                <DropdownMenuItem disabled>No local GGUF models found</DropdownMenuItem>
-              )}
-              {catalogBySource.local
-                .filter((m) => m && typeof m.id === "string")
-                .map((m) => (
-                <DropdownMenuItem key={m.id} onClick={() => void handleCatalogSelect(m)}>
-                  <span className="truncate">{m.label}</span>
-                  {m.multimodal && (
-                    <ImageIcon className="ml-auto size-3 text-muted-foreground" />
-                  )}
-                  {m.active && <span className="ml-1 text-xs text-emerald-500">●</span>}
-                </DropdownMenuItem>
-              ))}
-              {catalogBySource.cursor.length > 0 && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel>Cursor</DropdownMenuLabel>
-                  {catalogBySource.cursor
-                    .filter((m) => m && typeof m.id === "string")
-                    .map((m) => (
-                    <DropdownMenuItem key={m.id} onClick={() => void handleCatalogSelect(m)}>
-                      <FileCodeIcon className="size-3 shrink-0 text-sky-500" />
-                      <span className="truncate">{m.label}</span>
-                      {m.active && <span className="ml-1 text-xs text-sky-500">●</span>}
-                    </DropdownMenuItem>
-                  ))}
-                </>
-              )}
-              {catalogBySource.provider.length > 0 && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel>Cloud API (Platform Vault keys)</DropdownMenuLabel>
-                  {catalogBySource.provider
-                    .filter((m) => m && typeof m.id === "string")
-                    .map((m) => (
-                    <DropdownMenuItem key={m.id} onClick={() => void handleCatalogSelect(m)}>
-                      <span className="truncate">{m.label}</span>
-                      {m.active && <span className="ml-1 text-xs text-sky-500">●</span>}
-                    </DropdownMenuItem>
-                  ))}
-                </>
-              )}
-              {catalogBySource.remote.length > 0 && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuLabel>Shared with me</DropdownMenuLabel>
-                  {catalogBySource.remote
-                    .filter((m) => m && typeof m.id === "string")
-                    .map((m) => (
-                    <DropdownMenuItem key={m.id} onClick={() => void handleCatalogSelect(m)}>
-                      <span className="truncate">{m.label}</span>
-                      {m.active && <span className="ml-1 text-xs text-sky-500">●</span>}
-                    </DropdownMenuItem>
-                  ))}
-                </>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem disabled className="text-[11px]">
-                Add cloud keys in Platform Vault · manage in Builder
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="Add to chat"
+                title="Add to chat"
+              >
+                <PlusIcon />
+              </Button>
+            }
+          />
+          <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
+            <DropdownMenuLabel>Add</DropdownMenuLabel>
+            <DropdownMenuItem onClick={() => fileRef.current?.click()}>
+              <ImageIcon className="size-3.5" />
+              Attach image
+            </DropdownMenuItem>
+            {!dmMode && (
+              <DropdownMenuItem onClick={() => void handleScreenshot()}>
+                <CameraIcon className="size-3.5" />
+                Screenshot
               </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-
-        {!dmMode && variant === "panel" && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 rounded-md border border-border/60 px-1.5 py-1 text-[10px] text-muted-foreground hover:text-foreground"
-                  title="Auto-run tools"
-                >
-                  Auto: {toolAutonomy}
-                  <ChevronDownIcon className="size-3" />
-                </button>
-              }
-            />
-            <DropdownMenuContent align="end" className="w-48">
-              <DropdownMenuLabel>Auto-run tools</DropdownMenuLabel>
-              {(
-                [
-                  ["off", "Off — confirm writes"],
-                  ["writes", "Writes — auto edit/terminal"],
-                  ["full", "Full — auto all safe tools"],
-                ] as const
-              ).map(([level, label]) => (
-                <DropdownMenuItem
-                  key={level}
-                  onClick={() => setToolAutonomy(level as ToolAutonomyLevel)}
-                >
-                  {label}
-                  {toolAutonomy === level && (
-                    <span className="ml-auto text-xs text-primary">●</span>
-                  )}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+            )}
+            {collaboration && (
+              <DropdownMenuItem onClick={() => collaboration.openCanvas()}>
+                <AppWindowIcon className="size-3.5" />
+                Open canvas
+              </DropdownMenuItem>
+            )}
+            {!dmMode && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Context</DropdownMenuLabel>
+                {mentionSources.length === 0 && (
+                  <DropdownMenuItem disabled>Loading agent context�</DropdownMenuItem>
+                )}
+                {MENTION_CATEGORIES.map((cat) => {
+                  const items = groupedSources.get(cat);
+                  if (!items?.length) return null;
+                  return (
+                    <div key={cat}>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                        {cat}
+                      </DropdownMenuLabel>
+                      {items.map((src) => (
+                        <DropdownMenuItem
+                          key={src.id}
+                          onClick={() => toggleMention(src.id)}
+                        >
+                          <AtSignIcon className="size-3.5 shrink-0" />
+                          <span className="truncate">{src.label}</span>
+                          {mentionIds.includes(src.id) && (
+                            <span className="ml-auto text-xs text-primary">added</span>
+                          )}
+                        </DropdownMenuItem>
+                      ))}
+                    </div>
+                  );
+                })}
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         <div className="ml-auto flex items-center gap-1">
+          {!dmMode && (
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <button
+                    type="button"
+                    className="inline-flex items-center gap-1 rounded-md border border-border/60 px-1.5 py-1 text-[10px] text-muted-foreground hover:text-foreground"
+                    title="Tool autonomy"
+                  >
+                    {autonomyLabel[toolAutonomy]}
+                    <ChevronDownIcon className="size-3" />
+                  </button>
+                }
+              />
+              <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuLabel>Auto-run tools</DropdownMenuLabel>
+                {(
+                  [
+                    ["off", "Confirm � ask before writes"],
+                    ["writes", "Writes � auto edit/terminal"],
+                    ["full", "Auto � all safe tools"],
+                  ] as const
+                ).map(([level, label]) => (
+                  <DropdownMenuItem
+                    key={level}
+                    onClick={() => setToolAutonomy(level as ToolAutonomyLevel)}
+                  >
+                    {label}
+                    {toolAutonomy === level && (
+                      <span className="ml-auto text-xs text-primary">?</span>
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
           {busy ? (
             <Button
               type="button"

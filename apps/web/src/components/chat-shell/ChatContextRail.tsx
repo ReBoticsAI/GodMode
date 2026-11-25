@@ -1,10 +1,4 @@
 import { useState } from "react";
-import {
-  BookOpenIcon,
-  CheckSquareIcon,
-  UsersIcon,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -14,10 +8,17 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Button } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { useIntelligence } from "@/lib/intelligence-context";
-import { useIsPhone } from "@/hooks/use-mobile";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
+import { useChatShellChrome } from "./chat-shell-chrome-context";
 
 type ContextTab = "members" | "knowledge" | "approvals";
 
@@ -31,10 +32,7 @@ function ContextBody({ tab }: { tab: ContextTab }) {
           Rules, skills, memory, and tools for the active agent live here. Open
           the full Knowledge surface from chat when you need to edit.
         </p>
-        <Button
-          variant="outline"
-          onClick={() => setPanelTab("knowledge")}
-        >
+        <Button variant="outline" onClick={() => setPanelTab("knowledge")}>
           Open Knowledge
         </Button>
         <Empty className="border border-dashed">
@@ -91,17 +89,23 @@ function ContextPanel({
   tab,
   onTabChange,
   className,
+  showTitle = true,
 }: {
   tab: ContextTab;
   onTabChange: (tab: ContextTab) => void;
   className?: string;
+  showTitle?: boolean;
 }) {
   return (
     <div className={cn("flex h-full min-h-0 flex-col bg-sidebar", className)}>
-      <div className="flex h-12 items-center px-3">
-        <span className="text-sm font-medium">Context</span>
-      </div>
-      <Separator />
+      {showTitle ? (
+        <>
+          <div className="flex h-12 shrink-0 items-center px-3 pr-12">
+            <span className="text-sm font-medium">Context</span>
+          </div>
+          <Separator />
+        </>
+      ) : null}
       <Tabs
         value={tab}
         onValueChange={(v) => onTabChange(v as ContextTab)}
@@ -128,64 +132,30 @@ function ContextPanel({
   );
 }
 
+/**
+ * Right shell rail. Desktop: permanent sidebar. Narrow viewports: sheet opened
+ * from the title-bar Context button (no bottom tab strip).
+ */
 export function ChatContextRail() {
-  const isPhone = useIsPhone();
+  const isMobile = useIsMobile();
+  const { contextOpen, setContextOpen } = useChatShellChrome();
   const [tab, setTab] = useState<ContextTab>("knowledge");
-  const [open, setOpen] = useState(false);
-  const [sheetTab, setSheetTab] = useState<ContextTab>("knowledge");
 
-  if (isPhone) {
+  if (isMobile) {
     return (
-      <>
-        <div className="flex items-center gap-1 border-t bg-background p-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSheetTab("members");
-              setOpen(true);
-            }}
-          >
-            <UsersIcon data-icon="inline-start" />
-            Members
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSheetTab("knowledge");
-              setOpen(true);
-            }}
-          >
-            <BookOpenIcon data-icon="inline-start" />
-            Knowledge
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSheetTab("approvals");
-              setOpen(true);
-            }}
-          >
-            <CheckSquareIcon data-icon="inline-start" />
-            Approvals
-          </Button>
-        </div>
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetContent side="right" className="w-[92vw] max-w-md p-0">
-            <SheetHeader className="sr-only">
-              <SheetTitle>Context</SheetTitle>
-            </SheetHeader>
-            <ContextPanel tab={sheetTab} onTabChange={setSheetTab} />
-          </SheetContent>
-        </Sheet>
-      </>
+      <Sheet open={contextOpen} onOpenChange={setContextOpen}>
+        <SheetContent side="right" className="w-[min(92vw,18rem)] p-0">
+          <SheetHeader className="sr-only">
+            <SheetTitle>Context</SheetTitle>
+          </SheetHeader>
+          <ContextPanel tab={tab} onTabChange={setTab} />
+        </SheetContent>
+      </Sheet>
     );
   }
 
   return (
-    <aside className="hidden w-72 shrink-0 border-l bg-sidebar md:flex md:flex-col">
+    <aside className="hidden h-full w-72 shrink-0 border-l bg-sidebar lg:flex lg:flex-col">
       <ContextPanel tab={tab} onTabChange={setTab} />
     </aside>
   );

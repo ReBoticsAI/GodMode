@@ -4,10 +4,22 @@ Signed-in home is a Discord/Slack-style chat app, not The Graph.
 
 ## Layout
 
-- Left / directory: channels, DMs, agents (inside Intelligence shell chat)
-- Center: conversation + composer (`IntelligencePanel` `layout="shell"`)
-- Right: context rail (Members / Knowledge / Approvals)
+- Full-width brand header (GodMode + Apps)
+- Below header (matched sidebars: `bg-sidebar`, `w-72`, titled Directory / Context):
+  - Left / Directory: channels, DMs, agents
+  - Center: conversation + simplified composer (`IntelligencePanel` `layout="shell"`)
+  - Collaboration canvas (optional): docs, code, media, browser/computer use
+  - Right / Context: Members, Knowledge, Approvals
+- Narrow viewports (`< lg`): Directory and Context open as sheets from title-bar
+  PanelLeft / PanelRight buttons (no bottom Context strip, no Conversations bar)
 - Apps menu: Wiki, Tasks, Calendar, Vault, Settings, Structure, Marketplace, Admin
+
+## Composer
+
+- `+` opens attach / context / Open canvas
+- Tool autonomy sits beside Send
+- Model picker lives in the chat footer
+- Agent / Plan / Ask is removed; Auto router chooses the path
 
 ## Entry
 
