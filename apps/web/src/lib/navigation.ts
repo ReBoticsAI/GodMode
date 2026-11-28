@@ -230,18 +230,22 @@ export function agentVaultHref(
   return `${VAULT_PATH}?agent=${encodeURIComponent(id)}&tab=${tab}`;
 }
 
-export const STRUCTURE_PATH = "/structure";
 /** @deprecated Use BANK_PATH — kept for redirects */
 export const HOLDINGS_PATH = "/holdings";
 export const CALENDAR_PATH = "/calendar";
 export const TASKS_PATH = "/tasks";
 export const NOTIFICATIONS_PATH = "/notifications";
-export const SUPPORT_PATH = "/support";
 export const WIKI_PATH = "/wiki";
 export const CODING_PATH = "/coding";
 export const BROWSER_PATH = "/browser";
 export const RELEASES_PATH = "/releases";
 export const RECORDS_PATH = "/records";
+export const WORKFLOWS_PATH = "/workflows";
+export const HOOKS_PATH = "/hooks";
+export const SCHEDULES_PATH = "/schedules";
+export const EVENTS_PATH = "/events";
+export const BENCHMARKS_PATH = "/benchmarks";
+export const KNOWLEDGE_PATH = "/knowledge";
 
 /**
  * Routes that render standalone (no department/division chrome such as the
@@ -259,13 +263,17 @@ export function isChromelessPath(pathname: string): boolean {
     pathname.startsWith(CALENDAR_PATH) ||
     pathname.startsWith(TASKS_PATH) ||
     pathname.startsWith(NOTIFICATIONS_PATH) ||
-    pathname.startsWith(SUPPORT_PATH) ||
     pathname.startsWith(WIKI_PATH) ||
     pathname.startsWith(CODING_PATH) ||
     pathname.startsWith(BROWSER_PATH) ||
     pathname.startsWith(RELEASES_PATH) ||
     pathname.startsWith(RECORDS_PATH) ||
-    pathname.startsWith(STRUCTURE_PATH) ||
+    pathname.startsWith(WORKFLOWS_PATH) ||
+    pathname.startsWith(HOOKS_PATH) ||
+    pathname.startsWith(SCHEDULES_PATH) ||
+    pathname.startsWith(EVENTS_PATH) ||
+    pathname.startsWith(BENCHMARKS_PATH) ||
+    pathname.startsWith(KNOWLEDGE_PATH) ||
     pathname.startsWith(CONTACTS_PATH) ||
     pathname.startsWith(MARKETPLACE_PATH)
   );
@@ -285,14 +293,18 @@ export function chromelessHeaderSegments(pathname: string): string[] | null {
   if (norm.startsWith(BROWSER_PATH)) return ["Browser"];
   if (norm.startsWith(RELEASES_PATH)) return ["Releases"];
   if (norm.startsWith(RECORDS_PATH)) return ["Records"];
+  if (norm.startsWith(WORKFLOWS_PATH)) return ["Workflows"];
+  if (norm.startsWith(HOOKS_PATH)) return ["Hooks"];
+  if (norm.startsWith(SCHEDULES_PATH)) return ["Schedules"];
+  if (norm.startsWith(EVENTS_PATH)) return ["Events"];
+  if (norm.startsWith(BENCHMARKS_PATH)) return ["Benchmarks"];
+  if (norm.startsWith(KNOWLEDGE_PATH)) return ["Knowledge"];
   if (norm.startsWith(CALENDAR_PATH)) return ["Calendar"];
   if (norm.startsWith(TASKS_PATH)) return ["Tasks"];
   if (norm.startsWith(BANK_PATH) || norm.startsWith(HOLDINGS_PATH)) return ["Bank"];
   if (norm.startsWith(VAULT_PATH)) return ["Personal Vault"];
   if (norm.startsWith(AGENTS_PATH)) return ["Agents"];
   if (norm.startsWith(NOTIFICATIONS_PATH)) return ["Notifications"];
-  if (norm.startsWith(SUPPORT_PATH)) return ["Support"];
-  if (norm.startsWith(STRUCTURE_PATH)) return ["Structure"];
   if (norm.startsWith(MARKETPLACE_PATH)) return ["Marketplace"];
   if (norm.startsWith(CONTACTS_PATH)) return ["Contacts"];
   if (norm.startsWith(ADMIN_PATH)) return ["Admin"];

@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/empty";
 import { Button } from "@/components/ui/button";
 import {
-  STRUCTURE_PATH,
+  HOME_PATH,
   type DepartmentNode,
   type DivisionNode,
   type PageNode,
@@ -59,8 +59,8 @@ export default function Placeholder() {
         <CardHeader>
           <CardTitle>No content yet</CardTitle>
           <CardDescription>
-            This page is a placeholder. Configure or rename it from the structure
-            settings, or replace its kind in code to wire up real content.
+            This page is a placeholder. Rename it in the left sidebar tree, or
+            replace its kind in code to wire up real content.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -68,13 +68,13 @@ export default function Placeholder() {
             <EmptyHeader>
               <EmptyTitle>Empty placeholder</EmptyTitle>
               <EmptyDescription>
-                Pages added through the Structure settings render this view by
+                Pages added through the left sidebar tree render this view by
                 default.
               </EmptyDescription>
             </EmptyHeader>
-            <Button variant="outline" render={<Link to={STRUCTURE_PATH} />}>
+            <Button variant="outline" render={<Link to={HOME_PATH} />}>
               <Settings2Icon className="size-4" />
-              Open Structure editor
+              Open directory tree
             </Button>
           </Empty>
         </CardContent>

@@ -2,8 +2,8 @@
 slug: workspace-structure
 title: "Workspace structure"
 section: "Hubs"
-location: "/structure"
-summary: "Anatomy: departments are regions, divisions group work inside a region and pages are surfaces. New workspaces start empty."
+location: "Chat shell → left Directory tree"
+summary: "The left Directory tree is the canonical workspace structure. Built-in owner rows are durable; domain pages are user-created."
 ---
 # Workspace structure
 
@@ -16,8 +16,8 @@ GodMode organizes work as anatomy:
 2. **Division**: groups work inside a region
 3. **Page**: a surface you open and use
 
-New workspaces start with **no departments**. Ask Intelligence to grow the first region and pages, or use **Structure** once you have content to rearrange.
+New workspaces start with the built-in owner tree: User, Platform, Marketplace, Agents, People, Cloud Chat, and Local Chat. Ask Intelligence to grow domain pages into it, or add and rename rows in the left Directory tree. The standalone Structure editor is retired.
 
-Personal items (Calendar, Tasks, Bank, Vault, Wiki) live outside the department tree in the sidebar.
+Personal items (Calendar, Tasks, Personal Vault, Bank) are top-level User rows. Digital <firstName> owns Workflows, Hooks, Schedules, Events, Benchmarks, and Knowledge. Real Wiki sits under Platform → Intelligence.
 
-See [[structure]] for the Structure editor details.
+See [[structure]] for the current tree contract.

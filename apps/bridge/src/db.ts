@@ -20,6 +20,8 @@ import { ensurePlatformEventsWorkspaceSchema } from "./services/platform-events-
 import {
   migrateMarketplaceCategory,
   migrateShellResourceCategories,
+  migrateShellResourceSurfaces,
+  migrateShellResourceSurfacesFinal,
   reorderShellResources,
   seedShellResources,
 } from "./services/structure.js";
@@ -1357,6 +1359,16 @@ export const TENANT_BOOT_MIGRATIONS = [
     version: 43,
     name: "shell_marketplace_category_v1",
     up: migrateMarketplaceCategory,
+  },
+  {
+    version: 44,
+    name: "shell_resource_surfaces_v1",
+    up: migrateShellResourceSurfaces,
+  },
+  {
+    version: 45,
+    name: "shell_resource_surfaces_final_v1",
+    up: migrateShellResourceSurfacesFinal,
   },
 ] as const;
 

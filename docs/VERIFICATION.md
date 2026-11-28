@@ -78,13 +78,9 @@ See [SHARED_FEDERATION.md](./SHARED_FEDERATION.md).
 
 ## 5. Support routing
 
-1. Open **Support** (`/support`)
-2. **New request** → choose type:
-   - **GodMode open-source bug (GitHub)** creates a Core issue via the platform GitHub App (or opens GitHub `issues/new` if the App is unavailable)
-   - **Shared resource owner** creates a ticket routed to the grant owner
-3. On hubs: Admin can staff a **Support group** (users and/or agents) who answer inbound tickets
+The Support page and chat tab are retired. Use the `#support` Cloud Chat channel or open the Support agent and ask it to file the report. The agent gathers context first, then offers a Core issue (via the platform GitHub App when available) or a shared-resource handoff to the owner.
 
-![Support page](assets/readme/support.png)
+On hubs, Admin can still staff a **Support group** (users and/or agents) who answer inbound tickets.
 
 ---
 
@@ -240,10 +236,13 @@ container image ID with the test evidence.
 The Z440 browser pass is manual; Playwright is not part of CI. Mark each item
 only after a human or browser agent verifies the running image:
 
-- sign up/sign in, tenant switch, and first-run wizard;
-- Home, Structure, Wiki, Tasks, Calendar, Notifications, Vault, Bank, Support,
-  Shared, Marketplace, Agents/Pipeline, and Settings load without console or
-  network errors;
+- sign up/sign in, account-menu workspace switch, and first-run wizard;
+- left Directory rows (User, Digital subtree, Platform with Wiki, Marketplace,
+  People, Agents, Cloud Chat, Local Chat) and drawer surfaces (Tasks, Calendar,
+  Personal Vault, Bank, Notifications, Shared, Records, Settings) load without
+  console or network errors;
+- the `#support` channel and Support agent still route reports without a
+  standalone Support page or chat Profile tab;
 - Intelligence chat streams tokens and executes a generated Record/action tool;
 - generic Record list/form create, edit, action, and delete flows;
 - viewer/editor shared-resource behavior across two tenants;

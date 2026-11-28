@@ -19,7 +19,10 @@ import {
 } from "./chat-shell-chrome-context";
 import { ChatCollaborationCanvas } from "./ChatCollaborationCanvas";
 import { ChatContextPanel } from "./ChatContextRail";
-import { ChatShellAppBody } from "./ChatShellSurfaceHost";
+import {
+  ChatShellAppBody,
+  openChatShellSurface,
+} from "./ChatShellSurfaceHost";
 import { DashboardPanel } from "./DashboardPanel";
 import { useCollaborationCanvas } from "./collaboration-canvas-context";
 
@@ -92,7 +95,10 @@ export function ChatShellDrawer({ className }: { className?: string }) {
     if (target.kind === "dashboard") {
       openDashboardDrawer();
     } else if (target.kind === "surface") {
-      openPageDrawer({ kind: "app", app: { surface: target.surface } });
+      openChatShellSurface({
+        tab: target.surface.tab,
+        detail: target.surface.detail,
+      });
     } else if (target.kind === "agent") {
       setChatTarget({ kind: "agent", agentId: target.agentId });
     }

@@ -2,18 +2,15 @@
 slug: structure
 title: "Structure"
 section: "Productivity"
-location: "/structure"
-summary: "Anatomy: departments are regions, divisions group work and pages are surfaces."
+location: "Chat shell → left Directory tree"
+summary: "The canonical structure tree: durable owner rows in the left Directory sidebar. The standalone Structure editor and graph are retired."
 ---
 # Structure
 
 ![structure in GodMode](/features/structure.png)
 
+Structure is the anatomy of the body. In the chat shell it is the **left Directory tree**, backed by durable `StructureNode` rows. Each resource has a durable owner except explicit public resources shown to Visitors. **User <firstName>** is the signed-in person's section; **Digital <firstName>** owns the automation and knowledge subtree. **Platform**, **Admin**, **Marketplace**, and channel sections follow the same tree contract.
 
-Structure is the anatomy of the body. **Departments** are regions, **divisions** group work inside a region and **pages** are the surfaces you use. New workspaces start empty; Intelligence or Structure grows the tree.
-
-## Route
-
-`/structure`
+The standalone `/structure` editor and its graph are retired. Agents and Contacts domain graphs remain product surfaces.
 
 See also [[workspace-structure]] and [[objecttype-records]] for page types driven by ObjectTypes.

@@ -2,31 +2,37 @@
 slug: personal-tools
 title: "Personal tools"
 section: "Hubs"
-location: "Directory → Home (your name) → Profile"
-summary: "Calendar, Tasks, Bank, Vault, and related personal surfaces live on your persona Profile. Wiki stays a platform App."
+location: "Directory → User <firstName>"
+summary: "Calendar, Tasks, Personal Vault, Bank and related personal surfaces are top-level rows under User. Workflows through Knowledge live under Digital <firstName>. Wiki stays under Intelligence."
 ---
 # Personal tools
 
 ![personal-tools in GodMode](/features/personal-tools.png)
 
-Personal productivity is one plane for **you** and your twin (Directory → **Home** → your first name).
+Personal productivity is one plane for **you** and your twin (Directory → **User <firstName>**).
 
 ## Where they live
 
-Open your name in the Directory, then use **Profile** tabs on that agent:
+Top-level rows under **User <firstName>** open in the unified drawer:
 
-- **Calendar**: events and schedules ([[calendar]])
+- **Dashboard**: full activity view ([[dashboard]])
 - **Tasks**: Kanban boards; tag tasks `auto` for autonomous work ([[tasks]])
+- **Calendar**: events and schedules ([[calendar]])
+- **Personal Vault**: user-owned secrets, wallets and integrations ([[vault]])
+- **Bank**: personal ledger ([[bank]])
+- **Notifications**: inbox for platform events
+- **Contacts**: personal contacts, distinct from workspace People
+
+Expand **Digital <firstName>** for surfaces that still use the persona tooling:
+
+- **Workflows**, **Hooks**, **Schedules**, **Events**: Automations surface on the matching subtab
+- **Benchmarks**: benchmark runs and boards
 - **Knowledge**: persona knowledge (rules, memories)
-- **Bank** / **Agent Vault** (user mode): personal ledger and connect hub ([[bank]], [[vault]])
 
-The persona agent (`user-{id}`, labeled with your first name) uses **`sharesUserTooling`**: Profile Calendar and Tasks read and write the same **user-owned** stores as the legacy `/calendar` and `/tasks` routes. There is no separate Digital You calendar or task DB to migrate. Apps no longer lists Calendar or Tasks so a second drawer copy does not stack over Profile.
+The persona agent (`user-{id}`, shown as **Digital <firstName>**) uses **`sharesUserTooling`**: Calendar and Tasks read and write the same **user-owned** stores as the legacy `/calendar` and `/tasks` routes. There is no separate Digital You calendar or task DB to migrate. The chat-window Profile tab strip is retired.
 
-## Platform apps
+## Platform surfaces
 
-These stay under **Apps** (shell drawer), not under Home:
-
-- **Wiki**: workspace / platform markdown knowledge base ([[wiki]])
-- **Structure**, **Marketplace**, **Vaults**, **Settings**, **Admin**
+Real **Wiki** sits under **Platform → Intelligence**. **Marketplace**, **Shared**, **Settings**, **Records**, **Platform Vault** and **API keys** are owner rows in the Directory. **Admin** is first for admins. Structure and Support UI are retired; the left Directory tree is the canonical structure tree, and `#support` plus the Support agent remain chat data.
 
 Add API keys in **Platform Vault → Inference**, then point Intelligence at a cloud provider under **Agents → Pipeline → Backend** if you are not using a local model.

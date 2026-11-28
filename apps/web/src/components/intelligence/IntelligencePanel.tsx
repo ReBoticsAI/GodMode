@@ -32,6 +32,7 @@ import { toast } from "sonner";
 import { useTheme } from "next-themes";
 import { ChatAttachmentImage } from "@/components/intelligence/ChatAttachmentLightbox";
 import { Button } from "@/components/ui/button";
+import { openChatShellSurface } from "@/components/chat-shell/ChatShellSurfaceHost";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -51,7 +52,6 @@ import {
 import { cn } from "@/lib/utils";
 import { GRAPH_CHAT_WINDOW_Z } from "@/lib/graph-chrome-layout";
 import { getMaximizedFocusBounds } from "@/lib/floating-window-bounds";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   clampComposerWidth,
   clampPanelHeight,
@@ -157,25 +157,16 @@ import {
 } from "@/lib/visitor-capabilities";
 import { WindowDensityControls } from "@/components/floating/WindowDensityControls";
 import AuthGate from "@/pages/AuthGate";
-import Bank from "@/pages/Bank";
-import Vault from "@/pages/Vault";
-import { SupportContent } from "@/pages/Support";
 import {
   getWindowDensity,
   WINDOW_DENSITY_EVENT,
 } from "@/lib/floating-window-density";
-import { CalendarBoard } from "./calendar/CalendarBoard";
-import { BenchmarksPanel } from "./BenchmarksPanel";
-import { AutomationsPanel } from "@/pages/Automations";
-import { KnowledgePanel } from "@/pages/intelligence-flow/KnowledgePanel";
-import { NotificationsList } from "@/components/NotificationsList";
 import {
   ChatDirectorySidebar,
   homeLabelFromUser,
 } from "./ChatDirectorySidebar";
 import { GuideChoiceChart } from "./GuideChoiceChart";
 import { UserSecureCaptureCard } from "./UserSecureCaptureCard";
-import { AgentSearch } from "./AgentSearch";
 import { ActiveWorkPanel } from "./projects/ActiveWorkPanel";
 import { Markdown } from "./Markdown";
 import { ArtifactViewerDialog, artifactViewerHref } from "./ArtifactViewerDialog";
@@ -208,7 +199,7 @@ import {
   IntelligenceComposer,
   type ComposerSubmit,
 } from "./IntelligenceComposer";
-import { syncMissionsAfterChat } from "@/components/graph/GraphMissionsPanel";
+import { syncMissionsAfterChat } from "@/lib/graph-mission-sync";
 
 /** Persist last agent ChatSession across browser tabs (#872 continuous thread). */
 function lastAgentChatStorageKey(agentId: string): string {
@@ -322,23 +313,6 @@ function clampPanelPos(
   };
 }
 
-const AGENT_WINDOW_TABS = [
-  "projects",
-  "calendar",
-  "knowledge",
-  "bank",
-  "vault",
-  "benchmarks",
-  "notifications",
-  "support",
-] as const;
-
-type AgentWindowTab = (typeof AGENT_WINDOW_TABS)[number];
-
-function isAgentWindowTab(tab: PanelTab): tab is AgentWindowTab {
-  return (AGENT_WINDOW_TABS as readonly string[]).includes(tab);
-}
-
 function ChatHistoryMenu({
   chats,
   conversations,
@@ -417,108 +391,6 @@ function ChatHistoryMenu({
   );
 }
 
-function ChatWindowTabs({
-  tab,
-  onTabChange,
-}: {
-  tab: PanelTab;
-  onTabChange: (tab: PanelTab) => void;
-}) {
-  const group = isAgentWindowTab(tab) ? "profile" : "chat";
-  const [agentTab, setAgentTab] = useState<AgentWindowTab>("projects");
-
-  useEffect(() => {
-    if (isAgentWindowTab(tab)) setAgentTab(tab);
-  }, [tab]);
-
-  const subtabClass = "min-w-max px-3 text-xs";
-  const topTabClass =
-    "inline-flex h-[calc(100%-1px)] min-w-0 flex-1 items-center justify-center rounded-md px-2 py-0.5 text-sm font-medium";
-
-  return (
-    <div className="flex min-w-0 shrink-0 flex-col gap-1 border-b pt-1">
-      <div className="px-2 pb-1">
-        <div
-          role="tablist"
-          aria-label="Conversation"
-          className="flex h-9 w-full items-center rounded-lg bg-muted p-[3px]"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={group === "chat"}
-            className={cn(
-              topTabClass,
-              group === "chat"
-                ? "bg-background text-foreground shadow-sm dark:bg-input/30 dark:text-foreground"
-                : "text-foreground/60 hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground"
-            )}
-            onClick={() => onTabChange("chat")}
-          >
-            Chat
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={group === "profile"}
-            className={cn(
-              topTabClass,
-              group === "profile"
-                ? "bg-background text-foreground shadow-sm dark:bg-input/30 dark:text-foreground"
-                : "text-foreground/60 hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground"
-            )}
-            onClick={() => onTabChange(agentTab)}
-          >
-            Profile
-          </button>
-        </div>
-      </div>
-      {group === "profile" && (
-        <>
-          <div className="flex items-center px-2 pb-1">
-            <AgentSearch appearance="inline" />
-          </div>
-          <Tabs
-            value={tab}
-            onValueChange={(value) => onTabChange(value as PanelTab)}
-            className="min-w-0"
-          >
-            <TabsList
-              variant="line"
-              className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto px-1 pb-1.5"
-            >
-              <TabsTrigger value="projects" className={subtabClass}>
-                Automations
-              </TabsTrigger>
-              <TabsTrigger value="calendar" className={subtabClass}>
-                Calendar
-              </TabsTrigger>
-              <TabsTrigger value="knowledge" className={subtabClass}>
-                Knowledge
-              </TabsTrigger>
-              <TabsTrigger value="bank" className={subtabClass}>
-                Bank
-              </TabsTrigger>
-              <TabsTrigger value="vault" className={subtabClass}>
-                Agent Vault
-              </TabsTrigger>
-              <TabsTrigger value="benchmarks" className={subtabClass}>
-                Benchmarks
-              </TabsTrigger>
-              <TabsTrigger value="notifications" className={subtabClass}>
-                Notifications
-              </TabsTrigger>
-              <TabsTrigger value="support" className={subtabClass}>
-                Support
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </>
-      )}
-    </div>
-  );
-}
-
 export function IntelligencePanel({
   chromeLocks,
   layout = "floating",
@@ -587,7 +459,7 @@ export function IntelligencePanel({
   const onLockedCreate = chromeLocks?.onLockedCreate;
   const { user, authenticated, activeTenantId } = useTenant();
   const isVisitor = isVisitorUser(user);
-  /** Discord directory for signed-in users and temporary visitors. */
+  /** Directory is visible in the shell beside the chat. Visitors see public resources only. */
   const showChatDirectory = Boolean(user);
   const [installChannels, setInstallChannels] = useState<PublicChannelRow[]>(
     []
@@ -615,6 +487,10 @@ export function IntelligencePanel({
   const isLight = resolvedTheme === "light";
   const isDmMode = chatTarget.kind === "conversation";
   const homeLabel = useMemo(() => homeLabelFromUser(user), [user]);
+  const digitalHomeLabel = useMemo(
+    () => `Digital ${homeLabel}`,
+    [homeLabel]
+  );
   const homeAgentId = !isVisitor && user?.id ? `user-${user.id}` : null;
 
   // Visitors never own a persona or specialized agent. Their turns stay on
@@ -678,22 +554,9 @@ export function IntelligencePanel({
     isVisitor,
     setActiveAgentId,
   ]);
-  const allowedTabs: PanelTab[] = [
-    "chat",
-    "support",
-    "notifications",
-    "calendar",
-    "projects",
-    "knowledge",
-    "bank",
-    "vault",
-    "benchmarks",
-  ];
-  const effectiveTab: PanelTab = isVisitor
-    ? "chat"
-    : allowedTabs.includes(panelTab)
-      ? panelTab
-      : "chat";
+  // Product surfaces moved to the Directory tree and unified drawer. The chat
+  // window itself is always the conversation pane.
+  const effectiveTab: PanelTab = "chat";
   const userTooling = sharesUserTooling(activeAgentId);
   useAgentMentionSources(
     activeAgentId,
@@ -740,20 +603,22 @@ export function IntelligencePanel({
       (activePublicConversation?.plane === "cloud"
         ? publicEntitlement?.ok !== true
         : publicEntitlement?.installLocalOk !== true));
-  const channelAgentWriteLocked = useMemo(() => {
-    if (!activeAgentId.startsWith("channel-")) return false;
-    const row = [...installChannels, ...cloudChannels].find(
-      (c) => c.agentId === activeAgentId
-    );
-    return row?.viewerRole !== "admin";
-  }, [activeAgentId, cloudChannels, installChannels]);
-
-  // Directory is visible in shell on every tab (Chat + Profile). Fetch lobbies
-  // and specialized agents whenever the shell/panel is open, not only on Chat.
+  // Directory is visible in the shell beside the chat. Fetch lobbies and
+  // specialized agents for signed-in users whenever the shell/panel is open.
   useEffect(() => {
     if (!user) return;
     if (!isShell && (!panelOpen || effectiveTab !== "chat")) return;
     let cancelled = false;
+    if (isVisitor) {
+      setInstallChannels([]);
+      setCloudChannels([]);
+      setCloudLobbyOnline(false);
+      setPublicEntitlement(null);
+      setOtherAgents([]);
+      return () => {
+        cancelled = true;
+      };
+    }
     void fetchDmDirectory()
       .then((res) => {
         if (cancelled) return;
@@ -761,7 +626,7 @@ export function IntelligencePanel({
         setCloudChannels(res.cloudChannels);
         setCloudLobbyOnline(res.cloudLobbyOnline);
         setPublicEntitlement(res.entitlement);
-        if (!isVisitor) void refreshDmConversations();
+        void refreshDmConversations();
       })
       .catch(() => {
         if (cancelled) return;
@@ -769,27 +634,23 @@ export function IntelligencePanel({
         setCloudChannels([]);
         setCloudLobbyOnline(false);
       });
-    if (isVisitor) {
-      setOtherAgents([]);
-    } else {
-      void fetchAiAgents()
-        .then((res) => {
-          if (cancelled) return;
-          const rows = res.agents
-            .filter((a) => a.enabled && !a.isTemplate)
-            .filter((a) => a.id !== "intelligence")
-            .filter((a) => !isPersonaAgent(a.id))
-            .filter((a) => !isChannelAgentId(a.id))
-            .map((a) => ({
-              agentId: a.id,
-              label: a.name?.trim() || a.id,
-            }));
-          setOtherAgents(rows);
-        })
-        .catch(() => {
-          if (!cancelled) setOtherAgents([]);
-        });
-    }
+    void fetchAiAgents()
+      .then((res) => {
+        if (cancelled) return;
+        const rows = res.agents
+          .filter((a) => a.enabled && !a.isTemplate)
+          .filter((a) => a.id !== "intelligence")
+          .filter((a) => !isPersonaAgent(a.id))
+          .filter((a) => !isChannelAgentId(a.id))
+          .map((a) => ({
+            agentId: a.id,
+            label: a.name?.trim() || a.id,
+          }));
+        setOtherAgents(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setOtherAgents([]);
+      });
     return () => {
       cancelled = true;
     };
@@ -1242,10 +1103,10 @@ export function IntelligencePanel({
       .then((a) => {
         if (cancelled) return;
         setAgentShared(Boolean(a.shared));
-        // Persona chat shows the user's first name, not "Digital You".
+        // Persona chat is named after the user: Digital Dane, Digital You, etc.
         setAgentName(
           isPersonaAgent(a.id)
-            ? homeLabel
+            ? digitalHomeLabel
             : displayNameForAgent(a.id, a.name)
         );
       })
@@ -1254,7 +1115,7 @@ export function IntelligencePanel({
           setAgentShared(false);
           setAgentName(
             isPersonaAgent(activeAgentId)
-              ? homeLabel
+              ? digitalHomeLabel
               : fallbackAgentLabel(activeAgentId)
           );
         }
@@ -1262,7 +1123,7 @@ export function IntelligencePanel({
     return () => {
       cancelled = true;
     };
-  }, [activeAgentId, homeLabel]);
+  }, [activeAgentId, digitalHomeLabel]);
 
   // Resolve whether the open chat is already a collaborative shared session.
   useEffect(() => {
@@ -1606,8 +1467,8 @@ export function IntelligencePanel({
       const say = detail?.say?.trim();
       if (!say) return;
       setHoldTourReply(true);
-      // Phone narration lives on GraphTourCaption while Social is dismissed.
-      // Do not also dump tour lines into the chat transcript.
+      // Phone narration stays in the chat composer cards. Do not also dump
+      // tour lines into the chat transcript.
       if (isPhoneViewport()) return;
       setTourLines((prev) => [
         ...prev,
@@ -2874,7 +2735,6 @@ export function IntelligencePanel({
               onSelectConversation={onDirectorySelectConversation}
               onSelectCloudChannel={onDirectorySelectCloudChannel}
               onOpenResource={onOpenPublicResource}
-              onOpenProfile={(tab) => setPanelTab(tab ?? "projects")}
               onCreated={() => void refreshDmConversations()}
               onOpenDocument={(doc) => {
                 collaborationCanvas?.openCanvas({
@@ -2910,7 +2770,6 @@ export function IntelligencePanel({
           onSelectConversation={onDirectorySelectConversation}
           onSelectCloudChannel={onDirectorySelectCloudChannel}
           onOpenResource={onOpenPublicResource}
-          onOpenProfile={(tab) => setPanelTab(tab ?? "projects")}
           onCreated={() => void refreshDmConversations()}
           onOpenDocument={(doc) => {
             collaborationCanvas?.openCanvas({
@@ -2923,10 +2782,6 @@ export function IntelligencePanel({
       ) : null}
 
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        {isVisitor ? null : (
-          <ChatWindowTabs tab={effectiveTab} onTabChange={setPanelTab} />
-        )}
-
       <PanelErrorBoundary resetKey={effectiveTab}>
         {effectiveTab === "chat" && (
           <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -2977,7 +2832,9 @@ export function IntelligencePanel({
           <ActiveWorkPanel
             agentId={activeAgentId}
             chatId={activeChatId}
-            onOpenBoard={() => setPanelTab("projects")}
+            onOpenBoard={() => {
+              openChatShellSurface({ tab: "workflows" });
+            }}
           />
         )}
         {effectiveTab === "chat" && (
@@ -3346,83 +3203,6 @@ export function IntelligencePanel({
           )}
         </div>
         )}
-          </div>
-        )}
-
-{effectiveTab === "notifications" && (
-            <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
-              <NotificationsList compact />
-            </div>
-          )}
-
-          {channelAgentWriteLocked &&
-            (effectiveTab === "calendar" ||
-              effectiveTab === "projects" ||
-              effectiveTab === "knowledge" ||
-              effectiveTab === "bank" ||
-              effectiveTab === "vault") && (
-              <div className="shrink-0 border-b px-3 py-2">
-                <p className="text-xs text-muted-foreground">
-                  Looking only: channel Admins can edit this channel agent&apos;s
-                  surfaces.
-                </p>
-              </div>
-            )}
-
-          {effectiveTab === "calendar" && (
-            <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden px-2 py-2">
-              <CalendarBoard
-                scope={
-                  userTooling
-                    ? { kind: "user" }
-                    : { kind: "agent", agentId: activeAgentId }
-                }
-              />
-            </div>
-          )}
-
-        {effectiveTab === "projects" && (
-          <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-            <AutomationsPanel
-              agentId={userTooling ? undefined : activeAgentId}
-              userOwned={userTooling}
-              showTasks
-              showEvents
-            />
-          </div>
-        )}
-
-        {effectiveTab === "knowledge" && (
-          <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-            <KnowledgePanel />
-          </div>
-        )}
-
-        {effectiveTab === "bank" && (
-          <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
-            <Bank embedded agentId={userTooling ? null : activeAgentId} />
-          </div>
-        )}
-
-        {effectiveTab === "vault" && (
-          <div className="flex h-full min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
-            {userTooling ? (
-              <Vault mode="user" embedded />
-            ) : (
-              <Vault mode="agent" agentId={activeAgentId} embedded />
-            )}
-          </div>
-        )}
-
-        {effectiveTab === "benchmarks" && (
-          <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
-            <BenchmarksPanel />
-          </div>
-        )}
-
-        {effectiveTab === "support" && (
-          <div className="h-full min-h-0 flex-1 overflow-y-auto px-3 py-2">
-            <SupportContent embedded />
           </div>
         )}
 

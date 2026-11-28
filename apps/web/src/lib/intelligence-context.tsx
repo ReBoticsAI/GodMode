@@ -29,6 +29,7 @@ import {
 } from "./navigation";
 import { useStructure } from "./structure-context";
 import { useTenant } from "./tenant-context";
+import { isVisitorUser } from "./visitor-capabilities";
 import {
   focusOwnerFromGraphNode,
   type FocusOwner,
@@ -608,6 +609,7 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { departments } = useStructure();
   const { user, activeTenantId } = useTenant();
+  const isVisitor = isVisitorUser(user);
   const [pageSnapshot, setPageSnapshot] = useState<PageContextSnapshot | null>(
     null
   );
@@ -1713,18 +1715,19 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
   }, [setPanelTab, navigatePhoneSurface]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isVisitor) return;
     void refreshDmConversations();
     void refreshNotificationsUnread();
   }, [
     user,
+    isVisitor,
     activeTenantId,
     refreshDmConversations,
     refreshNotificationsUnread,
   ]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isVisitor) return;
     let sock: WebSocket | null = null;
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const host = window.location.host;
@@ -1813,6 +1816,7 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
     };
   }, [
     user,
+    isVisitor,
     activeTenantId,
     dmMessageListeners,
     refreshDmConversations,

@@ -13,7 +13,7 @@ summary: "Org chart: Intelligence (nervous system), Digital You (twin) and speci
 | Agent | Role |
 |-------|------|
 | **Intelligence** | Nervous system: grow GodMode and its anatomy |
-| **Digital You** | Your twin: learns your voice, guides you here and stands in when you are not |
+| **Digital <firstName>** | Your twin: learns your voice, guides you here and stands in when you are not |
 | **Specialized agents** | Muscles: own a job, attach to a region and execute |
 | **Custom agents** | Workflow or domain specific |
 
@@ -27,4 +27,4 @@ OpenCode, Claude Code, Cursor, Codex, and Gemini can appear as Directory Agents 
 
 Configure models, tools, rules, and profiles under **Agents → Pipeline**.
 
-Attach an agent to a structure node so opening that page can auto-open the right chat.
+Attach an agent to a Directory tree node so opening that row can auto-open the right chat.

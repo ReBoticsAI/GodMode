@@ -862,6 +862,8 @@ export interface AutomationsPanelProps {
   showTasks?: boolean;
   /** Show read-only Events sub-tab. */
   showEvents?: boolean;
+  /** Select a specific subtab when the surface opens from the Directory tree. */
+  initialTab?: "workflows" | "hooks" | "schedules" | "events";
 }
 
 /**
@@ -875,12 +877,14 @@ export function AutomationsPanel({
   userOwned = false,
   showTasks = false,
   showEvents = false,
+  initialTab,
 }: AutomationsPanelProps = {}) {
   const tabIds = useMemo(
     () => buildAutomationsTabs(showTasks, showEvents),
     [showTasks, showEvents]
   );
-  const defaultTab = showTasks ? "tasks" : "workflows";
+  const defaultTab: AutomationsTabId =
+    initialTab ?? (showTasks ? "tasks" : "workflows");
   const [tab, setTab] = useState<AutomationsTabId>(defaultTab);
   const [agentWorkflowIds, setAgentWorkflowIds] = useState<string[] | undefined>();
   const [legacyScheduleCount, setLegacyScheduleCount] = useState<number | null>(null);

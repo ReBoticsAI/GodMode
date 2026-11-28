@@ -14,13 +14,14 @@ import {
   type CodingTerminalSession,
 } from "@/api";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 type AttachState = "idle" | "connecting" | "attached" | "error";
 
 /**
  * Shared PTY Coding Terminal (#162): session list + xterm attach over /ws/terminal.
  */
-export function CodingTerminalPanel() {
+export function CodingTerminalPanel({ embedded = false }: { embedded?: boolean }) {
   const [sessions, setSessions] = useState<CodingTerminalSession[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [attachState, setAttachState] = useState<AttachState>("idle");
@@ -223,7 +224,12 @@ export function CodingTerminalPanel() {
   const active = sessions.find((s) => s.sessionId === activeId);
 
   return (
-    <div className="flex min-h-[28rem] flex-col gap-3 rounded-xl border bg-card p-3">
+    <div
+      className={cn(
+        "flex flex-col gap-3 rounded-xl border bg-card p-3",
+        embedded ? "h-full min-h-0" : "min-h-[28rem]"
+      )}
+    >
       <div className="flex flex-wrap items-end gap-2">
         <label className="flex min-w-[8rem] flex-1 flex-col gap-1">
           <span className="text-xs text-muted-foreground">cwd (relative)</span>
@@ -339,7 +345,10 @@ export function CodingTerminalPanel() {
 
       <div
         ref={hostRef}
-        className="min-h-[20rem] flex-1 overflow-hidden rounded-md border bg-black p-1"
+        className={cn(
+          "flex-1 overflow-hidden rounded-md border bg-black p-1",
+          embedded ? "min-h-0" : "min-h-[20rem]"
+        )}
       />
     </div>
   );

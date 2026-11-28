@@ -2,16 +2,16 @@
 slug: digital-you
 title: "Digital You"
 section: "Platform and agents"
-location: "Directory → Home (your first name)"
-summary: "Your twin inside GodMode: shown as your first name. Chat plus Profile tabs (Calendar, Tasks, Knowledge) are one plane."
+location: "Directory → User → Digital <firstName>"
+summary: "Your twin inside GodMode: shown as Digital <firstName>. Chat plus a Directory subtree (Workflows, Hooks, Schedules, Events, Benchmarks, Knowledge) are one plane."
 ---
 # Digital You
 
 ![digital-you in GodMode](/features/digital-you.png)
 
-**Digital You** is your twin inside GodMode. In the Directory it appears under **Home** as **your first name** (for example Dane), not the product label “Digital You”. That row opens chat with the persona agent (`user-{id}`).
+**Digital You** is your twin inside GodMode. In the Directory it appears under **User <firstName>** as **Digital <firstName>** (for example Digital Dane), with a bot icon. That row opens chat with the persona agent (`user-{id}`).
 
-Personal **Calendar**, **Tasks**, **Knowledge**, and related surfaces live on that agent’s **Profile** tabs. The twin uses the same **user-owned** Calendar and Tasks SoR as the human (`sharesUserTooling`). There is no parallel agent calendar to migrate. Apps deliberately omits Calendar and Tasks so those surfaces stay on Profile only.
+**Workflows**, **Hooks**, **Schedules**, **Events**, **Benchmarks**, and **Knowledge** live in that row’s Directory subtree and open in the unified drawer. Personal **Tasks**, **Calendar**, and **Personal Vault** sit beside the Digital row under User. The twin uses the same **user-owned** Calendars and Tasks SoR as the human (`sharesUserTooling`). There is no parallel agent calendar to migrate. The old chat Profile tab strip is retired.
 
 It learns your voice and conventions. It guides you when you are here and stands in when you are not. It is distinct from Intelligence (the nervous system) and from specialized or channel agents (the muscles).
 
@@ -19,7 +19,7 @@ Stand-in quality **compounds with use**: Reflection, profile and saved memories 
 
 ## Where to open
 
-Directory → **Home** → your first name (chat). Switch to **Profile** for Calendar / Tasks / Knowledge on the same persona.
+Directory → **User <firstName>** → **Digital <firstName>** (chat). Expand that row for Workflows / Hooks / Schedules / Events / Benchmarks / Knowledge. Tasks and Calendar are sibling rows under User.
 
 ## Agent notes
 

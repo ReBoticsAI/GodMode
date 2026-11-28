@@ -7,17 +7,17 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 ## Hubs
 
 - [GodMode overview](features/godmode-overview.md) - Digital body, self-expansion, Digital You, Connect.
-- [Workspace structure](features/workspace-structure.md) - Anatomy: departments, divisions and pages. New workspaces start empty.
+- [Workspace structure](features/workspace-structure.md) - Left Directory tree: durable owner rows, with domain pages added by users or Intelligence.
 - [Shared and Marketplace](features/shared-and-marketplace.md) - Live grants and the pack marketplace at a glance.
-- [Personal tools](features/personal-tools.md) - Calendar, Tasks, Wiki, Vault, Bank, Notifications, Support.
+- [Personal tools](features/personal-tools.md) - Calendar, Tasks, Personal Vault, Bank, Notifications, and the Digital subtree.
 
 ## Platform and agents
 
 - [Admin Updates](features/admin-updates.md) - Stable/nightly channels, signed release checks, defer/skip, host-supervisor apply.
-- [Home hub](features/home-hub.md) - Welcome dashboard with quick links to Calendar, Tasks, Wiki, Vault, Shared, and Marketplace.
+- [Home hub](features/home-hub.md) - Dashboard drawer with quick links to Calendar, Tasks, Personal Vault, Wiki, Shared, and Marketplace.
 - [Intelligence](features/intelligence.md) - Nervous system: grow GodMode and its anatomy from chat.
 - [Digital You](features/digital-you.md) - Twin: learns your voice, guides you here and stands in when you are not.
-- [Chat panel](features/chat-panel.md) - Floating window for agent chat, history, model picker, tools, and in-panel tabs.
+- [Chat panel](features/chat-panel.md) - Primary chat pane with agent chat, history, model picker, tools, and one unified drawer.
 - [Model picker](features/model-picker.md) - Unified catalog: local GGUFs, Cursor subscription, cloud providers, and shared endpoints.
 - [Model harness profiles](features/model-harness-profiles.md) - Per-family tool mode, sampling, and discovery middleware.
 - [Cursor Cloud](features/cursor-cloud.md) - Run Intelligence on your Cursor plan with GodMode tools.
@@ -35,7 +35,7 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 
 ## Productivity
 
-- [Structure](features/structure.md) - Anatomy editor: departments, divisions and pages.
+- [Structure](features/structure.md) - Left Directory tree contract. The standalone editor and graph are retired.
 - [Wiki](features/wiki.md) - Markdown knowledge base with spaces, visibility, backlinks, and RAG.
 - [Tasks](features/tasks.md) - Multiple personal kanban boards; optional GitHub Project sync; tag a card auto for autonomous agent work.
 - [Automations](features/automations.md) - Same kanban board in Chat; auto tags drive the autonomous runner.
@@ -46,7 +46,7 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 - [Notifications](features/notifications.md) - Platform alerts, including signed-release availability.
 - [Vault](features/vault.md) - User connect hub: Integrations, Wallets & Accounts, Marketplace, and secrets (Platform Vault and Storage live under Settings).
 - [Bank](features/bank.md) - Ledger across connected wallets and accounts (connect holdings under Vault).
-- [Support](features/support.md) - Platform bugs via GitHub; shared resource issues to owners; optional Support group.
+- [Support](features/support.md) - Agent-first reports to GitHub or shared owners; `#support` channel remains, standalone UI retired.
 
 ## Social and extension
 

@@ -7,71 +7,80 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
 - Full-width brand header (GodMode, Directory toggle, right sidebar toggle,
   theme and account controls)
 - Chat is always the primary pane (`IntelligencePanel` `layout="shell"`)
-- **One** secondary drawer is shared by Context, Canvas, and Apps (mutual
-  exclusion; never stacked sidebars or an Apps sheet over Canvas/Context)
+- **One** secondary drawer is shared by the page, Context, and Canvas tabs
+  (mutual exclusion; never stacked sidebars)
 - Aspect-aware split (`useShellPortrait`):
   - Portrait (taller than wide): drawer on top, chat on bottom
   - Landscape (wider than tall): chat left / drawer right (25% / 50% / 75%,
     cycled from the drawer header; Directory is a sheet while open)
-- Directory (PanelLeft) and the right drawer (Context / Canvas / Apps) are
+- Directory (PanelLeft) and the right drawer (page / Context / Canvas) are
   independent: the PanelLeft button toggles Directory, and the PanelRight
   button opens or closes the right drawer while preserving its selected tab.
   Desktop Directory is a docked rail; mobile still uses a Directory sheet.
-  Directory footer has the workspace switcher. Light/dark and account controls
-  sit in the shell header.
+  Workspace selection and creation live in the top-right account menu beside
+  Sign out. Light/dark controls stay in the shell header.
 - Directory planes: Visitors see **Home** (public GodMode resources: Overview,
   Features, Marketplace, Pricing, Downloads, Security, Contact, Terms,
   Refunds, Privacy, GitHub; feature details under Features, seller
-  storefronts under Marketplace) above **You**. Signed-in sections read
-  **Admin** (admins only), **You** (first name = persona twin chat, Dashboard,
-  Profile, Bank, Notifications, and Contacts), **Platform** (Intelligence,
-  Wiki, Structure, and platform pages), **Marketplace** (browse action plus the
-  plugins installed in the active workspace), **People** (only members of the
-  active workspace, with member search and add-by-email), **Agents**
-  (specialized and coding agents), **Cloud** / **This install** (channels with
-  tree-nested agent children: same slug + robot icon, plus channel-owned
-  Documents).
-  Profile groups Tasks, Calendar, Personal Vault, Coding, and Browser.
-  Profile and its children open the chat Profile tab and leave the right
-  drawer untouched. Category titles carry no owner descriptors. Directory
-  grows as owned work accumulates. The tree, agent set, members, and installed
-  plugins are refetched when the active workspace changes, because each
-  workspace has its own structure rows, agents, memberships, and plugin
-  installs. Contacts under You remain personal and are distinct from People.
-- The drawer **Canvas** tab lists open collaboration tabs (Browser, Computer,
-  Document, …) plus New / Browser / Computer shortcuts.
+  storefronts under Marketplace). Signed-in sections read **Admin** (admins
+  first), **User ${firstName}** (brain icon), **Platform**, **Marketplace**,
+  **People**, **Agents**, **Cloud Chat**, and **Local Chat**.
+  **User ${firstName}** holds Dashboard, **Digital ${firstName}** (bot icon),
+  Tasks, Calendar, Personal Vault, Coding, Browser, Bank, Notifications, and
+  Contacts. The Digital subtree holds Workflows, Hooks, Schedules, Events,
+  Benchmarks, and Knowledge. Real Wiki sits under Intelligence in Platform;
+  Platform ends with Shared immediately above Settings. Marketplace lists the
+  plugins installed in the active workspace. People comes only from active
+  tenant memberships; Contacts under You remain personal and are distinct.
+  Cloud Chat and Local Chat hold channels with tree-nested agent children
+  (same slug + robot icon, plus channel-owned Documents). Category titles
+  carry no owner descriptors. Directory grows as owned work accumulates. The
+  tree, agent set, members, and installed plugins are refetched when the
+  active workspace changes, because each workspace has its own structure rows,
+  agents, memberships, and plugin installs.
+  Every expand/collapse control uses a right-aligned chevron. Profile, the
+  chat-window tab strip, Structure, and Support UI are retired; the `#support`
+  channel and Support agent remain data.
+- Boot migrations v40-v45 backfill owners and converge existing workspaces on
+  the canonical tree. v45 reapplies the final reshape for tenants that
+  recorded v44 before the last product-surface rows landed.
+- The drawer **Canvas** tab exposes kind tabs for Document, Code, Image, Video,
+  Audio, Browser, Computer, and Terminal, plus tabs opened by chat actions.
 - The drawer **Canvas → Browser** embeds Browser stage (Playwright). The drawer
   **Canvas → Computer** embeds Computer Use (agent desktop + noVNC when Docker
-  is up).
+  is up). The drawer **Canvas → Terminal** embeds the shared PTY terminal.
 - Wiki in the drawer opens articles in-panel (not a full route). Expand opens a
   closable fullscreen modal.
-
-- Apps surfaces / `godmode:open-*` events open into the same drawer via
-  `ChatShellSurfaceHost` (Platform Vault included). Apps lists platform
-  surfaces (Wiki, Structure, Vaults, Settings, Admin). Calendar and Tasks
-  are not in Apps; they live on You → Profile (user SoR via the persona).
+- Kernel-owned Directory rows open product surfaces in the same drawer via
+  `ChatShellSurfaceHost`. Platform Vault, API keys, Inference supply, Shared,
+  Records, the Agents overview, Workflows, Hooks, Schedules, Events,
+  Benchmarks, and Knowledge are durable rows. `godmode:open-*` events and deep
+  links resolve to those same surfaces. Calendar, Tasks, and Personal Vault
+  are top-level rows under User. Workflows, Hooks, Schedules, and Events open
+  the Automations surface on the matching subtab scoped to the persona agent.
 
 ## Visitor shell
 
 Unauthenticated `/` is a read-only public shell. It shows public Home
-resources, one active Intelligence chat, read-only Cloud and This install
-channel listings, and read-only Wiki and Marketplace. The only chat agent is
-Intelligence, pinned to GodMode Inference - Auto. Channel rows do not open
-conversations or channel agents. Visitors have no model picker and no chat
-history surface.
+resources, one active Intelligence chat, and read-only Wiki and Marketplace.
+The only chat agent is Intelligence, pinned to `godmode/auto`. Visitors have
+no channel listings, model picker, or chat history surface.
 
-Visitors do not get the `You` plane, the Digital You persona, coding agents,
-channel-agent chat, model switching, chat history, People, private DMs,
-Canvas, Structure, Vaults, Settings, Admin, seller flows, or general write
-controls. Onboarding uses a dedicated host-restricted Browser stage and
-secure key capture, not the general Canvas or Vault apps. Wiki and Marketplace
-use existing shell renderers when they can be read-only. Otherwise they use
-the migrated public resource renderers. Durable onboarding state lives in
-kernel objects, not in visitor-visible transcript history.
+Visitors do not get the owner tree, the Digital You persona, coding agents,
+channels, channel-agent chat, model switching, chat history, People, private
+DMs, Canvas, chat Profile tabs, Vaults, Settings, Admin, seller flows, or
+general write controls. Onboarding uses a dedicated host-restricted Browser stage and
+secure key capture, not the general Canvas or Vault surfaces. Wiki and
+Marketplace use existing shell renderers when they can be read-only.
+Otherwise they use the migrated public resource renderers. Durable onboarding
+state lives in kernel objects, not in visitor-visible transcript history.
 
 Public visibility is enforced by Bridge as well as the UI. The visitor
-capability resolver drives Directory rows, Apps entries, surface dispatch,
-chat target selection, and route guards.
+capability resolver drives Directory rows, surface dispatch, chat target
+selection, and route guards. The old Graph canvas, action menus, game
+surfaces, Structure graph, and Support UI are retired; Agents and Contacts
+domain graphs remain. The `#support` Cloud Chat channel and Support agent
+stay available as data and chat targets.
 
 ## Composer
 
@@ -104,7 +113,7 @@ chat target selection, and route guards.
 ## Entry
 
 - [`apps/web/src/components/chat-shell/ChatAppShell.tsx`](../apps/web/src/components/chat-shell/ChatAppShell.tsx)
-- Wired from [`AppShell`](../apps/web/src/App.tsx) when path is `/home` (or `/`)
+- Wired from [`AppShell`](../apps/web/src/App.tsx) at `/` (and the `/home` alias)
 
 ## Graph
 

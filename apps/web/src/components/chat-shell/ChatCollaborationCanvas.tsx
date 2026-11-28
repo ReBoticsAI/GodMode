@@ -5,6 +5,7 @@ import {
   ImageIcon,
   MonitorIcon,
   MusicIcon,
+  TerminalIcon,
   VideoIcon,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -29,6 +30,11 @@ import {
 const BrowserStagePage = lazy(() => import("@/pages/browser/BrowserStagePage"));
 const ComputerStagePanel = lazy(() =>
   import("./ComputerStagePanel").then((m) => ({ default: m.ComputerStagePanel }))
+);
+const CodingTerminalPanel = lazy(() =>
+  import("@/pages/coding/CodingTerminalPanel").then((m) => ({
+    default: m.CodingTerminalPanel,
+  }))
 );
 
 const KINDS: Array<{
@@ -78,6 +84,12 @@ const KINDS: Array<{
     label: "Computer",
     icon: MonitorIcon,
     hint: "Agent desktop sandbox with noVNC takeover.",
+  },
+  {
+    id: "terminal",
+    label: "Terminal",
+    icon: TerminalIcon,
+    hint: "Shared PTY sessions for you and the agent.",
   },
 ];
 
@@ -145,6 +157,22 @@ function CanvasBody() {
       >
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <ComputerStagePanel sessionId={canvas.sessionId} />
+        </div>
+      </Suspense>
+    );
+  }
+
+  if (canvas.kind === "terminal") {
+    return (
+      <Suspense
+        fallback={
+          <p className="p-4 text-sm text-muted-foreground">
+            Loading Terminal…
+          </p>
+        }
+      >
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <CodingTerminalPanel embedded />
         </div>
       </Suspense>
     );

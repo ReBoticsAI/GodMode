@@ -32,7 +32,11 @@ import { useIntelligence } from "@/lib/intelligence-context";
 import { homeLabelFromUser } from "@/components/intelligence/ChatDirectorySidebar";
 import { useTenant } from "@/lib/tenant-context";
 import { useStructure } from "@/lib/structure-context";
-import { buildShellResourceGroups, findDashboardNode } from "@/lib/shell-resources";
+import {
+  buildShellResourceGroups,
+  findDashboardNode,
+  shellResourceLabel,
+} from "@/lib/shell-resources";
 import { iconByName } from "@/lib/icon-lookup";
 import { cn } from "@/lib/utils";
 
@@ -239,7 +243,7 @@ export function DashboardPanel({
         <CardHeader className="px-3 pb-0">
           <CardTitle className="flex items-center gap-2 text-sm">
             <BotIcon className="size-4" />
-            Digital You
+            Digital {label}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-2 px-3 pt-0 text-xs">
@@ -266,7 +270,7 @@ export function DashboardPanel({
                 onClick={() => onOpenResource(node.id)}
               >
                 <Icon className="size-3.5" />
-                {node.label}
+                {shellResourceLabel(node, label)}
               </Button>
             );
           })}
@@ -341,7 +345,7 @@ export function DashboardPanel({
         action={<Badge variant="secondary">{data.chats.length}</Badge>}
       >
         {data.chats.length === 0 ? (
-          <EmptyLine>No chats with Digital You yet.</EmptyLine>
+          <EmptyLine>No chats with Digital {label} yet.</EmptyLine>
         ) : (
           <ul className="space-y-1">
             {data.chats.map((chat) => (

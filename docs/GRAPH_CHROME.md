@@ -1,6 +1,6 @@
 # Graph chrome
 
-Rules for The Graph floating chrome and Information surfaces. New Graph UI must follow this guide.
+Status: retired. The main Graph canvas and its floating chrome are no longer part of the product UI. This document is historical reference only. Agents organization / pipeline and Contacts relationship graphs remain supported product surfaces and do not follow this guide. The Structure tree graph and Support UI are retired; the left Directory tree is the canonical structure tree.
 
 ## Ownership (`focusOwner`)
 
@@ -47,7 +47,7 @@ Primary Graph chrome             z-[210]  (ticker, notice, rails, composer / rep
 
 ## Social Chat directory
 
-Social Chat uses a Discord-style sidebar (Cloud lobby / This install / DMs) for signed-in users and temporary visitors. Cloud lobby channels are `#general`, `#dev`, `#roadmap`, `#support`, `#thegame`. This install has `#local` only. See [dms-and-channels.md](./features/dms-and-channels.md).
+The current chat Directory uses Cloud Chat / Local Chat sections. Cloud lobby channels are `#general`, `#dev`, `#roadmap`, `#support`, `#thegame`. Local Chat has `#local` only. The `#support` channel stays even though the Support page and chat tab are retired. See [dms-and-channels.md](./features/dms-and-channels.md).
 
 Desktop default Social width aims for half the playfield, cut off just before the You / Intelligence hub column so those nodes stay visible beside the panel. Phone Social is fullscreen in the playfield band (open or closed only) and ignores this geometry. Manual resize on desktop may still grow larger.
 
@@ -56,7 +56,7 @@ Desktop default Social width aims for half the playfield, cut off just before th
 Each public channel has a Hub agent pin (`hub:channel-{slug}`, `refId: channel-{slug}`). Local installs always include `#local` (`hub:channel-local` plus vault/bank children). SaaS also pins Cloud lobby channel agents.
 
 - Click / activate a channel-agent node opens Social on that lobby conversation and **possesses** `channel-{slug}` for Automations / Calendar / Knowledge / Bank / Vault (chat target stays the conversation).
-- Visitor keep-set includes `hub:channel-local` (and its vault/bank). Cloud channel agents are not in the lean visitor keep-set.
+- Channel-agent pins remain signed-in data only. The visitor shell has no Graph, channel listings, or channel-agent chat.
 - Channel Admins edit channel-agent content; everyone else can look. See roles in [dms-and-channels.md](./features/dms-and-channels.md).
 
 ## Chat window title picker
@@ -71,7 +71,7 @@ Focused Graph floating chat windows mount [`ChatTargetSearch`](../apps/web/src/c
 
 Canonical canvas strip on a Graph node Information window: **Overview / Pipeline / Automations** (shadcn `Tabs` + `TabsList` line variant in [`InformationFloatingPanel.tsx`](../apps/web/src/components/intelligence/InformationFloatingPanel.tsx)).
 
-Owner surfaces (Calendar, Structure, Knowledge, Automations list, Vault, …) open as left-rail / floating tabs and still follow `focusOwner`.
+Historical owner surfaces (Calendar, Knowledge, Automations list, Vault, …) opened as left-rail / floating tabs and followed `focusOwner`. Current shell surfaces open in the unified drawer from the Directory tree.
 
 ## Open paths
 

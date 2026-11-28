@@ -5,6 +5,7 @@ import {
   findDashboardNode,
   isPublicSiteOwner,
   resolveShellDeepLink,
+  shellResourceLabel,
   shellResourceTarget,
 } from "@/lib/shell-resources";
 
@@ -62,7 +63,7 @@ const OWNED_TREE: StructureNode[] = [
     id: "you",
     label: "You",
     kind: "person",
-    icon: "user",
+    icon: "brain",
     ownerKind: "person",
     ownerId: "self",
     sortOrder: 10,
@@ -77,40 +78,52 @@ const OWNED_TREE: StructureNode[] = [
         sortOrder: 0,
       }),
       node({
-        id: "you-profile",
-        label: "Profile",
-        kind: "profile",
+        id: "you-digital",
+        label: "Digital You",
+        kind: "persona",
+        icon: "bot",
         parentId: "you",
         ownerKind: "person",
         ownerId: "self",
         sortOrder: 1,
         children: [
-          "you-tasks",
-          "you-calendar",
-          "you-personal-vault",
-          "you-coding",
-          "you-browser",
-        ].map((id, index) =>
+          "workflows",
+          "hooks",
+          "schedules",
+          "events",
+          "benchmarks",
+          "knowledge",
+        ].map((kind, index) =>
           node({
-            id,
-            label: id.replace("you-", "").replace("-", " "),
-            kind: id.replace("you-", ""),
-            parentId: "you-profile",
+            id: `you-digital-${kind}`,
+            label: kind[0]!.toUpperCase() + kind.slice(1),
+            kind,
+            parentId: "you-digital",
             ownerKind: "person",
             ownerId: "self",
             sortOrder: index,
           })
         ),
       }),
-      node({
-        id: "you-contacts",
-        label: "Contacts",
-        kind: "contacts",
-        parentId: "you",
-        ownerKind: "person",
-        ownerId: "self",
-        sortOrder: 4,
-      }),
+      ...[
+        ["you-tasks", "Tasks", "tasks", 2],
+        ["you-calendar", "Calendar", "calendar", 3],
+        ["you-personal-vault", "Personal Vault", "personal-vault", 4],
+        ["you-coding", "Coding", "coding", 5],
+        ["you-browser", "Browser", "browser", 6],
+        ["you-contacts", "Contacts", "contacts", 7],
+      ].map(([id, label, kind, sortOrder]) =>
+        node({
+          id: id as string,
+          label: label as string,
+          kind: kind as string,
+          parentId: "you",
+          icon: id === "you-personal-vault" ? "vault" : "folder",
+          ownerKind: "person",
+          ownerId: "self",
+          sortOrder: sortOrder as number,
+        })
+      ),
     ],
   }),
   node({
@@ -140,16 +153,38 @@ const OWNED_TREE: StructureNode[] = [
         agentId: "intelligence",
         ownerKind: "agent",
         ownerId: "intelligence",
+        sortOrder: 0,
+        children: [
+          node({
+            id: "platform-wiki",
+            label: "Wiki",
+            kind: "wiki",
+            parentId: "platform-intelligence",
+            agentId: "intelligence",
+            ownerKind: "agent",
+            ownerId: "intelligence",
+            sortOrder: 0,
+          }),
+        ],
       }),
-      node({
-        id: "platform-structure",
-        label: "Structure",
-        kind: "structure",
-        parentId: "platform",
-        agentId: "intelligence",
-        ownerKind: "agent",
-        ownerId: "intelligence",
-      }),
+      ...[
+        ["platform-vault", "Platform Vault", "platform-vault", 2],
+        ["platform-api-keys", "API keys", "api-keys", 3],
+        ["platform-records", "Records", "records", 4],
+        ["platform-shared", "Shared", "shared", 5],
+        ["platform-settings", "Settings", "settings", 6],
+      ].map(([id, label, kind, sortOrder]) =>
+        node({
+          id: id as string,
+          label: label as string,
+          kind: kind as string,
+          parentId: "platform",
+          agentId: "intelligence",
+          ownerKind: "agent",
+          ownerId: "intelligence",
+          sortOrder: sortOrder as number,
+        })
+      ),
     ],
   }),
   node({
@@ -172,7 +207,7 @@ const OWNED_TREE: StructureNode[] = [
   }),
   node({
     id: "cloud",
-    label: "Cloud",
+    label: "Cloud Chat",
     kind: "system",
     icon: "cloud",
     ownerKind: "system",
@@ -181,7 +216,7 @@ const OWNED_TREE: StructureNode[] = [
   }),
   node({
     id: "install",
-    label: "This install",
+    label: "Local Chat",
     kind: "system",
     icon: "server",
     ownerKind: "system",
@@ -212,13 +247,13 @@ describe("owner-derived shell resources", () => {
       isAdmin: false,
     });
     expect(groups.map((g) => g.title)).toEqual([
-      "Dane",
+      "User Dane",
       "Platform",
       "Marketplace",
       "People",
       "Agents",
-      "Cloud",
-      "This install",
+      "Cloud Chat",
+      "Local Chat",
     ]);
     expect(groups.map((g) => g.key)).toEqual([
       "person",
@@ -231,53 +266,150 @@ describe("owner-derived shell resources", () => {
     ]);
     expect(groups[0].nodes.map((n) => n.label)).toEqual([
       "Dashboard",
-      "Profile",
+      "Digital You",
+      "Tasks",
+      "Calendar",
+      "Personal Vault",
+      "Coding",
+      "Browser",
       "Contacts",
     ]);
     expect(groups[1].nodes.map((n) => n.label)).toEqual([
       "Intelligence",
-      "Structure",
+      "Platform Vault",
+      "API keys",
+      "Records",
+      "Shared",
+      "Settings",
+    ]);
+    expect(groups[1].nodes[0]?.children.map((n) => n.id)).toEqual([
+      "platform-wiki",
     ]);
     expect(groups[2].title).toBe("Marketplace");
     expect(groups[2].ownerId).toBe("marketplace");
   });
 
-  it("puts Admin above You for admins", () => {
+  it("coalesces legacy personal plugin roots into one User section", () => {
+    const roots: StructureNode[] = [
+      node({
+        id: "trading",
+        label: "Trading",
+        kind: "placeholder",
+        icon: "trending-up",
+        ownerKind: "person",
+        ownerId: "self",
+        builtIn: false,
+        sortOrder: 0,
+        children: [
+          node({
+            id: "sierra-chart",
+            label: "Sierra Chart",
+            kind: "agent",
+            builtIn: false,
+            sortOrder: 0,
+          }),
+        ],
+      }),
+      node({
+        id: "you",
+        label: "You",
+        kind: "person",
+        icon: "brain",
+        ownerKind: "person",
+        ownerId: "self",
+        builtIn: true,
+        sortOrder: 10,
+        children: [
+          node({
+            id: "you-dashboard",
+            label: "Dashboard",
+            kind: "dashboard",
+            builtIn: true,
+            sortOrder: 0,
+          }),
+        ],
+      }),
+    ];
+
+    const groups = buildShellResourceGroups(roots, {
+      homeLabel: "Dane",
+      isAdmin: false,
+    });
+    const personGroups = groups.filter((group) => group.key === "person");
+    expect(personGroups).toHaveLength(1);
+    expect(personGroups[0].title).toBe("User Dane");
+    expect(personGroups[0].icon).toBe("brain");
+    expect(personGroups[0].nodes.map((n) => n.id)).toEqual([
+      "you-dashboard",
+      "sierra-chart",
+    ]);
+  });
+
+  it("puts Admin above User for admins", () => {
     const groups = buildShellResourceGroups(OWNED_TREE, {
       homeLabel: "Dane",
       isAdmin: true,
     });
     expect(groups.map((g) => g.title)).toEqual([
       "Admin",
-      "Dane",
+      "User Dane",
       "Platform",
       "Marketplace",
       "People",
       "Agents",
-      "Cloud",
-      "This install",
+      "Cloud Chat",
+      "Local Chat",
     ]);
   });
 
-  it("resolves dashboard, profile, chat, and surface targets", () => {
+  it("derives the persona row label from the signed-in user", () => {
+    expect(
+      shellResourceLabel(findNode(OWNED_TREE, "you-digital")!, "Dane")
+    ).toBe("Digital Dane");
+    expect(
+      shellResourceLabel(findNode(OWNED_TREE, "you-tasks")!, "Dane")
+    ).toBe("Tasks");
+  });
+
+  it("resolves dashboard, persona, agent, and surface targets", () => {
     expect(findDashboardNode(OWNED_TREE)?.id).toBe("you-dashboard");
     expect(
       shellResourceTarget(findDashboardNode(OWNED_TREE)!)
     ).toEqual({ kind: "dashboard" });
-    expect(
-      shellResourceTarget(findNode(OWNED_TREE, "you-profile")!)
-    ).toEqual({ kind: "profile" });
+    expect(shellResourceTarget(findNode(OWNED_TREE, "you-digital")!)).toEqual({
+      kind: "self-agent",
+    });
     expect(shellResourceTarget(findNode(OWNED_TREE, "you-tasks")!)).toEqual({
-      kind: "profile",
-      tab: "projects",
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "tasks" }),
     });
     expect(shellResourceTarget(findNode(OWNED_TREE, "you-calendar")!)).toEqual({
-      kind: "profile",
-      tab: "calendar",
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "calendar" }),
     });
     expect(
       shellResourceTarget(findNode(OWNED_TREE, "you-personal-vault")!)
-    ).toEqual({ kind: "profile", tab: "vault" });
+    ).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "personal-vault" }),
+    });
+    expect(shellResourceTarget(findNode(OWNED_TREE, "you-coding")!)).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "coding" }),
+    });
+    expect(shellResourceTarget(findNode(OWNED_TREE, "you-browser")!)).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "browser" }),
+    });
+    expect(
+      shellResourceTarget(findNode(OWNED_TREE, "you-digital-workflows")!)
+    ).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({
+        tab: "workflows",
+        detail: { tab: "workflows" },
+      }),
+    });
 
     expect(shellResourceTarget(findNode(OWNED_TREE, "platform-intelligence")!)).toEqual({
       kind: "agent",
@@ -286,6 +418,53 @@ describe("owner-derived shell resources", () => {
     expect(shellResourceTarget(findNode(OWNED_TREE, "marketplace")!)).toEqual({
       kind: "surface",
       surface: expect.objectContaining({ tab: "marketplace" }),
+    });
+  });
+
+  it("resolves orphaned product surfaces to detail-aware shell targets", () => {
+    const apiKeys = shellResourceTarget(
+      node({
+        id: "platform-api-keys",
+        label: "API keys",
+        kind: "api-keys",
+        parentId: "platform",
+      })
+    );
+    expect(apiKeys).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({
+        tab: "api-keys",
+        detail: { vault: "inference", sub: "api-keys" },
+      }),
+    });
+
+    const inference = shellResourceTarget(
+      node({
+        id: "admin-inference",
+        label: "Inference supply",
+        kind: "inference-supply",
+        parentId: "admin",
+      })
+    );
+    expect(inference).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({
+        tab: "inference-supply",
+        detail: { tab: "inference" },
+      }),
+    });
+
+    const records = shellResourceTarget(
+      node({
+        id: "platform-records",
+        label: "Records",
+        kind: "records",
+        parentId: "platform",
+      })
+    );
+    expect(records).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "records" }),
     });
   });
 });
@@ -308,6 +487,22 @@ describe("shell deep links", () => {
     expect(resolveShellDeepLink(new URLSearchParams("tab=marketplace"))).toEqual({
       kind: "surface",
       surface: expect.objectContaining({ tab: "marketplace" }),
+    });
+    expect(resolveShellDeepLink(new URLSearchParams("tab=api-keys"))).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "api-keys" }),
+    });
+    expect(resolveShellDeepLink(new URLSearchParams("tab=records"))).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "records" }),
+    });
+    expect(resolveShellDeepLink(new URLSearchParams("tab=workflows"))).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "workflows" }),
+    });
+    expect(resolveShellDeepLink(new URLSearchParams("tab=knowledge"))).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "knowledge" }),
     });
   });
 

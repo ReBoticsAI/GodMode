@@ -3,11 +3,14 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { Spinner } from "@/components/ui/spinner";
 import { NotificationsList } from "@/components/NotificationsList";
+import { BenchmarksPanel } from "@/components/intelligence/BenchmarksPanel";
 import { CalendarBoard } from "@/components/intelligence/calendar/CalendarBoard";
+import { KnowledgePanel } from "@/pages/intelligence-flow/KnowledgePanel";
 import {
   GRAPH_FLOATING_SURFACES,
   resolveFloatingSurface,
   type GraphFloatingSurface,
+  type ShellSurfaceDetail,
 } from "@/lib/graph-floating-surfaces";
 import { useIntelligence } from "@/lib/intelligence-context";
 import { HOME_PATH } from "@/lib/navigation";
@@ -16,14 +19,13 @@ import { useTenant } from "@/lib/tenant-context";
 import { canOpenProductSurface } from "@/lib/visitor-capabilities";
 import { AdminContent } from "@/pages/Admin";
 import { AgentsContent } from "@/pages/Agents";
+import { AutomationsPanel } from "@/pages/Automations";
 import { ContactsContent } from "@/pages/ContactsFlow";
 import { MarketplaceContent } from "@/pages/Marketplace";
 import { PlatformVaultContent } from "@/pages/PlatformVault";
 import { ReleasesContent } from "@/pages/ReleaseSubmissionsPage";
 import { SettingsContent } from "@/pages/Settings";
 import { SharedContent } from "@/pages/Shared";
-import { StructureContent } from "@/pages/StructureEditor";
-import { SupportContent } from "@/pages/Support";
 import { TasksContent } from "@/pages/UserTasks";
 import { UsersContent } from "@/pages/Users";
 import Vault from "@/pages/Vault";
@@ -38,12 +40,9 @@ const CodingWorkspacePage = lazy(
 const BrowserStagePage = lazy(
   () => import("@/pages/browser/BrowserStagePage")
 );
-
-type SurfaceDetail = {
-  vault?: string | null;
-  sub?: string | null;
-  tab?: string | null;
-};
+const RecordListPage = lazy(
+  () => import("@/pages/records/RecordListPage").then((m) => ({ default: m.RecordListPage }))
+);
 
 const PAGE_DRAWER_KINDS = new Set(["app", "dashboard", "public-resource"]);
 
@@ -56,13 +55,21 @@ function SurfaceFallback({ label }: { label: string }) {
   );
 }
 
-function SurfaceBody({ tab }: { tab: string }) {
+function SurfaceBody({
+  tab,
+  personaAgentId,
+}: {
+  tab: string;
+  personaAgentId: string | null;
+}) {
   switch (tab) {
     case "platform-vault":
+    case "api-keys":
       return <PlatformVaultContent embedded />;
     case "personal-vault":
       return <Vault mode="user" embedded />;
     case "admin":
+    case "inference-supply":
       return <AdminContent embedded />;
     case "wiki":
       return <WikiContent embedded />;
@@ -72,8 +79,23 @@ function SurfaceBody({ tab }: { tab: string }) {
       return <SharedContent embedded />;
     case "marketplace":
       return <MarketplaceContent embedded />;
-    case "structure":
-      return <StructureContent />;
+    case "workflows":
+    case "hooks":
+    case "schedules":
+    case "events":
+      return (
+        <AutomationsPanel
+          agentId={personaAgentId ?? undefined}
+          showEvents
+          initialTab={
+            tab as "workflows" | "hooks" | "schedules" | "events"
+          }
+        />
+      );
+    case "benchmarks":
+      return <BenchmarksPanel />;
+    case "knowledge":
+      return <KnowledgePanel agentId={personaAgentId ?? undefined} />;
     case "coding":
       return (
         <Suspense fallback={<SurfaceFallback label="Coding" />}>
@@ -92,12 +114,16 @@ function SurfaceBody({ tab }: { tab: string }) {
       return <AgentsContent />;
     case "users":
       return <UsersContent />;
-    case "support":
-      return <SupportContent embedded />;
     case "tasks":
       return <TasksContent embedded />;
     case "contacts":
       return <ContactsContent />;
+    case "records":
+      return (
+        <Suspense fallback={<SurfaceFallback label="Records" />}>
+          <RecordListPage objectType="StructureNode" />
+        </Suspense>
+      );
     case "calendar":
       return <CalendarBoard scope={{ kind: "user" }} />;
     case "bank":
@@ -119,9 +145,11 @@ export function ChatShellAppBody({
 }: {
   surface: GraphFloatingSurface;
 }) {
+  const { user } = useTenant();
+  const personaAgentId = user?.id ? `user-${user.id}` : null;
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 py-4">
-      <SurfaceBody tab={surface.tab} />
+      <SurfaceBody tab={surface.tab} personaAgentId={personaAgentId} />
     </div>
   );
 }
@@ -161,7 +189,7 @@ export function ChatShellSurfaceHost() {
   }, [setSearchParams]);
 
   const openSurface = useCallback(
-    (next: GraphFloatingSurface, detail?: SurfaceDetail) => {
+    (next: GraphFloatingSurface, detail?: ShellSurfaceDetail) => {
       if (!authenticated || !canOpenProductSurface(user)) {
         toast.message(`Sign in to open ${next.authLabel}`);
         navigate("/?auth=1");
@@ -169,21 +197,28 @@ export function ChatShellSurfaceHost() {
       }
 
       const params = new URLSearchParams(searchParams);
-      if (next.tab === "platform-vault") {
-        const vault = detail?.vault?.trim() || params.get("vault") || "inference";
+      const mergedDetail: ShellSurfaceDetail = {
+        ...next.detail,
+        ...detail,
+      };
+      // Surface params must describe the surface being opened. Leaving a
+      // previous surface's tab or vault in the URL makes the deep-link effect
+      // reopen the old drawer when switching between Directory rows.
+      params.delete("vault");
+      params.delete("sub");
+      params.delete("tab");
+      params.set("tab", next.tab);
+
+      const vault =
+        mergedDetail.vault?.trim() || (mergedDetail.sub ? "inference" : null);
+      if (vault) {
         params.set("vault", vault);
         if (vault === "inference") {
-          const sub =
-            detail?.sub?.trim() || params.get("sub") || "subscriptions";
-          params.set("sub", sub);
-        } else {
-          params.delete("sub");
+          params.set("sub", mergedDetail.sub?.trim() || "subscriptions");
         }
       }
-      if (next.tab === "admin" || detail?.tab) {
-        const tab = detail?.tab?.trim() || params.get("tab");
-        if (tab) params.set("tab", tab);
-      }
+      const detailTab = mergedDetail.tab?.trim();
+      if (detailTab) params.set("tab", detailTab);
 
       const path = window.location.pathname;
       const onHome = path === HOME_PATH || path === "/";
@@ -215,7 +250,7 @@ export function ChatShellSurfaceHost() {
     const handlers: Array<{ event: string; fn: EventListener }> = [];
     for (const entry of GRAPH_FLOATING_SURFACES) {
       const fn: EventListener = (ev) => {
-        const detail = (ev as CustomEvent<SurfaceDetail>).detail;
+        const detail = (ev as CustomEvent<ShellSurfaceDetail>).detail;
         openSurface(entry, detail);
       };
       window.addEventListener(entry.event, fn);
@@ -315,7 +350,7 @@ export function openChatShellSurface(input: {
   tab?: string;
   path?: string;
   event?: string;
-  detail?: SurfaceDetail;
+  detail?: ShellSurfaceDetail;
 }): boolean {
   const surface = resolveFloatingSurface(input);
   if (!surface) return false;

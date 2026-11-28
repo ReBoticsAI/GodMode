@@ -626,7 +626,7 @@ export function seedShellResources(db: AppDatabase): void {
       id: "you",
       parentId: null,
       label: "You",
-      icon: "user",
+      icon: "brain",
       segment: "you",
       kind: "person",
       ownerKind: "person",
@@ -687,7 +687,7 @@ export function seedShellResources(db: AppDatabase): void {
     {
       id: "cloud",
       parentId: null,
-      label: "Cloud",
+      label: "Cloud Chat",
       icon: "cloud",
       segment: "cloud",
       kind: "system",
@@ -699,7 +699,7 @@ export function seedShellResources(db: AppDatabase): void {
     {
       id: "install",
       parentId: null,
-      label: "This install",
+      label: "Local Chat",
       icon: "server",
       segment: "install",
       kind: "system",
@@ -710,6 +710,18 @@ export function seedShellResources(db: AppDatabase): void {
     },
   ];
   const children: Array<Parameters<typeof insertIgnoreStructureNode>[1]> = [
+    {
+      id: "agents-overview",
+      parentId: "agents",
+      label: "Overview",
+      icon: "bot",
+      segment: "overview",
+      kind: "agents",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 0,
+    },
     {
       id: "admin-users",
       parentId: "admin",
@@ -735,6 +747,18 @@ export function seedShellResources(db: AppDatabase): void {
       sortOrder: 1,
     },
     {
+      id: "admin-inference",
+      parentId: "admin",
+      label: "Inference supply",
+      icon: "zap",
+      segment: "inference-supply",
+      kind: "inference-supply",
+      ownerKind: "system",
+      ownerId: "admin",
+      builtIn: 1,
+      sortOrder: 2,
+    },
+    {
       id: "you-dashboard",
       parentId: "you",
       label: "Dashboard",
@@ -747,20 +771,92 @@ export function seedShellResources(db: AppDatabase): void {
       sortOrder: 0,
     },
     {
-      id: "you-profile",
+      id: "you-digital",
       parentId: "you",
-      label: "Profile",
-      icon: "user",
-      segment: "profile",
-      kind: "profile",
+      label: "Digital You",
+      icon: "bot",
+      segment: "digital",
+      kind: "persona",
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
       sortOrder: 1,
     },
     {
+      id: "you-digital-workflows",
+      parentId: "you-digital",
+      label: "Workflows",
+      icon: "workflow",
+      segment: "workflows",
+      kind: "workflows",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 0,
+    },
+    {
+      id: "you-digital-hooks",
+      parentId: "you-digital",
+      label: "Hooks",
+      icon: "zap",
+      segment: "hooks",
+      kind: "hooks",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 1,
+    },
+    {
+      id: "you-digital-schedules",
+      parentId: "you-digital",
+      label: "Schedules",
+      icon: "alarm-clock",
+      segment: "schedules",
+      kind: "schedules",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 2,
+    },
+    {
+      id: "you-digital-events",
+      parentId: "you-digital",
+      label: "Events",
+      icon: "activity",
+      segment: "events",
+      kind: "events",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 3,
+    },
+    {
+      id: "you-digital-benchmarks",
+      parentId: "you-digital",
+      label: "Benchmarks",
+      icon: "bar-chart-3",
+      segment: "benchmarks",
+      kind: "benchmarks",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 4,
+    },
+    {
+      id: "you-digital-knowledge",
+      parentId: "you-digital",
+      label: "Knowledge",
+      icon: "book-open",
+      segment: "knowledge",
+      kind: "knowledge",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 5,
+    },
+    {
       id: "you-tasks",
-      parentId: "you-profile",
+      parentId: "you",
       label: "Tasks",
       icon: "kanban",
       segment: "tasks",
@@ -768,11 +864,11 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 0,
+      sortOrder: 2,
     },
     {
       id: "you-calendar",
-      parentId: "you-profile",
+      parentId: "you",
       label: "Calendar",
       icon: "calendar",
       segment: "calendar",
@@ -780,11 +876,11 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 1,
+      sortOrder: 3,
     },
     {
       id: "you-personal-vault",
-      parentId: "you-profile",
+      parentId: "you",
       label: "Personal Vault",
       icon: "vault",
       segment: "vault",
@@ -792,11 +888,11 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 2,
+      sortOrder: 4,
     },
     {
       id: "you-coding",
-      parentId: "you-profile",
+      parentId: "you",
       label: "Coding",
       icon: "code",
       segment: "coding",
@@ -804,11 +900,11 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 3,
+      sortOrder: 5,
     },
     {
       id: "you-browser",
-      parentId: "you-profile",
+      parentId: "you",
       label: "Browser",
       icon: "globe",
       segment: "browser",
@@ -816,7 +912,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 4,
+      sortOrder: 6,
     },
     {
       id: "you-bank",
@@ -828,7 +924,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 2,
+      sortOrder: 7,
     },
     {
       id: "you-notifications",
@@ -840,7 +936,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 3,
+      sortOrder: 8,
     },
     {
       id: "you-contacts",
@@ -852,7 +948,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 4,
+      sortOrder: 9,
     },
     {
       id: "platform-intelligence",
@@ -869,7 +965,7 @@ export function seedShellResources(db: AppDatabase): void {
     },
     {
       id: "platform-wiki",
-      parentId: "platform",
+      parentId: "platform-intelligence",
       label: "Wiki",
       icon: "book-open",
       segment: "wiki",
@@ -878,20 +974,59 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 1,
+      sortOrder: 0,
     },
     {
-      id: "platform-support",
+      id: "platform-vault",
       parentId: "platform",
-      label: "Support",
-      icon: "life-buoy",
-      segment: "support",
-      kind: "support",
+      label: "Platform Vault",
+      icon: "vault",
+      segment: "vault",
+      kind: "platform-vault",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 2,
+    },
+    {
+      id: "platform-api-keys",
+      parentId: "platform",
+      label: "API keys",
+      icon: "key",
+      segment: "api-keys",
+      kind: "api-keys",
       agentId: "intelligence",
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
       sortOrder: 3,
+    },
+    {
+      id: "platform-records",
+      parentId: "platform",
+      label: "Records",
+      icon: "table",
+      segment: "records",
+      kind: "records",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 4,
+    },
+    {
+      id: "platform-shared",
+      parentId: "platform",
+      label: "Shared",
+      icon: "share",
+      segment: "shared",
+      kind: "shared",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 5,
     },
     {
       id: "platform-settings",
@@ -904,20 +1039,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 4,
-    },
-    {
-      id: "platform-structure",
-      parentId: "platform",
-      label: "Structure",
-      icon: "workflow",
-      segment: "structure",
-      kind: "structure",
-      agentId: "intelligence",
-      ownerKind: "agent",
-      ownerId: "intelligence",
-      builtIn: 1,
-      sortOrder: 5,
+      sortOrder: 6,
     },
   ];
 
@@ -932,26 +1054,11 @@ export function seedShellResources(db: AppDatabase): void {
  * keep their own ids and simply follow the new parent.
  */
 export function migrateShellResourceCategories(db: AppDatabase): void {
+  // The seeded tree already has its final owners. Later migrations adjust the
+  // shape; this one only makes sure an older tenant has the built-in category
+  // roots before their rows are reshaped.
   seedShellResources(db);
   reorderShellResources(db);
-  db.prepare(
-    `UPDATE structure_nodes
-        SET parent_id='you-profile',
-            sort_order=CASE id
-              WHEN 'you-tasks' THEN 0
-              WHEN 'you-calendar' THEN 1
-              WHEN 'you-personal-vault' THEN 2
-              WHEN 'you-coding' THEN 3
-              WHEN 'you-browser' THEN 4
-              ELSE sort_order
-            END
-      WHERE id IN ('you-tasks','you-calendar','you-personal-vault','you-coding','you-browser')
-        AND built_in=1`
-  ).run();
-  db.prepare(
-    `UPDATE structure_nodes SET parent_id='platform-structure' WHERE parent_id='you-structure'`
-  ).run();
-  db.prepare(`DELETE FROM structure_nodes WHERE id='you-structure' AND built_in=1`).run();
 }
 
 /** Promote Marketplace to its own owner section for already-seeded trees. */
@@ -962,6 +1069,110 @@ export function migrateMarketplaceCategory(db: AppDatabase): void {
   ).run();
   db.prepare(
     `DELETE FROM structure_nodes WHERE id='platform-marketplace' AND built_in=1`
+  ).run();
+  reorderShellResources(db);
+}
+
+/**
+ * Chat-first Directory reshape: rename the channel roots, promote shared user
+ * surfaces, add the persona-only subtree, and retire Profile / Support /
+ * Structure rows. User-created rows keep their ids and follow a live parent.
+ */
+/** Reapply the final product-surface reshape for tenants that recorded v44 early. */
+export function migrateShellResourceSurfacesFinal(db: AppDatabase): void {
+  migrateShellResourceSurfaces(db);
+
+  // Personal plugin roots used to be top-level person owners, which produced a
+  // duplicate "User" section per plugin. Fold them into the canonical You root.
+  db.prepare(
+    `UPDATE structure_nodes
+        SET parent_id='you', sort_order=100 + sort_order
+      WHERE parent_id IS NULL AND owner_kind='person' AND id <> 'you'`
+  ).run();
+  reorderShellResources(db);
+}
+
+export function migrateShellResourceSurfaces(db: AppDatabase): void {
+  seedShellResources(db);
+
+  db.prepare(
+    `UPDATE structure_nodes SET label='Cloud Chat' WHERE id='cloud' AND built_in=1`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes SET label='Local Chat' WHERE id='install' AND built_in=1`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes SET icon='brain' WHERE id='you' AND built_in=1`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes SET label='Digital You', icon='bot'
+      WHERE id='you-digital' AND built_in=1`
+  ).run();
+
+  db.prepare(
+    `UPDATE structure_nodes SET parent_id='you' WHERE parent_id='you-profile'`
+  ).run();
+  db.prepare(
+    `DELETE FROM structure_nodes WHERE id='you-profile' AND built_in=1`
+  ).run();
+
+  db.prepare(
+    `UPDATE structure_nodes
+        SET parent_id='platform'
+      WHERE parent_id IN ('platform-structure','platform-support')`
+  ).run();
+  db.prepare(
+    `DELETE FROM structure_nodes
+      WHERE id IN ('platform-structure','platform-support') AND built_in=1`
+  ).run();
+
+  db.prepare(
+    `UPDATE structure_nodes
+        SET parent_id='platform-intelligence', sort_order=0
+      WHERE id='platform-wiki' AND built_in=1`
+  ).run();
+
+  db.prepare(
+    `UPDATE structure_nodes
+        SET sort_order=CASE id
+          WHEN 'you-dashboard' THEN 0
+          WHEN 'you-digital' THEN 1
+          WHEN 'you-tasks' THEN 2
+          WHEN 'you-calendar' THEN 3
+          WHEN 'you-personal-vault' THEN 4
+          WHEN 'you-coding' THEN 5
+          WHEN 'you-browser' THEN 6
+          WHEN 'you-bank' THEN 7
+          WHEN 'you-notifications' THEN 8
+          WHEN 'you-contacts' THEN 9
+          WHEN 'you-digital-workflows' THEN 0
+          WHEN 'you-digital-hooks' THEN 1
+          WHEN 'you-digital-schedules' THEN 2
+          WHEN 'you-digital-events' THEN 3
+          WHEN 'you-digital-benchmarks' THEN 4
+          WHEN 'you-digital-knowledge' THEN 5
+          WHEN 'admin-users' THEN 0
+          WHEN 'admin-releases' THEN 1
+          WHEN 'admin-inference' THEN 2
+          WHEN 'agents-overview' THEN 0
+          WHEN 'platform-intelligence' THEN 0
+          WHEN 'platform-vault' THEN 2
+          WHEN 'platform-api-keys' THEN 3
+          WHEN 'platform-records' THEN 4
+          WHEN 'platform-shared' THEN 5
+          WHEN 'platform-settings' THEN 6
+          ELSE sort_order
+        END
+      WHERE built_in=1 AND id IN (
+        'you-dashboard','you-digital','you-tasks','you-calendar',
+        'you-personal-vault','you-coding','you-browser','you-bank',
+        'you-notifications','you-contacts','you-digital-workflows',
+        'you-digital-hooks','you-digital-schedules','you-digital-events',
+        'you-digital-benchmarks','you-digital-knowledge',
+        'admin-users','admin-releases','admin-inference','agents-overview',
+        'platform-intelligence','platform-wiki','platform-vault',
+        'platform-api-keys','platform-records','platform-shared','platform-settings'
+      )`
   ).run();
   reorderShellResources(db);
 }

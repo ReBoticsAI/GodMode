@@ -1,6 +1,6 @@
 /**
  * Apply Intelligence guide-tool uiAction payloads on the client.
- * Reuses Graph floating-surface events and focus selection.
+ * Reuses chat-shell surface events and focus selection.
  */
 
 import { toast } from "sonner";

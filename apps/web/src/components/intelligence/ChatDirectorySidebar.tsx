@@ -10,7 +10,6 @@ import {
   BotIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  CloudIcon,
   CornerDownRightIcon,
   FileTextIcon,
   HashIcon,
@@ -19,9 +18,7 @@ import {
   PackageIcon,
   PlusIcon,
   SearchIcon,
-  ServerIcon,
   StoreIcon,
-  UserIcon,
   UsersIcon,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -42,6 +39,7 @@ import {
   useOptionalChatShellChrome,
   type ShellDrawerOccupant,
 } from "@/components/chat-shell/chat-shell-chrome-context";
+import { openChatShellSurface } from "@/components/chat-shell/ChatShellSurfaceHost";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -53,7 +51,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import { floatingSurfaceForTab } from "@/lib/graph-floating-surfaces";
 import { iconByName } from "@/lib/icon-lookup";
 import type { ChatTarget } from "@/lib/intelligence-context";
@@ -68,8 +65,8 @@ import {
 import {
   buildShellResourceGroups,
   findDashboardNode,
+  shellResourceLabel,
   shellResourceTarget,
-  type ShellProfileTab,
   type ShellResourceGroup,
 } from "@/lib/shell-resources";
 import { useStructure } from "@/lib/structure-context";
@@ -143,7 +140,6 @@ export function ChatDirectorySidebar({
   onSelectConversation,
   onSelectCloudChannel,
   onOpenResource,
-  onOpenProfile,
   onCreated,
   onOpenDocument,
 }: {
@@ -159,7 +155,7 @@ export function ChatDirectorySidebar({
   cloudChannels: PublicChannelRow[];
   cloudLobbyOnline: boolean;
   entitlement: PublicChatEntitlement | null;
-  /** Visitors get public resources and read-only channel listings only. */
+  /** Visitors get public resources and the pinned Intelligence chat only. */
   isVisitor: boolean;
   /** Public resource open in the shell drawer, if any. */
   selectedResourceId?: string | null;
@@ -168,8 +164,6 @@ export function ChatDirectorySidebar({
   onSelectConversation: (conversationId: string) => void;
   onSelectCloudChannel: (slug: string) => void;
   onOpenResource: (resourceId: string) => void;
-  /** Open the chat Profile tab for the active agent, optionally at a subtab. */
-  onOpenProfile?: (tab?: ShellProfileTab) => void;
   onCreated: () => void;
   onOpenDocument?: (doc: DirectoryDocumentOpen) => void;
 }) {
@@ -400,16 +394,16 @@ export function ChatDirectorySidebar({
       onSelectAgent(target.agentId);
       return;
     }
-    if (target.kind === "profile") {
-      onOpenProfile?.(target.tab);
+    if (target.kind === "self-agent") {
+      if (homeAgentId) onSelectAgent(homeAgentId);
       return;
     }
     if (!shellChrome) return;
     if (target.kind === "dashboard") shellChrome.openDashboardDrawer();
     if (target.kind === "surface") {
-      shellChrome.openPageDrawer({
-        kind: "app",
-        app: { surface: target.surface },
+      openChatShellSurface({
+        tab: target.surface.tab,
+        detail: target.surface.detail,
       });
     }
   };
@@ -481,15 +475,20 @@ export function ChatDirectorySidebar({
     const NodeIcon = iconByName(node.icon);
     const hasChildren = node.children.length > 0;
     const expanded = hasChildren && expandedResources.has(node.id);
+    const isPersona = node.kind === "persona" && Boolean(homeAgentId);
+    const label = shellResourceLabel(node, homeLabel);
 
     return (
       <div key={node.id} className="flex flex-col gap-0.5">
         <div className="relative">
           <DirectoryRow
-            label={node.label}
+            label={label}
             icon={<NodeIcon data-icon="inline-start" />}
             treeChild={treeChild}
-            selected={selectedShellNodeId === node.id}
+            selected={
+              selectedShellNodeId === node.id ||
+              (isPersona && isAgentRowSelected(homeAgentId ?? ""))
+            }
             className={hasChildren ? "pr-8" : undefined}
             onClick={() => {
               openShellResource(node.id);
@@ -504,7 +503,7 @@ export function ChatDirectorySidebar({
               variant="ghost"
               size="icon-xs"
               className="absolute right-1 top-1/2 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-              aria-label={`${expanded ? "Collapse" : "Expand"} ${node.label}`}
+              aria-label={`${expanded ? "Collapse" : "Expand"} ${label}`}
               aria-expanded={expanded}
               onClick={() =>
                 setExpandedResources((prev) => {
@@ -524,6 +523,7 @@ export function ChatDirectorySidebar({
             {node.children.map((child) => renderShellNode(child, true))}
           </div>
         ) : null}
+        {isPersona && homeAgentId ? renderDocuments(homeAgentId) : null}
       </div>
     );
   };
@@ -538,8 +538,6 @@ export function ChatDirectorySidebar({
         m.role.toLowerCase().includes(peopleQ)
     );
   }, [isVisitor, peopleQ, workspaceMembers]);
-
-  const showHome = !isVisitor && Boolean(homeAgentId);
 
   const renderOwnerGroup = (group: ShellResourceGroup) => {
     if (group.key === "cloud") {
@@ -565,12 +563,8 @@ export function ChatDirectorySidebar({
     }
 
     if (group.key === "agents" || group.key === "agent") {
-      if (otherAgents.length === 0) {
-        return (
-          <p className="px-2 py-1 text-xs text-muted-foreground">No agents</p>
-        );
-      }
-      return otherAgents.map((a) => (
+      const ownedRows = group.nodes.map((node) => renderShellNode(node));
+      const agentRows = otherAgents.map((a) => (
         <DirectoryRow
           key={`agent-${a.agentId}`}
           label={a.label}
@@ -579,6 +573,17 @@ export function ChatDirectorySidebar({
           onClick={() => onSelectAgent(a.agentId)}
         />
       ));
+      if (ownedRows.length === 0 && agentRows.length === 0) {
+        return (
+          <p className="px-2 py-1 text-xs text-muted-foreground">No agents</p>
+        );
+      }
+      return (
+        <>
+          {ownedRows}
+          {agentRows}
+        </>
+      );
     }
 
     if (group.key === "marketplace") {
@@ -704,31 +709,13 @@ export function ChatDirectorySidebar({
 
     const ownedNodes = group.nodes;
 
-    const personaRows =
-      group.key === "person" && homeAgentId && showHome ? (
-        <>
-          <DirectoryRow
-            label={homeLabel}
-            icon={<UserIcon data-icon="inline-start" />}
-            selected={isAgentRowSelected(homeAgentId)}
-            onClick={() => onSelectAgent(homeAgentId)}
-          />
-          {renderDocuments(homeAgentId)}
-        </>
-      ) : null;
-
-    if (ownedNodes.length === 0 && personaRows == null) {
+    if (ownedNodes.length === 0) {
       return (
         <p className="px-2 py-1 text-xs text-muted-foreground">No resources</p>
       );
     }
 
-    return (
-      <>
-        {personaRows}
-        {ownedNodes.map((node) => renderShellNode(node))}
-      </>
-    );
+    return <>{ownedNodes.map((node) => renderShellNode(node))}</>;
   };
 
   const addMemberByEmail = async () => {
@@ -866,14 +853,22 @@ export function ChatDirectorySidebar({
         className
       )}
     >
-      {!entitlement?.ok ? (
+      {isVisitor ? (
         <div className="border-b px-3 py-2">
           <Alert className="py-1.5 text-xs">
             <InfoIcon />
             <AlertDescription className="text-xs text-muted-foreground">
-              {isVisitor
-                ? "Public channels are read-only in visitor mode."
-                : "Public channels are read-only until Cloud, Seller, or paid Inference."}
+              Visitor mode is read-only outside chat.
+            </AlertDescription>
+          </Alert>
+        </div>
+      ) : !entitlement?.ok ? (
+        <div className="border-b px-3 py-2">
+          <Alert className="py-1.5 text-xs">
+            <InfoIcon />
+            <AlertDescription className="text-xs text-muted-foreground">
+              Public channels are read-only until Cloud, Seller, or paid
+              Inference.
             </AlertDescription>
           </Alert>
         </div>
@@ -882,58 +877,15 @@ export function ChatDirectorySidebar({
       <ScrollArea className="min-h-0 flex-1">
         <div className="flex flex-col gap-1 px-2 py-2">
           {isVisitor ? (
-            <>
-              <DirectorySection
-                title="Home"
-                icon={<HomeIcon />}
-                sectionKey="public-home"
-                collapsed={collapsedSections.has("public-home")}
-                onToggle={() => toggleSection("public-home")}
-              >
-                {PUBLIC_HOME_RESOURCES.map((node) => renderResourceNode(node))}
-              </DirectorySection>
-              <Separator className="my-1" />
-
-              <DirectorySection
-                title="Cloud"
-                icon={<CloudIcon />}
-                sectionKey="public-cloud"
-                collapsed={collapsedSections.has("public-cloud")}
-                onToggle={() => toggleSection("public-cloud")}
-              >
-                {!cloudLobbyOnline && cloudChannels.length === 0 ? (
-                  <p className="px-2 py-1 text-xs text-muted-foreground">
-                    Cloud lobby offline
-                  </p>
-                ) : cloudChannels.length === 0 ? (
-                  <p className="px-2 py-1 text-xs text-muted-foreground">
-                    No channels
-                  </p>
-                ) : (
-                  cloudChannels.map((c) => renderChannel(c, { plane: "cloud" }))
-                )}
-              </DirectorySection>
-
-              <Separator className="my-1" />
-
-              <DirectorySection
-                title="This install"
-                icon={<ServerIcon />}
-                sectionKey="public-install"
-                collapsed={collapsedSections.has("public-install")}
-                onToggle={() => toggleSection("public-install")}
-              >
-                {installChannels.length === 0 ? (
-                  <p className="px-2 py-1 text-xs text-muted-foreground">
-                    No channels
-                  </p>
-                ) : (
-                  installChannels.map((c) =>
-                    renderChannel(c, { plane: "install" })
-                  )
-                )}
-              </DirectorySection>
-            </>
+            <DirectorySection
+              title="Home"
+              icon={<HomeIcon />}
+              sectionKey="public-home"
+              collapsed={collapsedSections.has("public-home")}
+              onToggle={() => toggleSection("public-home")}
+            >
+              {PUBLIC_HOME_RESOURCES.map((node) => renderResourceNode(node))}
+            </DirectorySection>
           ) : (
             <>
               {ownerGroups.map((group, index) => {
@@ -965,11 +917,6 @@ export function ChatDirectorySidebar({
           )}
         </div>
       </ScrollArea>
-      {!isVisitor ? (
-        <div className="flex shrink-0 flex-col gap-2 border-t px-3 py-2">
-          <WorkspaceSwitcher />
-        </div>
-      ) : null}
     </aside>
   );
 }
@@ -990,17 +937,25 @@ function DirectorySection({
   children: ReactNode;
 }) {
   const content = sectionKey ? (
-    <button
-      type="button"
-      className="flex w-full items-center gap-1.5 px-2 py-1 text-left text-xs font-medium text-muted-foreground [&_svg]:size-3"
-      aria-expanded={!collapsed}
-      aria-label={`${collapsed ? "Expand" : "Collapse"} ${title}`}
-      onClick={onToggle}
-    >
-      {collapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
-      {icon}
-      <span className="min-w-0 flex-1 truncate">{title}</span>
-    </button>
+    <div className="relative">
+      <button
+        type="button"
+        className="flex w-full items-center gap-1.5 px-2 py-1 pr-8 text-left text-xs font-medium text-muted-foreground [&_svg]:size-3"
+        aria-expanded={!collapsed}
+        aria-label={`${collapsed ? "Expand" : "Collapse"} ${title}`}
+        onClick={onToggle}
+      >
+        {icon}
+        <span className="min-w-0 flex-1 truncate">{title}</span>
+      </button>
+      <ChevronRightIcon
+        className={cn(
+          "pointer-events-none absolute right-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground transition-transform",
+          !collapsed && "rotate-90"
+        )}
+        aria-hidden
+      />
+    </div>
   ) : (
     <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground [&_svg]:size-3">
       {icon}

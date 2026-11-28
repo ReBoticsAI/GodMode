@@ -37,7 +37,6 @@ import DepartmentOverview from "./pages/DepartmentOverview";
 import UserCalendarPage from "./pages/UserCalendar";
 import UserTasksPage from "./pages/UserTasks";
 import Notifications from "./pages/Notifications";
-import Support from "./pages/Support";
 import Wiki from "./pages/Wiki";
 import WikiPage from "./pages/WikiPage";
 import CodingWorkspacePage from "./pages/coding/CodingWorkspacePage";
@@ -65,7 +64,6 @@ import {
   CALENDAR_PATH,
   TASKS_PATH,
   NOTIFICATIONS_PATH,
-  SUPPORT_PATH,
   WIKI_PATH,
   CODING_PATH,
   BROWSER_PATH,
@@ -78,7 +76,12 @@ import {
   PLATFORM_VAULT_PATH,
   USERS_PATH,
   VAULT_PATH,
-  STRUCTURE_PATH,
+  WORKFLOWS_PATH,
+  HOOKS_PATH,
+  SCHEDULES_PATH,
+  EVENTS_PATH,
+  BENCHMARKS_PATH,
+  KNOWLEDGE_PATH,
   STRUCTURE_SETTINGS_PATH,
   divisionFromPath,
   isChromelessPath,
@@ -102,7 +105,6 @@ import SellerLinkGithubPage, {
 import SellerLinkStripePage, {
   SELLER_STRIPE_STATE_KEY,
 } from "./pages/SellerLinkStripe";
-import StructureEditor from "./pages/StructureEditor";
 import ContactsFlow from "./pages/ContactsFlow";
 import { pageElementFor } from "@/lib/page-registry";
 import { loadWebPlugins } from "@/plugins/loader";
@@ -194,7 +196,7 @@ function AppShell() {
   const { openPanel, panelOpen } = useIntelligence();
   const isMobile = useIsMobile();
 
-  // Former Graph floating routes open as chat-shell sheets over home.
+  // Legacy product routes open as chat-shell drawers over home.
   useEffect(() => {
     const surface = floatingSurfaceForPath(pathname);
     if (!surface) return;
@@ -338,7 +340,13 @@ function AppRoutes({
       <Route path={USERS_PATH} element={<Users />} />
       <Route path={VAULT_PATH} element={<Vault />} />
       <Route path={SHARED_PATH} element={<Shared />} />
-      <Route path={STRUCTURE_SETTINGS_PATH} element={<Navigate to={STRUCTURE_PATH} replace />} />
+      <Route path={STRUCTURE_SETTINGS_PATH} element={<Navigate to={fallback} replace />} />
+      <Route path={WORKFLOWS_PATH} element={<Navigate to={`${HOME_PATH}?tab=workflows`} replace />} />
+      <Route path={HOOKS_PATH} element={<Navigate to={`${HOME_PATH}?tab=hooks`} replace />} />
+      <Route path={SCHEDULES_PATH} element={<Navigate to={`${HOME_PATH}?tab=schedules`} replace />} />
+      <Route path={EVENTS_PATH} element={<Navigate to={`${HOME_PATH}?tab=events`} replace />} />
+      <Route path={BENCHMARKS_PATH} element={<Navigate to={`${HOME_PATH}?tab=benchmarks`} replace />} />
+      <Route path={KNOWLEDGE_PATH} element={<Navigate to={`${HOME_PATH}?tab=knowledge`} replace />} />
       {/* /settings/ai retired — AI config now lives in the Intelligence chat panel. */}
       <Route path={AI_SETTINGS_PATH} element={<Navigate to={fallback} replace />} />
       <Route path={HOME_PATH} element={<Home />} />
@@ -348,7 +356,6 @@ function AppRoutes({
       <Route path={CALENDAR_PATH} element={<UserCalendarPage />} />
       <Route path={TASKS_PATH} element={<UserTasksPage />} />
       <Route path={NOTIFICATIONS_PATH} element={<Notifications />} />
-      <Route path={SUPPORT_PATH} element={<Support />} />
       <Route path={WIKI_PATH} element={<Wiki />} />
       <Route path={`${WIKI_PATH}/:slug`} element={<WikiPage />} />
       <Route path={CODING_PATH} element={<CodingWorkspacePage />} />
@@ -360,7 +367,6 @@ function AppRoutes({
         path={`${RECORDS_PATH}/:objectType/:recordId`}
         element={<RecordFormPage />}
       />
-      <Route path={STRUCTURE_PATH} element={<StructureEditor />} />
       <Route path={CONTACTS_PATH} element={<ContactsFlow />} />
       <Route path={MARKETPLACE_PATH} element={<Marketplace />} />
 

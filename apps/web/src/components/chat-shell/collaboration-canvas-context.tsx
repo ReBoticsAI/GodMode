@@ -15,14 +15,15 @@ export type CollaborationCanvasKind =
   | "video"
   | "audio"
   | "browser"
-  | "computer";
+  | "computer"
+  | "terminal";
 
 export type CollaborationCanvasTab = {
   id: string;
   kind: CollaborationCanvasKind;
   title: string;
   body: string;
-  /** Browser or computer session id when the tab mirrors a live stage. */
+  /** Browser, computer, or terminal session id when the tab mirrors a live stage. */
   sessionId?: string | null;
 };
 
@@ -125,7 +126,11 @@ export function CollaborationCanvasProvider({
           }
         }
 
-        if (opts?.kind === "browser" || opts?.kind === "computer") {
+        if (
+          opts?.kind === "browser" ||
+          opts?.kind === "computer" ||
+          opts?.kind === "terminal"
+        ) {
           const match = prev.find(
             (t) =>
               t.kind === opts.kind &&
@@ -160,7 +165,9 @@ export function CollaborationCanvasProvider({
               ? "Browser"
               : opts?.kind === "computer"
                 ? "Computer"
-                : "Untitled"),
+                : opts?.kind === "terminal"
+                  ? "Terminal"
+                  : "Untitled"),
           body: opts?.body ?? "",
           sessionId: opts?.sessionId ?? null,
         };

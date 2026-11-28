@@ -5,13 +5,9 @@ import {
 import type { StructureNode } from "@/lib/navigation";
 import { isPublicResourceId } from "@/lib/public-resources";
 
-export type ShellProfileTab = "projects" | "calendar" | "vault";
-
-export const PROFILE_NODE_ID = "you-profile";
-
 export type ShellResourceTarget =
   | { kind: "dashboard" }
-  | { kind: "profile"; tab?: ShellProfileTab }
+  | { kind: "self-agent" }
   | { kind: "surface"; surface: GraphFloatingSurface }
   | { kind: "agent"; agentId: string };
 
@@ -84,20 +80,20 @@ export function resolveShellDeepLink(
   return surface ? { kind: "surface", surface } : null;
 }
 
-function profileTabForNode(node: StructureNode): ShellProfileTab {
-  if (node.kind === "calendar") return "calendar";
-  if (node.kind === "personal-vault") return "vault";
-  return "projects";
+/** Display label for a shell row. The stored persona label stays a sentinel. */
+export function shellResourceLabel(
+  node: StructureNode,
+  homeLabel: string
+): string {
+  if (node.kind === "persona" && homeLabel) return `Digital ${homeLabel}`;
+  return node.label;
 }
 
 export function shellResourceTarget(
   node: StructureNode
 ): ShellResourceTarget | null {
   if (node.kind === "dashboard") return { kind: "dashboard" };
-  if (node.kind === "profile") return { kind: "profile" };
-  if (node.parentId === PROFILE_NODE_ID) {
-    return { kind: "profile", tab: profileTabForNode(node) };
-  }
+  if (node.kind === "persona") return { kind: "self-agent" };
   if (node.kind === "chat" || node.kind === "agent") {
     const agentId =
       node.agentId?.trim() ||
@@ -113,7 +109,7 @@ function titleForRoot(
   opts: BuildShellResourceGroupsOptions
 ): { title: string } {
   if (root.ownerKind === "person") {
-    return { title: opts.homeLabel || "You" };
+    return { title: opts.homeLabel ? `User ${opts.homeLabel}` : "You" };
   }
   if (root.ownerKind === "system" && root.ownerId === "admin") {
     return { title: "Admin" };
@@ -135,10 +131,10 @@ function titleForRoot(
     return { title: "People" };
   }
   if (root.ownerKind === "system" && root.ownerId === "cloud") {
-    return { title: "Cloud" };
+    return { title: "Cloud Chat" };
   }
   if (root.ownerKind === "system" && root.ownerId === "install") {
-    return { title: "This install" };
+    return { title: "Local Chat" };
   }
   return { title: root.label };
 }
@@ -158,6 +154,7 @@ export function buildShellResourceGroups(
   opts: BuildShellResourceGroupsOptions
 ): ShellResourceGroup[] {
   const groups: ShellResourceGroup[] = [];
+  const byKey = new Map<ShellResourceGroupKey, ShellResourceGroup>();
 
   for (const root of nodes) {
     if (isPublicSiteOwner(root)) continue;
@@ -165,7 +162,7 @@ export function buildShellResourceGroups(
       continue;
     }
     const { title } = titleForRoot(root, opts);
-    groups.push({
+    const group: ShellResourceGroup = {
       key:
         root.ownerKind === "system" && root.ownerId === "admin"
           ? "admin"
@@ -190,7 +187,30 @@ export function buildShellResourceGroups(
       icon: root.icon || "folder",
       nodes: root.children.filter((child) => !isPublicSiteOwner(child)),
       sortOrder: root.sortOrder,
-    });
+    };
+
+    // Legacy personal plugin roots can still be top-level owners. Show one
+    // User section and keep the canonical You root's icon and ordering.
+    const existing = byKey.get(group.key);
+    if (group.key === "person" && existing) {
+      if (root.id === "you") {
+        existing.icon = group.icon;
+        existing.sortOrder = group.sortOrder;
+      }
+      existing.nodes.push(...group.nodes);
+      continue;
+    }
+    groups.push(group);
+    byKey.set(group.key, group);
+  }
+
+  for (const group of groups) {
+    group.nodes.sort(
+      (a, b) =>
+        Number(b.builtIn) - Number(a.builtIn) ||
+        a.sortOrder - b.sortOrder ||
+        a.label.localeCompare(b.label)
+    );
   }
 
   return groups.sort(
