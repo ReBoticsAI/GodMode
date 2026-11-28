@@ -22,14 +22,19 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   storefronts under Marketplace) above **You**. Signed-in sections read
   **Admin** (admins only), **You** (first name = persona twin chat, Dashboard,
   Profile, Bank, Notifications, and Contacts), **Platform** (Intelligence,
-  Wiki, Marketplace, Structure, and platform pages), **People** (workspace
-  people, with people search and email invite), **Agents** (specialized and
-  coding agents), **Cloud** / **This install** (channels with tree-nested
-  agent children: same slug + robot icon, plus channel-owned Documents).
+  Wiki, Structure, and platform pages), **Marketplace** (browse action plus the
+  plugins installed in the active workspace), **People** (only members of the
+  active workspace, with member search and add-by-email), **Agents**
+  (specialized and coding agents), **Cloud** / **This install** (channels with
+  tree-nested agent children: same slug + robot icon, plus channel-owned
+  Documents).
   Profile groups Tasks, Calendar, Personal Vault, Coding, and Browser.
   Profile and its children open the chat Profile tab and leave the right
   drawer untouched. Category titles carry no owner descriptors. Directory
-  grows as owned work accumulates.
+  grows as owned work accumulates. The tree, agent set, members, and installed
+  plugins are refetched when the active workspace changes, because each
+  workspace has its own structure rows, agents, memberships, and plugin
+  installs. Contacts under You remain personal and are distinct from People.
 - **Apps → Canvas** lists open collaboration tabs (Browser, Computer,
   Document, …) plus New / Browser / Computer shortcuts.
 - **Canvas → Browser** embeds Browser stage (Playwright). **Canvas →

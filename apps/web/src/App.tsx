@@ -468,7 +468,7 @@ function buildDivisionRoutes(
   ];
 }
 function AuthGatedApp() {
-  const { authenticated, loading, user, tenants } = useTenant();
+  const { authenticated, loading, user, tenants, activeTenantId } = useTenant();
   const { checking, needsWizard, wizardEpoch, onFinished, onOpenVault, control } = useOnboardingGate();
   const [pluginsReady, setPluginsReady] = useState(false);
   const [pluginsEpoch, setPluginsEpoch] = useState(0);
@@ -552,7 +552,7 @@ function AuthGatedApp() {
     }
     setPluginsReady(false);
     void loadWebPlugins().finally(() => setPluginsReady(true));
-  }, [isProductSession, needsAuthInterstitial, needsWorkspace]);
+  }, [isProductSession, needsAuthInterstitial, needsWorkspace, activeTenantId]);
 
   useEffect(() => {
     if (!isProductSession || needsAuthInterstitial || needsWorkspace) return;

@@ -120,7 +120,7 @@ const OWNED_TREE: StructureNode[] = [
     icon: "bot",
     ownerKind: "agent",
     ownerId: "intelligence",
-    sortOrder: 40,
+    sortOrder: 50,
   }),
   node({
     id: "platform",
@@ -142,14 +142,6 @@ const OWNED_TREE: StructureNode[] = [
         ownerId: "intelligence",
       }),
       node({
-        id: "platform-marketplace",
-        label: "Marketplace",
-        kind: "marketplace",
-        parentId: "platform",
-        ownerKind: "agent",
-        ownerId: "intelligence",
-      }),
-      node({
         id: "platform-structure",
         label: "Structure",
         kind: "structure",
@@ -161,13 +153,22 @@ const OWNED_TREE: StructureNode[] = [
     ],
   }),
   node({
+    id: "marketplace",
+    label: "Marketplace",
+    kind: "marketplace",
+    icon: "store",
+    ownerKind: "system",
+    ownerId: "marketplace",
+    sortOrder: 30,
+  }),
+  node({
     id: "people",
     label: "People",
     kind: "people",
     icon: "users",
     ownerKind: "system",
     ownerId: "people",
-    sortOrder: 30,
+    sortOrder: 40,
   }),
   node({
     id: "cloud",
@@ -176,7 +177,7 @@ const OWNED_TREE: StructureNode[] = [
     icon: "cloud",
     ownerKind: "system",
     ownerId: "cloud",
-    sortOrder: 50,
+    sortOrder: 60,
   }),
   node({
     id: "install",
@@ -185,7 +186,7 @@ const OWNED_TREE: StructureNode[] = [
     icon: "server",
     ownerKind: "system",
     ownerId: "install",
-    sortOrder: 60,
+    sortOrder: 70,
   }),
 ];
 
@@ -213,6 +214,7 @@ describe("owner-derived shell resources", () => {
     expect(groups.map((g) => g.title)).toEqual([
       "Dane",
       "Platform",
+      "Marketplace",
       "People",
       "Agents",
       "Cloud",
@@ -221,6 +223,7 @@ describe("owner-derived shell resources", () => {
     expect(groups.map((g) => g.key)).toEqual([
       "person",
       "platform",
+      "marketplace",
       "people",
       "agents",
       "cloud",
@@ -233,9 +236,10 @@ describe("owner-derived shell resources", () => {
     ]);
     expect(groups[1].nodes.map((n) => n.label)).toEqual([
       "Intelligence",
-      "Marketplace",
       "Structure",
     ]);
+    expect(groups[2].title).toBe("Marketplace");
+    expect(groups[2].ownerId).toBe("marketplace");
   });
 
   it("puts Admin above You for admins", () => {
@@ -247,6 +251,7 @@ describe("owner-derived shell resources", () => {
       "Admin",
       "Dane",
       "Platform",
+      "Marketplace",
       "People",
       "Agents",
       "Cloud",
@@ -278,9 +283,7 @@ describe("owner-derived shell resources", () => {
       kind: "agent",
       agentId: "intelligence",
     });
-    expect(
-      shellResourceTarget(findNode(OWNED_TREE, "platform-marketplace")!)
-    ).toEqual({
+    expect(shellResourceTarget(findNode(OWNED_TREE, "marketplace")!)).toEqual({
       kind: "surface",
       surface: expect.objectContaining({ tab: "marketplace" }),
     });

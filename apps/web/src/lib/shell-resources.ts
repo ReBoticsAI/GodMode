@@ -26,6 +26,7 @@ export type ShellResourceGroupKey =
   | "person"
   | "agents"
   | "platform"
+  | "marketplace"
   | "people"
   | "cloud"
   | "install"
@@ -35,11 +36,12 @@ const SHELL_GROUP_ORDER: Record<ShellResourceGroupKey, number> = {
   admin: 0,
   person: 10,
   platform: 20,
-  people: 30,
-  agents: 40,
-  cloud: 50,
-  install: 60,
-  agent: 70,
+  marketplace: 30,
+  people: 40,
+  agents: 50,
+  cloud: 60,
+  install: 70,
+  agent: 80,
 };
 
 export interface ShellResourceGroup {
@@ -119,6 +121,9 @@ function titleForRoot(
   if (root.id === "agents") {
     return { title: "Agents" };
   }
+  if (root.id === "marketplace") {
+    return { title: "Marketplace" };
+  }
   if (root.ownerKind === "agent") {
     const ownerTitle =
       root.ownerId === "intelligence"
@@ -166,17 +171,19 @@ export function buildShellResourceGroups(
           ? "admin"
           : root.id === "agents"
             ? "agents"
-            : root.id === "people"
-              ? "people"
-              : root.ownerKind === "person"
-                ? "person"
-                : root.ownerKind === "agent"
-                  ? root.id === "platform"
-                    ? "platform"
-                    : "agent"
-                  : root.ownerId === "cloud"
-                    ? "cloud"
-                    : "install",
+            : root.id === "marketplace"
+              ? "marketplace"
+              : root.id === "people"
+                ? "people"
+                : root.ownerKind === "person"
+                  ? "person"
+                  : root.ownerKind === "agent"
+                    ? root.id === "platform"
+                      ? "platform"
+                      : "agent"
+                    : root.ownerId === "cloud"
+                      ? "cloud"
+                      : "install",
       ownerKind: root.ownerKind,
       ownerId: root.ownerId,
       title,

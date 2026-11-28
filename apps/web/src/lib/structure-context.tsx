@@ -13,6 +13,7 @@ import { loadWebPlugins } from "@/plugins/loader";
 import type { GroupTabDef } from "./group-tab-definitions";
 import type { DepartmentNode, DivisionNode, PageNode, StructureNode } from "./navigation";
 import { nodesToLegacyDepartments } from "./structure-adapters";
+import { useTenant } from "./tenant-context";
 
 interface StructureRecord {
   id: string;
@@ -83,6 +84,7 @@ const StructureCtx = createContext<StructureCtxValue>({
 });
 
 export function StructureProvider({ children }: { children: ReactNode }) {
+  const { activeTenantId } = useTenant();
   const [nodes, setNodes] = useState<StructureNode[]>([]);
   const [departments, setDepartments] = useState<DepartmentNode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,9 +109,12 @@ export function StructureProvider({ children }: { children: ReactNode }) {
     } finally {
       if (gen === reloadGen.current) setLoading(false);
     }
-  }, []);
+  }, [activeTenantId]);
 
   useEffect(() => {
+    setNodes([]);
+    setDepartments([]);
+    setLoading(true);
     void reload();
   }, [reload]);
 

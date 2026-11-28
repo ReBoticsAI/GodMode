@@ -585,7 +585,7 @@ export function IntelligencePanel({
   const onLockedClose = chromeLocks?.onLockedClose;
   const onLockedResize = chromeLocks?.onLockedResize;
   const onLockedCreate = chromeLocks?.onLockedCreate;
-  const { user, authenticated } = useTenant();
+  const { user, authenticated, activeTenantId } = useTenant();
   const isVisitor = isVisitorUser(user);
   /** Discord directory for signed-in users and temporary visitors. */
   const showChatDirectory = Boolean(user);
@@ -795,6 +795,7 @@ export function IntelligencePanel({
     };
   }, [
     user,
+    activeTenantId,
     isVisitor,
     panelOpen,
     isShell,

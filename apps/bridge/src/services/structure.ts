@@ -590,10 +590,11 @@ export const SHELL_RESOURCE_ROOT_ORDER = {
   admin: 0,
   you: 10,
   platform: 20,
-  people: 30,
-  agents: 40,
-  cloud: 50,
-  install: 60,
+  marketplace: 30,
+  people: 40,
+  agents: 50,
+  cloud: 60,
+  install: 70,
 } as const;
 
 /** Reapply the canonical Directory section order to built-in root nodes. */
@@ -657,6 +658,19 @@ export function seedShellResources(db: AppDatabase): void {
       ownerId: "intelligence",
       builtIn: 1,
       sortOrder: SHELL_RESOURCE_ROOT_ORDER.platform,
+    },
+    {
+      id: "marketplace",
+      parentId: null,
+      label: "Marketplace",
+      icon: "store",
+      segment: "marketplace",
+      kind: "marketplace",
+      agentId: "intelligence",
+      ownerKind: "system",
+      ownerId: "marketplace",
+      builtIn: 1,
+      sortOrder: SHELL_RESOURCE_ROOT_ORDER.marketplace,
     },
     {
       id: "people",
@@ -867,19 +881,6 @@ export function seedShellResources(db: AppDatabase): void {
       sortOrder: 1,
     },
     {
-      id: "platform-marketplace",
-      parentId: "platform",
-      label: "Marketplace",
-      icon: "store",
-      segment: "marketplace",
-      kind: "marketplace",
-      agentId: "intelligence",
-      ownerKind: "agent",
-      ownerId: "intelligence",
-      builtIn: 1,
-      sortOrder: 2,
-    },
-    {
       id: "platform-support",
       parentId: "platform",
       label: "Support",
@@ -951,6 +952,18 @@ export function migrateShellResourceCategories(db: AppDatabase): void {
     `UPDATE structure_nodes SET parent_id='platform-structure' WHERE parent_id='you-structure'`
   ).run();
   db.prepare(`DELETE FROM structure_nodes WHERE id='you-structure' AND built_in=1`).run();
+}
+
+/** Promote Marketplace to its own owner section for already-seeded trees. */
+export function migrateMarketplaceCategory(db: AppDatabase): void {
+  seedShellResources(db);
+  db.prepare(
+    `UPDATE structure_nodes SET parent_id='marketplace' WHERE parent_id='platform-marketplace'`
+  ).run();
+  db.prepare(
+    `DELETE FROM structure_nodes WHERE id='platform-marketplace' AND built_in=1`
+  ).run();
+  reorderShellResources(db);
 }
 
 /** Idempotent built-in seed for operator tenants (personal OS: empty structure tree). */

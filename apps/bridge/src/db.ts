@@ -18,6 +18,7 @@ import { ensureWikiWorkspaceSchema } from "./services/wiki-workspace-migrate.js"
 import { ensureHooksWorkspaceSchema } from "./services/hooks-workspace-migrate.js";
 import { ensurePlatformEventsWorkspaceSchema } from "./services/platform-events-workspace-migrate.js";
 import {
+  migrateMarketplaceCategory,
   migrateShellResourceCategories,
   reorderShellResources,
   seedShellResources,
@@ -1351,6 +1352,11 @@ export const TENANT_BOOT_MIGRATIONS = [
     version: 42,
     name: "shell_resource_order_v1",
     up: reorderShellResources,
+  },
+  {
+    version: 43,
+    name: "shell_marketplace_category_v1",
+    up: migrateMarketplaceCategory,
   },
 ] as const;
 

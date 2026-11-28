@@ -1,5 +1,6 @@
 import {
   Fragment,
+  useCallback,
   useEffect,
   useMemo,
   useState,
@@ -15,10 +16,11 @@ import {
   HashIcon,
   HomeIcon,
   InfoIcon,
-  MessageCircleIcon,
+  PackageIcon,
   PlusIcon,
   SearchIcon,
   ServerIcon,
+  StoreIcon,
   UserIcon,
   UsersIcon,
 } from "lucide-react";
@@ -27,9 +29,10 @@ import {
   createDmConversation,
   fetchAiArtifact,
   fetchAiArtifacts,
-  fetchDmContacts,
+  fetchInstalledCatalog,
+  fetchTenantMembers,
+  lookupUserByEmail,
   type AiArtifact,
-  type DmContact,
   type DmConversation,
   type PublicChannelRow,
   type PublicChatEntitlement,
@@ -51,9 +54,11 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
+import { floatingSurfaceForTab } from "@/lib/graph-floating-surfaces";
 import { iconByName } from "@/lib/icon-lookup";
 import type { ChatTarget } from "@/lib/intelligence-context";
 import type { StructureNode } from "@/lib/navigation";
+import { createRecordApi } from "@/lib/object-types-api";
 import { publicResourceIcon } from "@/lib/public-resource-icons";
 import {
   PUBLIC_HOME_RESOURCES,
@@ -97,6 +102,12 @@ export type DirectoryAgentRow = {
   agentId: string;
   label: string;
 };
+
+type WorkspaceMember = Awaited<
+  ReturnType<typeof fetchTenantMembers>
+>["members"][number];
+
+type InstalledPluginRow = { id: string; label: string };
 
 export type DirectoryDocumentOpen = {
   agentId: string;
@@ -163,10 +174,14 @@ export function ChatDirectorySidebar({
   onOpenDocument?: (doc: DirectoryDocumentOpen) => void;
 }) {
   const [peopleQuery, setPeopleQuery] = useState("");
-  const [contacts, setContacts] = useState<DmContact[]>([]);
+  const [workspaceMembers, setWorkspaceMembers] = useState<WorkspaceMember[]>(
+    []
+  );
+  const [installedPlugins, setInstalledPlugins] = useState<
+    InstalledPluginRow[]
+  >([]);
   const [showInvite, setShowInvite] = useState(false);
   const [email, setEmail] = useState("");
-  const [groupTitle, setGroupTitle] = useState("");
   const [busy, setBusy] = useState(false);
   const [docsByAgent, setDocsByAgent] = useState<
     Record<string, AiArtifact[]>
@@ -177,7 +192,7 @@ export function ChatDirectorySidebar({
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(
     () => new Set()
   );
-  const { user } = useTenant();
+  const { user, activeTenantId } = useTenant();
   const { nodes } = useStructure();
   const shellChrome = useOptionalChatShellChrome();
   const isAdmin = Boolean(user?.isAdmin);
@@ -192,17 +207,69 @@ export function ChatDirectorySidebar({
     });
   }, [selectedResourceId]);
 
+  const loadWorkspaceMembers = useCallback(async () => {
+    if (!activeTenantId) {
+      setWorkspaceMembers([]);
+      return;
+    }
+    try {
+      const r = await fetchTenantMembers(activeTenantId);
+      setWorkspaceMembers(r.members.filter((m) => m.id !== user?.id));
+    } catch {
+      setWorkspaceMembers([]);
+    }
+  }, [activeTenantId, user?.id]);
+
   useEffect(() => {
-    if (isVisitor) {
-      setContacts([]);
+    if (isVisitor || !activeTenantId) {
+      setWorkspaceMembers([]);
       setPeopleQuery("");
       setShowInvite(false);
       return;
     }
-    void fetchDmContacts()
-      .then((r) => setContacts(r.contacts))
-      .catch(() => setContacts([]));
-  }, [isVisitor]);
+    void loadWorkspaceMembers();
+  }, [activeTenantId, isVisitor, loadWorkspaceMembers]);
+
+  const loadInstalledPlugins = useCallback(async () => {
+    if (!activeTenantId) {
+      setInstalledPlugins([]);
+      return;
+    }
+    try {
+      const res = await fetchInstalledCatalog();
+      const byId = new Map(res.discovered.map((p) => [p.id, p]));
+      const byRoot = new Map(
+        res.discovered.map((p) => [p.pluginRoot.replace(/\\/g, "/"), p])
+      );
+      setInstalledPlugins(
+        (res.plugins ?? []).map((row) => {
+          const root = (row.plugin_root ?? "").replace(/\\/g, "/");
+          const meta = byId.get(row.plugin_id) ?? (root ? byRoot.get(root) : undefined);
+          return {
+            id: row.plugin_id,
+            label: meta?.name || row.plugin_id,
+          };
+        })
+      );
+    } catch {
+      setInstalledPlugins([]);
+    }
+  }, [activeTenantId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (isVisitor || !activeTenantId) {
+      setInstalledPlugins([]);
+      return;
+    }
+    void (async () => {
+      await loadInstalledPlugins();
+      if (cancelled) setInstalledPlugins([]);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTenantId, isVisitor, loadInstalledPlugins]);
 
   const ownershipAgentIds = useMemo(() => {
     if (isVisitor) return [];
@@ -234,7 +301,7 @@ export function ChatDirectorySidebar({
     return () => {
       cancelled = true;
     };
-  }, [ownershipAgentIds]);
+  }, [activeTenantId, ownershipAgentIds]);
 
   const openDocument = async (agentId: string, artifact: AiArtifact) => {
     if (!onOpenDocument) return;
@@ -347,6 +414,18 @@ export function ChatDirectorySidebar({
     }
   };
 
+  const marketplaceSurface = floatingSurfaceForTab("marketplace");
+  const marketplaceSelected =
+    shellChrome?.drawer?.kind === "app" &&
+    shellChrome.drawer.app.surface.tab === "marketplace";
+  const openMarketplace = () => {
+    if (!shellChrome || !marketplaceSurface) return;
+    shellChrome.openPageDrawer({
+      kind: "app",
+      app: { surface: marketplaceSurface },
+    });
+  };
+
   const renderResourceNode = (node: PublicResourceNode, treeChild = false) => {
     const ResourceIcon = publicResourceIcon(node.id);
     const hasChildren = Boolean(node.children?.length);
@@ -449,42 +528,16 @@ export function ChatDirectorySidebar({
     );
   };
 
-  const privateDirects = useMemo(
-    () =>
-      conversations.filter((c) => {
-        if (isVisitor || c.kind !== "direct") return false;
-        // Agent 1:1s live with their agent, not in People.
-        if (c.members.some((m) => m.memberKind === "agent")) return false;
-        if (!peopleQ) return true;
-        return (c.displayTitle || c.title || "")
-          .toLowerCase()
-          .includes(peopleQ);
-      }),
-    [conversations, isVisitor, peopleQ]
-  );
-
-  const privateGroups = useMemo(
-    () =>
-      conversations.filter((c) => {
-        if (isVisitor || c.kind !== "group") return false;
-        if (!peopleQ) return true;
-        return (c.displayTitle || c.title || "")
-          .toLowerCase()
-          .includes(peopleQ);
-      }),
-    [conversations, isVisitor, peopleQ]
-  );
-
-  const filteredContacts = useMemo(() => {
+  const filteredMembers = useMemo(() => {
     if (isVisitor) return [];
-    if (!peopleQ) return contacts;
-    return contacts.filter(
-      (c) =>
-        c.displayName.toLowerCase().includes(peopleQ) ||
-        (c.username?.toLowerCase().includes(peopleQ) ?? false) ||
-        c.email.toLowerCase().includes(peopleQ)
+    if (!peopleQ) return workspaceMembers;
+    return workspaceMembers.filter(
+      (m) =>
+        m.displayName.toLowerCase().includes(peopleQ) ||
+        m.email.toLowerCase().includes(peopleQ) ||
+        m.role.toLowerCase().includes(peopleQ)
     );
-  }, [contacts, isVisitor, peopleQ]);
+  }, [isVisitor, peopleQ, workspaceMembers]);
 
   const showHome = !isVisitor && Boolean(homeAgentId);
 
@@ -528,11 +581,37 @@ export function ChatDirectorySidebar({
       ));
     }
 
+    if (group.key === "marketplace") {
+      return (
+        <>
+          <DirectoryRow
+            label="Browse Marketplace"
+            icon={<StoreIcon data-icon="inline-start" />}
+            selected={marketplaceSelected}
+            disabled={!shellChrome || !marketplaceSurface}
+            onClick={openMarketplace}
+          />
+          {installedPlugins.map((plugin) => (
+            <DirectoryRow
+              key={`marketplace-plugin-${plugin.id}`}
+              label={plugin.label}
+              icon={<PackageIcon data-icon="inline-start" />}
+              treeChild
+              selected={marketplaceSelected}
+              onClick={openMarketplace}
+            />
+          ))}
+          {installedPlugins.length === 0 ? (
+            <p className="px-2 py-1 text-xs text-muted-foreground">
+              No plugins installed in this workspace
+            </p>
+          ) : null}
+        </>
+      );
+    }
+
     if (group.key === "people") {
-      const hasPeople =
-        privateDirects.length > 0 ||
-        privateGroups.length > 0 ||
-        filteredContacts.length > 0;
+      const hasPeople = filteredMembers.length > 0;
       return (
         <>
           <div className="flex items-center gap-1 px-2 py-1">
@@ -551,7 +630,7 @@ export function ChatDirectorySidebar({
               type="button"
               variant="ghost"
               size="icon-xs"
-              aria-label="Invite by email"
+              aria-label="Add person by email"
               aria-expanded={showInvite}
               onClick={() => setShowInvite((open) => !open)}
             >
@@ -563,7 +642,7 @@ export function ChatDirectorySidebar({
               className="px-2 py-1"
               onSubmit={(e) => {
                 e.preventDefault();
-                void startWithEmail();
+                void addMemberByEmail();
               }}
             >
               <FieldGroup className="gap-2">
@@ -580,67 +659,43 @@ export function ChatDirectorySidebar({
                     autoComplete="off"
                   />
                 </Field>
-                <Field>
-                  <FieldLabel htmlFor="chat-directory-people-group">
-                    Private group name
-                  </FieldLabel>
-                  <Input
-                    id="chat-directory-people-group"
-                    value={groupTitle}
-                    onChange={(e) => setGroupTitle(e.target.value)}
-                    placeholder="Optional"
-                    autoComplete="off"
-                  />
-                </Field>
                 <Button
                   type="submit"
                   size="sm"
                   className="w-full"
                   disabled={busy || !email.trim()}
                 >
-                  Start chat
+                  Add to workspace
                 </Button>
               </FieldGroup>
             </form>
           ) : null}
-          {privateDirects.map((c) => (
-            <DirectoryRow
-              key={c.id}
-              label={c.displayTitle || c.title || "Direct message"}
-              icon={<MessageCircleIcon data-icon="inline-start" />}
-              unread={c.unreadCount}
-              selected={
-                chatTarget.kind === "conversation" &&
-                chatTarget.conversationId === c.id
-              }
-              onClick={() => onSelectConversation(c.id)}
-            />
-          ))}
-          {privateGroups.map((c) => (
-            <DirectoryRow
-              key={c.id}
-              label={c.displayTitle || c.title || "Group"}
-              icon={<UsersIcon data-icon="inline-start" />}
-              unread={c.unreadCount}
-              selected={
-                chatTarget.kind === "conversation" &&
-                chatTarget.conversationId === c.id
-              }
-              onClick={() => onSelectConversation(c.id)}
-            />
-          ))}
-          {filteredContacts.map((c) => (
-            <DirectoryRow
-              key={`contact-${c.id}`}
-              label={c.username ? `@${c.username}` : c.displayName || c.email}
-              icon={<UsersIcon data-icon="inline-start" />}
-              disabled={busy}
-              onClick={() => void startWithContact(c)}
-            />
-          ))}
+          {filteredMembers.map((member) => {
+            const direct = conversations.find(
+              (c) =>
+                c.kind === "direct" &&
+                !c.members.some((m) => m.memberKind === "agent") &&
+                c.members.some((m) => m.userId === member.id)
+            );
+            return (
+              <DirectoryRow
+                key={`member-${member.id}`}
+                label={member.displayName || member.email}
+                icon={<UsersIcon data-icon="inline-start" />}
+                unread={direct?.unreadCount}
+                selected={
+                  Boolean(direct) &&
+                  chatTarget.kind === "conversation" &&
+                  chatTarget.conversationId === direct?.id
+                }
+                disabled={busy}
+                onClick={() => void openMemberChat(member)}
+              />
+            );
+          })}
           {!hasPeople ? (
             <p className="px-2 py-1 text-xs text-muted-foreground">
-              {peopleQ ? "No matching people" : "No people yet"}
+              {peopleQ ? "No matching people" : "No workspace members yet"}
             </p>
           ) : null}
         </>
@@ -676,43 +731,59 @@ export function ChatDirectorySidebar({
     );
   };
 
-  const startWithEmail = async () => {
+  const addMemberByEmail = async () => {
     const trimmed = email.trim();
-    if (!trimmed) return;
+    if (!trimmed || !activeTenantId) return;
     setBusy(true);
     try {
-      const found = await fetchDmContacts(trimmed);
-      const contact = found.contacts.find(
-        (c) => c.email.toLowerCase() === trimmed.toLowerCase()
-      );
-      if (!contact) {
-        toast.error("No contact found for that email");
+      const found = await lookupUserByEmail(trimmed);
+      if (!found.user || found.user.id === user?.id) {
+        toast.error("No other account found for that email");
         return;
       }
-      const title = groupTitle.trim();
-      const res = await createDmConversation({
-        kind: title ? "group" : "direct",
-        title: title || undefined,
-        memberUserIds: [contact.id],
+      await createRecordApi("TenantMembership", {
+        user_id: found.user.id,
+        tenant_id: activeTenantId,
+        role: "viewer",
       });
-      onCreated();
-      onSelectConversation(res.conversation.id);
+      await loadWorkspaceMembers();
       setShowInvite(false);
       setEmail("");
-      setGroupTitle("");
+      toast.success(
+        `${found.user.displayName || found.user.email} added to this workspace`
+      );
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not start chat");
+      const message =
+        err instanceof Error ? err.message : "Could not add person to workspace";
+      if (message.includes("Membership already exists")) {
+        await loadWorkspaceMembers();
+        setShowInvite(false);
+        setEmail("");
+        toast.success("Already in this workspace");
+      } else {
+        toast.error(message);
+      }
     } finally {
       setBusy(false);
     }
   };
 
-  const startWithContact = async (contact: DmContact) => {
+  const openMemberChat = async (member: WorkspaceMember) => {
+    const existing = conversations.find(
+      (c) =>
+        c.kind === "direct" &&
+        !c.members.some((m) => m.memberKind === "agent") &&
+        c.members.some((m) => m.userId === member.id)
+    );
+    if (existing) {
+      onSelectConversation(existing.id);
+      return;
+    }
     setBusy(true);
     try {
       const res = await createDmConversation({
         kind: "direct",
-        memberUserIds: [contact.id],
+        memberUserIds: [member.id],
       });
       onCreated();
       onSelectConversation(res.conversation.id);

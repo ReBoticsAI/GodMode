@@ -607,7 +607,7 @@ function computeBreadcrumb(
 export function IntelligenceProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { departments } = useStructure();
-  const { user } = useTenant();
+  const { user, activeTenantId } = useTenant();
   const [pageSnapshot, setPageSnapshot] = useState<PageContextSnapshot | null>(
     null
   );
@@ -1716,7 +1716,12 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
     if (!user) return;
     void refreshDmConversations();
     void refreshNotificationsUnread();
-  }, [user, refreshDmConversations, refreshNotificationsUnread]);
+  }, [
+    user,
+    activeTenantId,
+    refreshDmConversations,
+    refreshNotificationsUnread,
+  ]);
 
   useEffect(() => {
     if (!user) return;
@@ -1808,6 +1813,7 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
     };
   }, [
     user,
+    activeTenantId,
     dmMessageListeners,
     refreshDmConversations,
     panelOpen,
