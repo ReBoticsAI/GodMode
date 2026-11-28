@@ -513,16 +513,11 @@ export function ChatDirectorySidebar({
 
   return (
     <aside
-      aria-label="Directory"
       className={cn(
         "flex h-full min-h-0 w-72 shrink-0 flex-col border-r bg-sidebar",
         className
       )}
     >
-      <div className="flex h-12 shrink-0 items-center px-3 pr-12">
-        <span className="text-sm font-medium">Directory</span>
-      </div>
-      <Separator />
       {!isVisitor ? (
         <div className="flex items-center gap-1 border-b px-3 py-2">
           <InputGroup className="min-w-0 flex-1">
