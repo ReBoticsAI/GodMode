@@ -147,7 +147,7 @@ export function ChatShellDrawer({ className }: { className?: string }) {
       >
         <TabsList
           variant="line"
-          className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto px-2"
+          className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           <TabsTrigger value="page" className="text-xs">
             {pageTitle}
@@ -163,7 +163,10 @@ export function ChatShellDrawer({ className }: { className?: string }) {
             </>
           ) : null}
         </TabsList>
-        <TabsContent value="page" className="m-0 min-h-0 flex-1 overflow-hidden">
+        <TabsContent
+          value="page"
+          className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
+        >
           {pageOccupant.kind === "dashboard" ? (
             <DashboardPanel
               onOpenResource={openResourceById}
@@ -185,12 +188,18 @@ export function ChatShellDrawer({ className }: { className?: string }) {
           ) : null}
         </TabsContent>
         {!isVisitor ? (
-          <TabsContent value="context" className="m-0 min-h-0 flex-1 overflow-hidden">
+          <TabsContent
+            value="context"
+            className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
+          >
             <ChatContextPanel embedded />
           </TabsContent>
         ) : null}
         {!isVisitor ? (
-          <TabsContent value="canvas" className="m-0 min-h-0 flex-1 overflow-hidden">
+          <TabsContent
+            value="canvas"
+            className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
+          >
             <ChatCollaborationCanvas embedded />
           </TabsContent>
         ) : null}

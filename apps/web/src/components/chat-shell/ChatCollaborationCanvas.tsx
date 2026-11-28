@@ -211,7 +211,7 @@ export function ChatCollaborationCanvas({
       >
         <TabsList
           variant="line"
-          className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto px-2"
+          className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {KINDS.map((k) => (
             <TabsTrigger key={k.id} value={k.id} className="text-xs">
