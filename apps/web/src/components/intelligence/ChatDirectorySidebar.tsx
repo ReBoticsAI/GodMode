@@ -164,6 +164,7 @@ export function ChatDirectorySidebar({
   useEffect(() => {
     if (isVisitor) {
       setContacts([]);
+      setQuery("");
       return;
     }
     void fetchDmContacts()
@@ -522,19 +523,19 @@ export function ChatDirectorySidebar({
         <span className="text-sm font-medium">Directory</span>
       </div>
       <Separator />
-      <div className="flex items-center gap-1 border-b px-3 py-2">
-        <InputGroup className="min-w-0 flex-1">
-          <InputGroupAddon align="inline-start">
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search"
-            aria-label="Search channels, people, and contacts"
-          />
-        </InputGroup>
-        {isVisitor ? null : (
+      {!isVisitor ? (
+        <div className="flex items-center gap-1 border-b px-3 py-2">
+          <InputGroup className="min-w-0 flex-1">
+            <InputGroupAddon align="inline-start">
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search"
+              aria-label="Search channels, people, and contacts"
+            />
+          </InputGroup>
           <Button
             type="button"
             variant="ghost"
@@ -545,8 +546,8 @@ export function ChatDirectorySidebar({
           >
             <PlusIcon />
           </Button>
-        )}
-      </div>
+        </div>
+      ) : null}
 
       {!isVisitor && showNew ? (
         <form
