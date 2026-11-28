@@ -9,8 +9,9 @@ import {
   resolveFloatingSurface,
   type GraphFloatingSurface,
 } from "@/lib/graph-floating-surfaces";
+import { useIntelligence } from "@/lib/intelligence-context";
 import { HOME_PATH } from "@/lib/navigation";
-import { isPublicResourceId } from "@/lib/public-resources";
+import { resolveShellDeepLink } from "@/lib/shell-resources";
 import { useTenant } from "@/lib/tenant-context";
 import { canOpenProductSurface } from "@/lib/visitor-capabilities";
 import { AdminContent } from "@/pages/Admin";
@@ -43,6 +44,8 @@ type SurfaceDetail = {
   sub?: string | null;
   tab?: string | null;
 };
+
+const PAGE_DRAWER_KINDS = new Set(["app", "dashboard", "public-resource"]);
 
 function SurfaceFallback({ label }: { label: string }) {
   return (
@@ -129,10 +132,15 @@ export function ChatShellAppBody({
  */
 export function ChatShellSurfaceHost() {
   const { authenticated, user } = useTenant();
+  const { chatTarget, setChatTarget } = useIntelligence();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { drawer, openAppDrawer, openPublicResourceDrawer } =
-    useChatShellChrome();
+  const {
+    drawer,
+    openAppDrawer,
+    openDashboardDrawer,
+    openPublicResourceDrawer,
+  } = useChatShellChrome();
   const canvasApi = useOptionalCollaborationCanvas();
   const prevKind = useRef(drawer?.kind ?? null);
 
@@ -144,6 +152,8 @@ export function ChatShellSurfaceHost() {
         next.delete("sub");
         next.delete("tab");
         next.delete("resource");
+        next.delete("page");
+        next.delete("agent");
         return next;
       },
       { replace: true }
@@ -233,16 +243,55 @@ export function ChatShellSurfaceHost() {
   }, [drawer?.kind, openSurface, searchParams]);
 
   useEffect(() => {
-    const resourceId = searchParams.get("resource");
-    if (!resourceId || !isPublicResourceId(resourceId)) return;
+    if (searchParams.has("vault")) return;
+    const deepLink = resolveShellDeepLink(searchParams);
+    if (!deepLink) return;
+
+    if (deepLink.kind === "public-resource") {
+      if (
+        drawer?.kind === "public-resource" &&
+        drawer.resourceId === deepLink.resourceId
+      ) {
+        return;
+      }
+      openPublicResourceDrawer(deepLink.resourceId);
+      return;
+    }
+
+    if (!authenticated || !canOpenProductSurface(user)) return;
+
+    if (deepLink.kind === "dashboard") {
+      if (drawer?.kind !== "dashboard") openDashboardDrawer();
+      return;
+    }
+    if (deepLink.kind === "agent") {
+      if (
+        chatTarget.kind === "agent" &&
+        chatTarget.agentId === deepLink.agentId
+      ) {
+        return;
+      }
+      setChatTarget({ kind: "agent", agentId: deepLink.agentId });
+      return;
+    }
     if (
-      drawer?.kind === "public-resource" &&
-      drawer.resourceId === resourceId
+      drawer?.kind === "app" &&
+      drawer.app.surface.tab === deepLink.surface.tab
     ) {
       return;
     }
-    openPublicResourceDrawer(resourceId);
-  }, [drawer, openPublicResourceDrawer, searchParams]);
+    openSurface(deepLink.surface);
+  }, [
+    authenticated,
+    chatTarget,
+    drawer,
+    openDashboardDrawer,
+    openPublicResourceDrawer,
+    openSurface,
+    searchParams,
+    setChatTarget,
+    user,
+  ]);
 
   // Leaving an app or resource drawer clears deep-link params; leaving canvas
   // marks it closed.
@@ -250,11 +299,7 @@ export function ChatShellSurfaceHost() {
     const prev = prevKind.current;
     const next = drawer?.kind ?? null;
     prevKind.current = next;
-    if (
-      (prev === "app" || prev === "public-resource") &&
-      next !== "app" &&
-      next !== "public-resource"
-    ) {
+    if (prev && PAGE_DRAWER_KINDS.has(prev) && !(next && PAGE_DRAWER_KINDS.has(next))) {
       clearAppParams();
     }
     if (prev === "canvas" && next !== "canvas" && canvasApi?.canvas.open) {

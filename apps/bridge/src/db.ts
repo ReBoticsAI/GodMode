@@ -17,6 +17,7 @@ import { registerGroupTabsMigration } from "./services/group-tabs-migration.js";
 import { ensureWikiWorkspaceSchema } from "./services/wiki-workspace-migrate.js";
 import { ensureHooksWorkspaceSchema } from "./services/hooks-workspace-migrate.js";
 import { ensurePlatformEventsWorkspaceSchema } from "./services/platform-events-workspace-migrate.js";
+import { seedShellResources } from "./services/structure.js";
 
 /**
  * Canonical autonomous task-runner workflow graph (executor-shaped). Stored in
@@ -1219,6 +1220,8 @@ export function migrateTenantDb(db: Database.Database): void {
       object_type   TEXT,
       right_sidebar TEXT,
       agent_id      TEXT,
+      owner_kind    TEXT NOT NULL DEFAULT 'person',
+      owner_id      TEXT,
       built_in      INTEGER NOT NULL DEFAULT 0,
       sort_order    INTEGER NOT NULL DEFAULT 0,
       created_at    TEXT NOT NULL DEFAULT (datetime('now')),
@@ -1330,11 +1333,33 @@ export const TENANT_BOOT_MIGRATIONS = [
     name: "mission_browser_session_create_gate_v1",
     up: migrateMissionDogfoodWorkflows,
   },
+  {
+    version: 40,
+    name: "shell_resource_ownership_v1",
+    up: migrateShellResourceOwnership,
+  },
 ] as const;
 
 function migrateAiChatsTurnStateSchema(db: Database.Database): void {
   if (!tableExists(db, "ai_chats")) return;
   addColumn(db, "ai_chats", "turn_state_json", "TEXT");
+}
+
+/** Owner metadata for the shell resource tree, plus built-in owned surfaces. */
+function migrateShellResourceOwnership(db: Database.Database): void {
+  if (!tableExists(db, "structure_nodes")) return;
+  addColumn(db, "structure_nodes", "owner_kind", "TEXT NOT NULL DEFAULT 'person'");
+  addColumn(db, "structure_nodes", "owner_id", "TEXT");
+  db.prepare(
+    `UPDATE structure_nodes
+        SET owner_kind='agent', owner_id=agent_id
+      WHERE owner_kind='person' AND owner_id IS NULL AND agent_id IS NOT NULL AND TRIM(agent_id) <> ''`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes SET owner_id='self'
+      WHERE owner_kind='person' AND owner_id IS NULL`
+  ).run();
+  seedShellResources(db);
 }
 
 function migrateAiChatsCompactionJsonSchema(db: Database.Database): void {

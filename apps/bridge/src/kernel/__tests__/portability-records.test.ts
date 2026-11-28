@@ -21,6 +21,8 @@ describe("portable ObjectType Records", () => {
         object_type TEXT,
         right_sidebar TEXT,
         agent_id TEXT,
+        owner_kind TEXT NOT NULL DEFAULT 'person',
+        owner_id TEXT,
         built_in INTEGER NOT NULL DEFAULT 0,
         sort_order INTEGER NOT NULL DEFAULT 0,
         tabs_json TEXT

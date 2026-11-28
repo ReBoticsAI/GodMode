@@ -88,6 +88,21 @@ export const STRUCTURE_NODE_OBJECT_TYPE: ObjectTypeDef = {
       description: "Nav auto-chat agent id",
     },
     {
+      name: "owner_kind",
+      label: "Owner kind",
+      fieldType: "Select",
+      inList: true,
+      description: "Person, agent, or system owner of this resource",
+      options: ["person", "agent", "system"],
+    },
+    {
+      name: "owner_id",
+      label: "Owner id",
+      fieldType: "Data",
+      inList: true,
+      description: "Stable owner id, or 'self' for the current person",
+    },
+    {
       name: "built_in",
       label: "Built-in",
       fieldType: "Check",
@@ -141,6 +156,26 @@ export const STRUCTURE_NODE_OBJECT_TYPE: ObjectTypeDef = {
         additionalProperties: false,
         properties: { agent_id: { type: ["string", "null"] } },
         required: ["agent_id"],
+      },
+    },
+    {
+      name: "set_owner",
+      label: "Set Owner",
+      target: "record",
+      effect: "write",
+      execution: "sync",
+      roles: ["editor", "owner", "intelligence"],
+      inputSchema: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          owner_kind: {
+            type: "string",
+            enum: ["person", "agent", "system"],
+          },
+          owner_id: { type: ["string", "null"] },
+        },
+        required: ["owner_kind", "owner_id"],
       },
     },
     {

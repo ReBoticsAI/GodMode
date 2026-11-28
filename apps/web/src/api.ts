@@ -5143,6 +5143,8 @@ export interface StructureNodeDto {
   objectType: string | null;
   rightSidebar: string | null;
   agentId: string | null;
+  ownerKind: "person" | "agent" | "system";
+  ownerId: string | null;
   builtIn: boolean;
   sortOrder: number;
   children: StructureNodeDto[];
@@ -5157,6 +5159,8 @@ export async function createStructureNode(body: {
   kind?: string;
   rightSidebar?: string | null;
   objectType?: string | null;
+  ownerKind?: "person" | "agent" | "system";
+  ownerId?: string | null;
 }) {
   const row = await createRecordApi("StructureNode", {
     id: body.id,
@@ -5167,6 +5171,8 @@ export async function createStructureNode(body: {
     kind: body.kind,
     right_sidebar: body.rightSidebar,
     object_type: body.objectType,
+    owner_kind: body.ownerKind,
+    owner_id: body.ownerId,
   });
   return {
     id: row.id,
@@ -5179,6 +5185,11 @@ export async function createStructureNode(body: {
     objectType: (row.data.object_type as string | null) ?? null,
     rightSidebar: (row.data.right_sidebar as string | null) ?? null,
     agentId: (row.data.agent_id as string | null) ?? null,
+    ownerKind:
+      row.data.owner_kind === "agent" || row.data.owner_kind === "system"
+        ? row.data.owner_kind
+        : "person",
+    ownerId: (row.data.owner_id as string | null) ?? "self",
     builtIn: Boolean(row.data.built_in),
     sortOrder: Number(row.data.sort_order ?? 0),
     children: [],
@@ -5195,6 +5206,8 @@ export async function updateStructureNode(
     rightSidebar?: string | null;
     parentId?: string | null;
     objectType?: string | null;
+    ownerKind?: "person" | "agent" | "system";
+    ownerId?: string | null;
   }
 ) {
   return updateRecordApi("StructureNode", id, {
@@ -5209,6 +5222,8 @@ export async function updateStructureNode(
     ...(patch.objectType !== undefined
       ? { object_type: patch.objectType }
       : {}),
+    ...(patch.ownerKind !== undefined ? { owner_kind: patch.ownerKind } : {}),
+    ...(patch.ownerId !== undefined ? { owner_id: patch.ownerId } : {}),
   });
 }
 

@@ -41,6 +41,11 @@ function adaptRecords(apiRes: StructureRecordsResponse): {
       objectType: (data.object_type as string | null) ?? null,
       rightSidebar: (data.right_sidebar as string | null) ?? null,
       agentId: (data.agent_id as string | null) ?? null,
+      ownerKind:
+        data.owner_kind === "agent" || data.owner_kind === "system"
+          ? data.owner_kind
+          : "person",
+      ownerId: (data.owner_id as string | null) ?? "self",
       builtIn: Boolean(data.built_in),
       sortOrder: Number(data.sort_order ?? 0),
       tabs: (data.tabs_json as GroupTabDef[] | null) ?? null,

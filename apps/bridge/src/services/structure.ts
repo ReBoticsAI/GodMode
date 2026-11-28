@@ -17,6 +17,10 @@ export interface StructureNode {
   objectType: string | null;
   rightSidebar: string | null;
   agentId: string | null;
+  /** Durable shell ownership: person, agent, or system. */
+  ownerKind: "person" | "agent" | "system";
+  /** Stable owner id; "self" resolves to the current signed-in person. */
+  ownerId: string | null;
   builtIn: boolean;
   sortOrder: number;
   /** In-page tabs for group kinds (from tabs_json). */
@@ -81,6 +85,8 @@ interface DbNode {
   object_type: string | null;
   right_sidebar: string | null;
   agent_id: string | null;
+  owner_kind: string | null;
+  owner_id: string | null;
   built_in: number;
   sort_order: number;
   tabs_json: string | null;
@@ -107,6 +113,33 @@ function normalizeRightSidebarInput(
 ): string | null {
   if (value == null || value === "none" || value === "") return null;
   return String(value);
+}
+
+function normalizeOwnerKind(value: unknown): StructureNode["ownerKind"] {
+  const kind = typeof value === "string" ? value.trim().toLowerCase() : "";
+  if (kind === "agent" || kind === "system") return kind;
+  return "person";
+}
+
+function normalizeOwnerId(value: unknown): string | null {
+  if (value == null) return null;
+  const ownerId = String(value).trim();
+  return ownerId || null;
+}
+
+function resolveNodeOwner(row: DbNode): {
+  ownerKind: StructureNode["ownerKind"];
+  ownerId: string | null;
+} {
+  const storedKind = normalizeOwnerKind(row.owner_kind);
+  const storedId = normalizeOwnerId(row.owner_id);
+  if (row.owner_kind != null && row.owner_kind !== "") {
+    return { ownerKind: storedKind, ownerId: storedId };
+  }
+  if (row.agent_id?.trim()) {
+    return { ownerKind: "agent", ownerId: row.agent_id.trim() };
+  }
+  return { ownerKind: "person", ownerId: "self" };
 }
 
 function computePath(
@@ -148,6 +181,7 @@ function buildTree(rows: DbNode[]): StructureNode[] {
     objectType: row.object_type,
     rightSidebar: parseRightSidebar(row.right_sidebar),
     agentId: row.agent_id,
+    ...resolveNodeOwner(row),
     builtIn: row.built_in === 1,
     sortOrder: row.sort_order,
     tabs: parseTabsJson(row.tabs_json),
@@ -172,7 +206,7 @@ export function flattenStructureNodes(nodes: StructureNode[]): StructureNode[] {
 export function readStructure(db: AppDatabase): StructureTree {
   const rows = db
     .prepare(
-      `SELECT id, parent_id, label, icon, segment, kind, object_type, right_sidebar, agent_id, built_in, sort_order, tabs_json
+      `SELECT id, parent_id, label, icon, segment, kind, object_type, right_sidebar, agent_id, owner_kind, owner_id, built_in, sort_order, tabs_json
        FROM structure_nodes ORDER BY sort_order, label`
     )
     .all() as DbNode[];
@@ -224,6 +258,8 @@ export function createNode(
     kind?: string;
     objectType?: string | null;
     rightSidebar?: string | null;
+    ownerKind?: StructureNode["ownerKind"];
+    ownerId?: string | null;
   }
 ): StructureNode {
   if (!isValidSlug(input.id)) {
@@ -256,6 +292,8 @@ export function createNode(
 
   const kind = input.kind?.trim() || "placeholder";
   const rightSidebar = normalizeRightSidebarInput(input.rightSidebar);
+  const ownerKind = normalizeOwnerKind(input.ownerKind ?? "person");
+  const ownerId = normalizeOwnerId(input.ownerId) ?? "self";
 
   const sortOrder =
     ((db
@@ -266,8 +304,8 @@ export function createNode(
 
   db.prepare(
     `INSERT INTO structure_nodes
-       (id, parent_id, label, icon, segment, kind, object_type, right_sidebar, agent_id, built_in, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?)`
+       (id, parent_id, label, icon, segment, kind, object_type, right_sidebar, agent_id, owner_kind, owner_id, built_in, sort_order)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 0, ?)`
   ).run(
     nodeId,
     parentId,
@@ -277,6 +315,8 @@ export function createNode(
     kind,
     input.objectType?.trim() || null,
     rightSidebar,
+    ownerKind,
+    ownerId,
     sortOrder
   );
 
@@ -298,6 +338,8 @@ export function updateNode(
     objectType?: string | null;
     rightSidebar?: string | null;
     parentId?: string | null;
+    ownerKind?: StructureNode["ownerKind"];
+    ownerId?: string | null;
   }
 ): void {
   const row = db
@@ -376,6 +418,14 @@ export function updateNode(
     sets.push("right_sidebar=?");
     vals.push(normalizeRightSidebarInput(patch.rightSidebar));
   }
+  if (patch.ownerKind !== undefined) {
+    sets.push("owner_kind=?");
+    vals.push(normalizeOwnerKind(patch.ownerKind));
+  }
+  if (patch.ownerId !== undefined) {
+    sets.push("owner_id=?");
+    vals.push(normalizeOwnerId(patch.ownerId));
+  }
   if (sets.length === 0) return;
   sets.push("updated_at=datetime('now')");
   vals.push(id);
@@ -443,6 +493,8 @@ export function insertIgnoreStructureNode(
     objectType?: string | null;
     rightSidebar?: string | null;
     agentId?: string | null;
+    ownerKind?: StructureNode["ownerKind"];
+    ownerId?: string | null;
     builtIn?: number;
     sortOrder?: number;
     tabsJson?: string | null;
@@ -456,8 +508,8 @@ export function insertIgnoreStructureNode(
   const info = db
     .prepare(
       `INSERT OR IGNORE INTO structure_nodes
-         (id, parent_id, label, icon, segment, kind, object_type, right_sidebar, agent_id, built_in, sort_order, tabs_json)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         (id, parent_id, label, icon, segment, kind, object_type, right_sidebar, agent_id, owner_kind, owner_id, built_in, sort_order, tabs_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       id,
@@ -469,6 +521,8 @@ export function insertIgnoreStructureNode(
       row.objectType ?? null,
       row.rightSidebar ?? null,
       row.agentId ?? null,
+      normalizeOwnerKind(row.ownerKind ?? "person"),
+      normalizeOwnerId(row.ownerId) ?? "self",
       row.builtIn ?? 0,
       row.sortOrder ?? 0,
       row.tabsJson ?? null
@@ -487,13 +541,17 @@ export function upsertNode(
     kind: string;
     rightSidebar: string | null;
     sortOrder: number;
+    ownerKind?: StructureNode["ownerKind"];
+    ownerId?: string | null;
   }
 ): void {
   const tabsJson = tabsJsonForKind(row.kind);
+  const ownerKind = normalizeOwnerKind(row.ownerKind ?? "person");
+  const ownerId = normalizeOwnerId(row.ownerId) ?? "self";
   db.prepare(
     `INSERT OR IGNORE INTO structure_nodes
-       (id, parent_id, label, icon, segment, kind, right_sidebar, agent_id, built_in, sort_order, tabs_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, 1, ?, ?)`
+       (id, parent_id, label, icon, segment, kind, right_sidebar, agent_id, owner_kind, owner_id, built_in, sort_order, tabs_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 1, ?, ?)`
   ).run(
     row.id,
     row.parentId,
@@ -502,25 +560,316 @@ export function upsertNode(
     row.segment,
     row.kind,
     row.rightSidebar,
+    ownerKind,
+    ownerId,
     row.sortOrder,
     tabsJson
   );
   db.prepare(
-    `UPDATE structure_nodes SET label=?, icon=?, segment=?, kind=?, right_sidebar=?, built_in=1, sort_order=?, tabs_json=COALESCE(?, tabs_json), updated_at=datetime('now') WHERE id=?`
+    `UPDATE structure_nodes SET label=?, icon=?, segment=?, kind=?, right_sidebar=?, owner_kind=?, owner_id=?, built_in=1, sort_order=?, tabs_json=COALESCE(?, tabs_json), updated_at=datetime('now') WHERE id=?`
   ).run(
     row.label,
     row.icon,
     row.segment,
     row.kind,
     row.rightSidebar,
+    ownerKind,
+    ownerId,
     row.sortOrder,
     tabsJson,
     row.id
   );
 }
 
+/**
+ * Built-in shell resources. Ownership is durable in structure_nodes so the
+ * web shell can group every page under a person, an agent, or a system owner.
+ * "self" is the kernel sentinel resolved to the current signed-in person.
+ */
+export function seedShellResources(db: AppDatabase): void {
+  const roots: Array<Parameters<typeof insertIgnoreStructureNode>[1]> = [
+    {
+      id: "admin",
+      parentId: null,
+      label: "Admin",
+      icon: "shield",
+      segment: "admin",
+      kind: "system",
+      ownerKind: "system",
+      ownerId: "admin",
+      builtIn: 1,
+      sortOrder: 0,
+    },
+    {
+      id: "you",
+      parentId: null,
+      label: "You",
+      icon: "user",
+      segment: "you",
+      kind: "person",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 10,
+    },
+    {
+      id: "platform",
+      parentId: null,
+      label: "Platform",
+      icon: "boxes",
+      segment: "platform",
+      kind: "agent",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 20,
+    },
+    {
+      id: "cloud",
+      parentId: null,
+      label: "Cloud",
+      icon: "cloud",
+      segment: "cloud",
+      kind: "system",
+      ownerKind: "system",
+      ownerId: "cloud",
+      builtIn: 1,
+      sortOrder: 30,
+    },
+    {
+      id: "install",
+      parentId: null,
+      label: "This install",
+      icon: "server",
+      segment: "install",
+      kind: "system",
+      ownerKind: "system",
+      ownerId: "install",
+      builtIn: 1,
+      sortOrder: 40,
+    },
+  ];
+  const children: Array<Parameters<typeof insertIgnoreStructureNode>[1]> = [
+    {
+      id: "admin-users",
+      parentId: "admin",
+      label: "Users",
+      icon: "users",
+      segment: "users",
+      kind: "users",
+      ownerKind: "system",
+      ownerId: "admin",
+      builtIn: 1,
+      sortOrder: 0,
+    },
+    {
+      id: "admin-releases",
+      parentId: "admin",
+      label: "Releases",
+      icon: "package",
+      segment: "releases",
+      kind: "releases",
+      ownerKind: "system",
+      ownerId: "admin",
+      builtIn: 1,
+      sortOrder: 1,
+    },
+    {
+      id: "you-dashboard",
+      parentId: "you",
+      label: "Dashboard",
+      icon: "layout-dashboard",
+      segment: "dashboard",
+      kind: "dashboard",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 0,
+    },
+    {
+      id: "you-tasks",
+      parentId: "you",
+      label: "Tasks",
+      icon: "kanban",
+      segment: "tasks",
+      kind: "tasks",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 1,
+    },
+    {
+      id: "you-calendar",
+      parentId: "you",
+      label: "Calendar",
+      icon: "calendar",
+      segment: "calendar",
+      kind: "calendar",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 2,
+    },
+    {
+      id: "you-personal-vault",
+      parentId: "you",
+      label: "Personal Vault",
+      icon: "vault",
+      segment: "vault",
+      kind: "personal-vault",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 3,
+    },
+    {
+      id: "you-bank",
+      parentId: "you",
+      label: "Bank",
+      icon: "banknote",
+      segment: "bank",
+      kind: "bank",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 4,
+    },
+    {
+      id: "you-notifications",
+      parentId: "you",
+      label: "Notifications",
+      icon: "bell",
+      segment: "notifications",
+      kind: "notifications",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 5,
+    },
+    {
+      id: "you-contacts",
+      parentId: "you",
+      label: "Contacts",
+      icon: "users",
+      segment: "contacts",
+      kind: "contacts",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 6,
+    },
+    {
+      id: "you-coding",
+      parentId: "you",
+      label: "Coding",
+      icon: "code",
+      segment: "coding",
+      kind: "coding",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 7,
+    },
+    {
+      id: "you-browser",
+      parentId: "you",
+      label: "Browser",
+      icon: "globe",
+      segment: "browser",
+      kind: "browser",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 8,
+    },
+    {
+      id: "you-structure",
+      parentId: "you",
+      label: "Structure",
+      icon: "workflow",
+      segment: "structure",
+      kind: "structure",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 9,
+    },
+    {
+      id: "platform-intelligence",
+      parentId: "platform",
+      label: "Intelligence",
+      icon: "bot",
+      segment: "intelligence",
+      kind: "chat",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 0,
+    },
+    {
+      id: "platform-wiki",
+      parentId: "platform",
+      label: "Wiki",
+      icon: "book-open",
+      segment: "wiki",
+      kind: "wiki",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 1,
+    },
+    {
+      id: "platform-marketplace",
+      parentId: "platform",
+      label: "Marketplace",
+      icon: "store",
+      segment: "marketplace",
+      kind: "marketplace",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 2,
+    },
+    {
+      id: "platform-support",
+      parentId: "platform",
+      label: "Support",
+      icon: "life-buoy",
+      segment: "support",
+      kind: "support",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 3,
+    },
+    {
+      id: "platform-settings",
+      parentId: "platform",
+      label: "Settings",
+      icon: "settings",
+      segment: "settings",
+      kind: "settings",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 4,
+    },
+  ];
+
+  for (const row of [...roots, ...children]) {
+    insertIgnoreStructureNode(db, row);
+  }
+}
+
 /** Idempotent built-in seed for operator tenants (personal OS: empty structure tree). */
 export function ensureBuiltInStructure(db: AppDatabase): void {
+  seedShellResources(db);
   const pruneSubtree = db.prepare(
     `DELETE FROM structure_nodes WHERE id=? OR parent_id=? OR parent_id LIKE ?`
   );

@@ -1,0 +1,168 @@
+import {
+  floatingSurfaceForTab,
+  type GraphFloatingSurface,
+} from "@/lib/graph-floating-surfaces";
+import type { StructureNode } from "@/lib/navigation";
+import { isPublicResourceId } from "@/lib/public-resources";
+
+export type ShellResourceTarget =
+  | { kind: "dashboard" }
+  | { kind: "surface"; surface: GraphFloatingSurface }
+  | { kind: "agent"; agentId: string };
+
+export type ShellDeepLink =
+  | { kind: "dashboard" }
+  | { kind: "surface"; surface: GraphFloatingSurface }
+  | { kind: "agent"; agentId: string }
+  | { kind: "public-resource"; resourceId: string };
+
+export type ShellResourceGroupKey =
+  | "admin"
+  | "person"
+  | "platform"
+  | "cloud"
+  | "install"
+  | "agent";
+
+export interface ShellResourceGroup {
+  key: ShellResourceGroupKey;
+  /** Stable kernel owner identity for the section. */
+  ownerKind: StructureNode["ownerKind"];
+  ownerId: string | null;
+  title: string;
+  /** Secondary owner label, e.g. "Intelligence" under Platform. */
+  ownerLabel?: string;
+  icon: string;
+  nodes: StructureNode[];
+  sortOrder: number;
+}
+
+/**
+ * Built-in public marketing resources are the explicit system-owned exception.
+ * They never appear in the signed-in owner tree.
+ */
+export function isPublicSiteOwner(node: StructureNode): boolean {
+  return node.ownerKind === "system" && node.ownerId === "public-site";
+}
+
+/**
+ * Resolve a shell deep link into one drawer action. Public resource links keep
+ * priority so legacy marketing URLs still work for Visitors. Top-level `tab`
+ * values map to surfaces; sub-tab values such as `seller` deliberately do not
+ * collide with surface ids.
+ */
+export function resolveShellDeepLink(
+  params: URLSearchParams
+): ShellDeepLink | null {
+  const resourceId = params.get("resource");
+  if (resourceId && isPublicResourceId(resourceId)) {
+    return { kind: "public-resource", resourceId };
+  }
+  if (params.get("page") === "dashboard") return { kind: "dashboard" };
+  const agentId = params.get("agent")?.trim();
+  if (agentId) return { kind: "agent", agentId };
+  const tab = params.get("tab")?.trim();
+  const surface = tab ? floatingSurfaceForTab(tab) : undefined;
+  return surface ? { kind: "surface", surface } : null;
+}
+
+export function shellResourceTarget(
+  node: StructureNode
+): ShellResourceTarget | null {
+  if (node.kind === "dashboard") return { kind: "dashboard" };
+  if (node.kind === "chat" || node.kind === "agent") {
+    const agentId =
+      node.agentId?.trim() ||
+      (node.ownerKind === "agent" ? node.ownerId?.trim() : null);
+    if (agentId) return { kind: "agent", agentId };
+  }
+  const surface = floatingSurfaceForTab(node.kind);
+  return surface ? { kind: "surface", surface } : null;
+}
+
+function titleForRoot(
+  root: StructureNode,
+  opts: BuildShellResourceGroupsOptions
+): { title: string; ownerLabel?: string } {
+  if (root.ownerKind === "person") {
+    return { title: opts.homeLabel || "You", ownerLabel: "You" };
+  }
+  if (root.ownerKind === "system" && root.ownerId === "admin") {
+    return { title: "Admin", ownerLabel: "System" };
+  }
+  if (root.ownerKind === "agent") {
+    const ownerLabel = root.ownerId === "intelligence" ? "Intelligence" : (root.ownerId ?? "Agent");
+    return {
+      title: root.id === "platform" ? "Platform" : ownerLabel,
+      ownerLabel: root.id === "platform" ? ownerLabel : undefined,
+    };
+  }
+  if (root.ownerKind === "system" && root.ownerId === "cloud") {
+    return { title: "Cloud", ownerLabel: "Platform" };
+  }
+  if (root.ownerKind === "system" && root.ownerId === "install") {
+    return { title: "This install", ownerLabel: "Local" };
+  }
+  return { title: root.label, ownerLabel: undefined };
+}
+
+export interface BuildShellResourceGroupsOptions {
+  homeLabel: string;
+  isAdmin: boolean;
+}
+
+/**
+ * Convert the kernel-owned structure tree into owner sections for the Directory.
+ * Cloud and install groups stay present even when they have no stored children;
+ * channels are added dynamically by the sidebar.
+ */
+export function buildShellResourceGroups(
+  nodes: StructureNode[],
+  opts: BuildShellResourceGroupsOptions
+): ShellResourceGroup[] {
+  const groups: ShellResourceGroup[] = [];
+
+  for (const root of nodes) {
+    if (isPublicSiteOwner(root)) continue;
+    if (root.ownerKind === "system" && root.ownerId === "admin" && !opts.isAdmin) {
+      continue;
+    }
+    const { title, ownerLabel } = titleForRoot(root, opts);
+    groups.push({
+      key:
+        root.ownerKind === "system" && root.ownerId === "admin"
+          ? "admin"
+          : root.ownerKind === "person"
+            ? "person"
+            : root.ownerKind === "agent"
+              ? root.id === "platform"
+                ? "platform"
+                : "agent"
+              : root.ownerId === "cloud"
+                ? "cloud"
+                : "install",
+      ownerKind: root.ownerKind,
+      ownerId: root.ownerId,
+      title,
+      ownerLabel,
+      icon: root.icon || "folder",
+      nodes: root.children.filter((child) => !isPublicSiteOwner(child)),
+      sortOrder: root.sortOrder,
+    });
+  }
+
+  return groups.sort((a, b) => a.sortOrder - b.sortOrder);
+}
+
+/** Dashboard node used as the signed-in landing page. */
+export function findDashboardNode(nodes: StructureNode[]): StructureNode | null {
+  const walk = (list: StructureNode[]): StructureNode | null => {
+    for (const node of list) {
+      if (node.kind === "dashboard") return node;
+      const nested = walk(node.children);
+      if (nested) return nested;
+    }
+    return null;
+  };
+  return walk(nodes);
+}

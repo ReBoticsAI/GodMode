@@ -1,47 +1,100 @@
 import { Columns2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PublicResourcePanel } from "@/components/directory/PublicResourcePanel";
 import { useShellPortrait } from "@/hooks/use-shell-aspect";
+import { flattenStructureNodes } from "@/lib/structure-adapters";
+import { useIntelligence } from "@/lib/intelligence-context";
 import { resourceLabelForId } from "@/lib/public-resources";
+import { shellResourceTarget } from "@/lib/shell-resources";
+import { useStructure } from "@/lib/structure-context";
+import { useTenant } from "@/lib/tenant-context";
 import { cn } from "@/lib/utils";
-import { useChatShellChrome } from "./chat-shell-chrome-context";
+import { isVisitorUser } from "@/lib/visitor-capabilities";
+import {
+  isShellDrawerPage,
+  useChatShellChrome,
+  type ShellDrawerOccupant,
+} from "./chat-shell-chrome-context";
 import { ChatCollaborationCanvas } from "./ChatCollaborationCanvas";
 import { ChatContextPanel } from "./ChatContextRail";
 import { ChatShellAppBody } from "./ChatShellSurfaceHost";
+import { DashboardPanel } from "./DashboardPanel";
 import { useCollaborationCanvas } from "./collaboration-canvas-context";
 
+type DrawerTab = "page" | "context" | "canvas";
+
+function occupantTitle(occupant: ShellDrawerOccupant | null): string {
+  if (!occupant) return "Workspace";
+  switch (occupant.kind) {
+    case "context":
+      return "Context";
+    case "canvas":
+      return "Canvas";
+    case "dashboard":
+      return "Dashboard";
+    case "app":
+      return occupant.app.surface.authLabel;
+    case "public-resource":
+      return resourceLabelForId(occupant.resourceId);
+  }
+}
+
 /**
- * Single secondary pane for Context, Canvas, or Apps. Parent chooses portrait
- * (top) vs landscape (beside chat) placement; this component only fills the slot.
+ * Single secondary pane. The page/context/canvas tab strip mirrors the Profile
+ * area while keeping the original header width controls.
  */
 export function ChatShellDrawer({ className }: { className?: string }) {
   const {
     drawer,
+    pageDrawer,
     closeDrawer,
     drawerWidthPercent,
     cycleDrawerWidth,
+    openPageDrawer,
+    openContextDrawer,
+    openCanvasDrawer,
+    openDashboardDrawer,
     openPublicResourceDrawer,
   } = useChatShellChrome();
   const { closeCanvas } = useCollaborationCanvas();
+  const { nodes } = useStructure();
+  const { setChatTarget } = useIntelligence();
+  const { user } = useTenant();
   const portrait = useShellPortrait();
+  const isVisitor = isVisitorUser(user);
 
   if (!drawer) return null;
 
-  const title =
+  const title = occupantTitle(drawer);
+  const pageOccupant = isShellDrawerPage(drawer) ? drawer : pageDrawer;
+  const pageTitle = occupantTitle(pageOccupant);
+  const activeTab: DrawerTab =
     drawer.kind === "context"
-      ? "Context"
+      ? "context"
       : drawer.kind === "canvas"
-        ? "Canvas"
-        : drawer.kind === "public-resource"
-          ? resourceLabelForId(drawer.resourceId)
-          : drawer.app.surface.authLabel;
+        ? "canvas"
+        : "page";
 
   const onClose = () => {
     if (drawer.kind === "canvas") {
       closeCanvas();
-    } else {
-      closeDrawer();
+    }
+    closeDrawer();
+  };
+
+  const openResourceById = (nodeId: string) => {
+    const node = flattenStructureNodes(nodes).find((n) => n.id === nodeId);
+    if (!node) return;
+    const target = shellResourceTarget(node);
+    if (!target) return;
+    if (target.kind === "dashboard") {
+      openDashboardDrawer();
+    } else if (target.kind === "surface") {
+      openPageDrawer({ kind: "app", app: { surface: target.surface } });
+    } else if (target.kind === "agent") {
+      setChatTarget({ kind: "agent", agentId: target.agentId });
     }
   };
 
@@ -82,25 +135,66 @@ export function ChatShellDrawer({ className }: { className?: string }) {
         </Button>
       </div>
       <Separator />
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {drawer.kind === "context" ? (
-          <ChatContextPanel embedded />
-        ) : null}
-        {drawer.kind === "canvas" ? (
-          <ChatCollaborationCanvas embedded />
-        ) : null}
-        {drawer.kind === "app" ? (
-          <ChatShellAppBody surface={drawer.app.surface} />
-        ) : null}
-        {drawer.kind === "public-resource" ? (
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 py-4">
-            <PublicResourcePanel
-              resourceId={drawer.resourceId}
-              onOpenResource={openPublicResourceDrawer}
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          const next = value as DrawerTab;
+          if (next === "context") openContextDrawer();
+          else if (next === "canvas") openCanvasDrawer();
+          else openPageDrawer(pageOccupant);
+        }}
+        className="flex min-h-0 flex-1 flex-col"
+      >
+        <TabsList
+          variant="line"
+          className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto px-2"
+        >
+          <TabsTrigger value="page" className="text-xs">
+            {pageTitle}
+          </TabsTrigger>
+          {!isVisitor ? (
+            <>
+              <TabsTrigger value="context" className="text-xs">
+                Context
+              </TabsTrigger>
+              <TabsTrigger value="canvas" className="text-xs">
+                Canvas
+              </TabsTrigger>
+            </>
+          ) : null}
+        </TabsList>
+        <TabsContent value="page" className="m-0 min-h-0 flex-1 overflow-hidden">
+          {pageOccupant.kind === "dashboard" ? (
+            <DashboardPanel
+              onOpenResource={openResourceById}
+              onSelectAgent={(agentId) =>
+                setChatTarget({ kind: "agent", agentId })
+              }
             />
-          </div>
+          ) : null}
+          {pageOccupant.kind === "app" ? (
+            <ChatShellAppBody surface={pageOccupant.app.surface} />
+          ) : null}
+          {pageOccupant.kind === "public-resource" ? (
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 py-4">
+              <PublicResourcePanel
+                resourceId={pageOccupant.resourceId}
+                onOpenResource={openPublicResourceDrawer}
+              />
+            </div>
+          ) : null}
+        </TabsContent>
+        {!isVisitor ? (
+          <TabsContent value="context" className="m-0 min-h-0 flex-1 overflow-hidden">
+            <ChatContextPanel embedded />
+          </TabsContent>
         ) : null}
-      </div>
+        {!isVisitor ? (
+          <TabsContent value="canvas" className="m-0 min-h-0 flex-1 overflow-hidden">
+            <ChatCollaborationCanvas embedded />
+          </TabsContent>
+        ) : null}
+      </Tabs>
     </aside>
   );
 }

@@ -4,12 +4,15 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { MOBILE_BREAKPOINT } from "@/hooks/use-mobile";
 import type { GraphFloatingSurface } from "@/lib/graph-floating-surfaces";
 import { DEFAULT_PUBLIC_RESOURCE_ID } from "@/lib/public-resources";
+import { useTenant } from "@/lib/tenant-context";
+import { isVisitorUser } from "@/lib/visitor-capabilities";
 
 export type ShellDrawerApp = {
   surface: GraphFloatingSurface;
@@ -18,8 +21,15 @@ export type ShellDrawerApp = {
 export type ShellDrawerOccupant =
   | { kind: "context" }
   | { kind: "canvas" }
+  | { kind: "dashboard" }
   | { kind: "app"; app: ShellDrawerApp }
   | { kind: "public-resource"; resourceId: string };
+
+export function isShellDrawerPage(
+  occupant: ShellDrawerOccupant | null
+): occupant is Exclude<ShellDrawerOccupant, { kind: "context" } | { kind: "canvas" }> {
+  return occupant != null && occupant.kind !== "context" && occupant.kind !== "canvas";
+}
 
 /** Landscape drawer width as a share of the shell body. */
 export type ShellDrawerWidthPercent = 25 | 50 | 75;
@@ -46,13 +56,18 @@ type ChatShellChromeContextValue = {
   toggleDirectory: () => void;
   /** Active secondary surface. Null means chat-only (+ directory when open). */
   drawer: ShellDrawerOccupant | null;
+  /** Last page occupant, restored when leaving Context or Canvas tabs. */
+  pageDrawer: ShellDrawerOccupant;
   drawerOpen: boolean;
   drawerWidthPercent: ShellDrawerWidthPercent;
   setDrawerWidthPercent: (percent: ShellDrawerWidthPercent) => void;
   cycleDrawerWidth: () => void;
   openContextDrawer: () => void;
   openCanvasDrawer: () => void;
+  openDashboardDrawer: () => void;
   openAppDrawer: (surface: GraphFloatingSurface) => void;
+  /** Restore the last page tab after Context or Canvas was selected. */
+  openPageDrawer: (occupant: ShellDrawerOccupant) => void;
   /** Open an existing public marketing page as a read-only shell resource. */
   openPublicResourceDrawer: (resourceId: string) => void;
   closeDrawer: () => void;
@@ -71,19 +86,45 @@ function initialDirectoryOpen(): boolean {
 }
 
 export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
+  const { user, authenticated, loading } = useTenant();
   // Desktop: rail visible by default. Mobile: sheet starts closed.
   const [directoryOpen, setDirectoryOpen] = useState(initialDirectoryOpen);
-  // Landing state is Directory | chat | public overview in the right drawer.
-  const [drawer, setDrawer] = useState<ShellDrawerOccupant | null>({
+  // Wait for the session before painting a landing page. A real user must not
+  // flash the public overview while their credentials are still resolving.
+  const [drawer, setDrawer] = useState<ShellDrawerOccupant | null>(null);
+  const [pageDrawer, setPageDrawer] = useState<ShellDrawerOccupant>({
     kind: "public-resource",
     resourceId: DEFAULT_PUBLIC_RESOURCE_ID,
   });
   const [drawerWidthPercent, setDrawerWidthPercentState] =
     useState<ShellDrawerWidthPercent>(50);
+  const landingApplied = useRef(false);
+  const interacted = useRef(false);
 
   useEffect(() => {
     setDrawerWidthPercentState(readStoredDrawerWidth());
   }, []);
+
+  useEffect(() => {
+    if (loading || landingApplied.current || interacted.current) return;
+    landingApplied.current = true;
+    if (
+      authenticated &&
+      user &&
+      user.temporary !== true &&
+      !isVisitorUser(user)
+    ) {
+      setPageDrawer({ kind: "dashboard" });
+      setDrawer({ kind: "dashboard" });
+      return;
+    }
+    const overview: ShellDrawerOccupant = {
+      kind: "public-resource",
+      resourceId: DEFAULT_PUBLIC_RESOURCE_ID,
+    };
+    setPageDrawer(overview);
+    setDrawer(overview);
+  }, [authenticated, loading, user]);
 
   const setDrawerWidthPercent = useCallback((percent: ShellDrawerWidthPercent) => {
     setDrawerWidthPercentState(percent);
@@ -109,25 +150,48 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const closeDrawer = useCallback(() => {
+    interacted.current = true;
     setDrawer(null);
   }, []);
 
   // Directory and the right drawer are independent. Opening one never
   // closes the other; the user controls each via its header button.
   const openContextDrawer = useCallback(() => {
+    interacted.current = true;
     setDrawer({ kind: "context" });
   }, []);
 
   const openCanvasDrawer = useCallback(() => {
+    interacted.current = true;
     setDrawer({ kind: "canvas" });
   }, []);
 
+  const openDashboardDrawer = useCallback(() => {
+    interacted.current = true;
+    const next: ShellDrawerOccupant = { kind: "dashboard" };
+    setPageDrawer(next);
+    setDrawer(next);
+  }, []);
+
   const openAppDrawer = useCallback((surface: GraphFloatingSurface) => {
-    setDrawer({ kind: "app", app: { surface } });
+    interacted.current = true;
+    const next: ShellDrawerOccupant = { kind: "app", app: { surface } };
+    setPageDrawer(next);
+    setDrawer(next);
+  }, []);
+
+  const openPageDrawer = useCallback((occupant: ShellDrawerOccupant) => {
+    if (!isShellDrawerPage(occupant)) return;
+    interacted.current = true;
+    setPageDrawer(occupant);
+    setDrawer(occupant);
   }, []);
 
   const openPublicResourceDrawer = useCallback((resourceId: string) => {
-    setDrawer({ kind: "public-resource", resourceId });
+    interacted.current = true;
+    const next: ShellDrawerOccupant = { kind: "public-resource", resourceId };
+    setPageDrawer(next);
+    setDrawer(next);
   }, []);
 
   const toggleDirectory = useCallback(() => {
@@ -135,18 +199,23 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleContext = useCallback(() => {
+    interacted.current = true;
     setDrawer((prev) =>
-      prev?.kind === "context" ? null : { kind: "context" }
+      prev?.kind === "context" ? pageDrawer : { kind: "context" }
     );
-  }, []);
+  }, [pageDrawer]);
 
-  const setContextOpen = useCallback((open: boolean) => {
-    if (open) {
-      setDrawer({ kind: "context" });
-    } else {
-      setDrawer((prev) => (prev?.kind === "context" ? null : prev));
-    }
-  }, []);
+  const setContextOpen = useCallback(
+    (open: boolean) => {
+      interacted.current = true;
+      if (open) {
+        setDrawer({ kind: "context" });
+      } else {
+        setDrawer((prev) => (prev?.kind === "context" ? pageDrawer : prev));
+      }
+    },
+    [pageDrawer]
+  );
 
   const value = useMemo(
     () => ({
@@ -154,13 +223,16 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
       setDirectoryOpen,
       toggleDirectory,
       drawer,
+      pageDrawer,
       drawerOpen: drawer != null,
       drawerWidthPercent,
       setDrawerWidthPercent,
       cycleDrawerWidth,
       openContextDrawer,
       openCanvasDrawer,
+      openDashboardDrawer,
       openAppDrawer,
+      openPageDrawer,
       openPublicResourceDrawer,
       closeDrawer,
       toggleContext,
@@ -171,12 +243,15 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
       directoryOpen,
       toggleDirectory,
       drawer,
+      pageDrawer,
       drawerWidthPercent,
       setDrawerWidthPercent,
       cycleDrawerWidth,
       openContextDrawer,
       openCanvasDrawer,
+      openDashboardDrawer,
       openAppDrawer,
+      openPageDrawer,
       openPublicResourceDrawer,
       closeDrawer,
       toggleContext,

@@ -1,13 +1,15 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { PanelLeftIcon, PanelRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ModeToggle } from "@/components/ModeToggle";
 import { IntelligencePanel } from "@/components/intelligence/IntelligencePanel";
 import { useIntelligence } from "@/lib/intelligence-context";
 import { useShellPortrait } from "@/hooks/use-shell-aspect";
+import { useTenant } from "@/lib/tenant-context";
 import { cn } from "@/lib/utils";
+import { isVisitorUser } from "@/lib/visitor-capabilities";
 import { ChatAccountMenu } from "./ChatAccountMenu";
-import { ChatAppsMenu } from "./ChatAppsMenu";
+import { ChatCanvasButton } from "./ChatCanvasButton";
 import { ChatShellDrawer } from "./ChatShellDrawer";
 import { ChatShellSurfaceHost } from "./ChatShellSurfaceHost";
 import {
@@ -59,6 +61,8 @@ function ShellHeader() {
     toggleContext,
     contextOpen,
   } = useChatShellChrome();
+  const { user } = useTenant();
+  const isVisitor = isVisitorUser(user);
 
   return (
     <header className="flex h-12 w-full shrink-0 items-center gap-2 border-b px-3">
@@ -76,19 +80,21 @@ function ShellHeader() {
       <span className="font-heading text-sm tracking-tight">GodMode</span>
       <div className="ml-auto flex items-center gap-2">
         <ModeToggle size="icon" />
-        <ChatAppsMenu />
+        <ChatCanvasButton />
         <ChatAccountMenu />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Open context"
-          aria-expanded={contextOpen}
-          aria-pressed={drawerOpen && contextOpen}
-          onClick={toggleContext}
-        >
-          <PanelRightIcon />
-        </Button>
+        {!isVisitor ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Open context"
+            aria-expanded={contextOpen}
+            aria-pressed={drawerOpen && contextOpen}
+            onClick={toggleContext}
+          >
+            <PanelRightIcon />
+          </Button>
+        ) : null}
       </div>
     </header>
   );
@@ -134,14 +140,39 @@ function ShellBody() {
  * shared by Context, Canvas, and Apps (no stacked sidebars).
  */
 export function ChatAppShell() {
-  const { setPanelOpen, setPanelMinimized, setPanelMaximized } =
-    useIntelligence();
+  const {
+    setPanelOpen,
+    setPanelMinimized,
+    setPanelMaximized,
+    setChatTarget,
+  } = useIntelligence();
+  const { user, authenticated } = useTenant();
+  const landingApplied = useRef(false);
 
   useEffect(() => {
     setPanelOpen(true);
     setPanelMinimized(false);
     setPanelMaximized(false);
   }, [setPanelOpen, setPanelMinimized, setPanelMaximized]);
+
+  // Signed-in users land on their Digital You persona. Deliberate switches
+  // during this session are preserved after the first resolved session.
+  useEffect(() => {
+    if (landingApplied.current) return;
+    if (isVisitorUser(user) || user?.temporary === true) {
+      landingApplied.current = true;
+      return;
+    }
+    // A URL agent choice is deliberate and wins over the Digital You default.
+    if (new URLSearchParams(window.location.search).get("agent")?.trim()) {
+      landingApplied.current = true;
+      return;
+    }
+    if (authenticated && user?.id) {
+      landingApplied.current = true;
+      setChatTarget({ kind: "agent", agentId: `user-${user.id}` });
+    }
+  }, [authenticated, setChatTarget, user]);
 
   return (
     <ChatShellChromeProvider>

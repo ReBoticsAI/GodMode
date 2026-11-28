@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   BotIcon,
-  BoxesIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   CloudIcon,
@@ -30,6 +35,10 @@ import {
   type PublicChatEntitlement,
 } from "@/api";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  useOptionalChatShellChrome,
+  type ShellDrawerOccupant,
+} from "@/components/chat-shell/chat-shell-chrome-context";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -42,13 +51,24 @@ import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
+import { iconByName } from "@/lib/icon-lookup";
 import type { ChatTarget } from "@/lib/intelligence-context";
+import type { StructureNode } from "@/lib/navigation";
 import { publicResourceIcon } from "@/lib/public-resource-icons";
 import {
   PUBLIC_HOME_RESOURCES,
   publicResourceAncestorIds,
   type PublicResourceNode,
 } from "@/lib/public-resources";
+import {
+  buildShellResourceGroups,
+  findDashboardNode,
+  shellResourceTarget,
+  type ShellResourceGroup,
+} from "@/lib/shell-resources";
+import { useStructure } from "@/lib/structure-context";
+import { flattenStructureNodes } from "@/lib/structure-adapters";
+import { useTenant } from "@/lib/tenant-context";
 import { cn } from "@/lib/utils";
 
 /** First token of display name (or email local-part) for the personal home label. */
@@ -150,6 +170,13 @@ export function ChatDirectorySidebar({
   const [expandedResources, setExpandedResources] = useState<Set<string>>(
     () => new Set()
   );
+  const [collapsedSections, setCollapsedSections] = useState<Set<string>>(
+    () => new Set()
+  );
+  const { user } = useTenant();
+  const { nodes } = useStructure();
+  const shellChrome = useOptionalChatShellChrome();
+  const isAdmin = Boolean(user?.isAdmin);
 
   useEffect(() => {
     if (!selectedResourceId) return;
@@ -252,6 +279,68 @@ export function ChatDirectorySidebar({
 
   const q = query.trim().toLowerCase();
 
+  const toggleSection = (key: string) => {
+    setCollapsedSections((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const flatShellNodes = useMemo(
+    () => (isVisitor ? [] : flattenStructureNodes(nodes)),
+    [isVisitor, nodes]
+  );
+
+  const ownerGroups = useMemo(
+    () =>
+      isVisitor
+        ? []
+        : buildShellResourceGroups(nodes, { homeLabel, isAdmin }),
+    [homeLabel, isAdmin, isVisitor, nodes]
+  );
+
+  const dashboardId = useMemo(
+    () => (isVisitor ? null : findDashboardNode(nodes)?.id ?? null),
+    [isVisitor, nodes]
+  );
+
+  const selectedShellNodeId = useMemo(() => {
+    const occupant: ShellDrawerOccupant | null = shellChrome?.drawer ?? null;
+    if (!occupant) return null;
+    if (occupant.kind === "dashboard") return dashboardId;
+    if (occupant.kind === "app") {
+      const found = flatShellNodes.find((node) => {
+        const target = shellResourceTarget(node);
+        return (
+          target?.kind === "surface" && target.surface.tab === occupant.app.surface.tab
+        );
+      });
+      return found?.id ?? null;
+    }
+    return null;
+  }, [dashboardId, flatShellNodes, shellChrome?.drawer]);
+
+  const openShellResource = (nodeId: string) => {
+    const node = flatShellNodes.find((n) => n.id === nodeId);
+    if (!node) return;
+    const target = shellResourceTarget(node);
+    if (!target) return;
+    if (target.kind === "agent") {
+      onSelectAgent(target.agentId);
+      return;
+    }
+    if (!shellChrome) return;
+    if (target.kind === "dashboard") shellChrome.openDashboardDrawer();
+    if (target.kind === "surface") {
+      shellChrome.openPageDrawer({
+        kind: "app",
+        app: { surface: target.surface },
+      });
+    }
+  };
+
   const filterResourceNode = (
     node: PublicResourceNode
   ): PublicResourceNode | null => {
@@ -323,6 +412,67 @@ export function ChatDirectorySidebar({
     );
   };
 
+  const filterShellNode = (node: StructureNode): StructureNode | null => {
+    if (!q) return node;
+    const children = node.children
+      .map(filterShellNode)
+      .filter((child): child is StructureNode => child !== null);
+    if (node.label.toLowerCase().includes(q)) return node;
+    if (children.length > 0) return { ...node, children };
+    return null;
+  };
+
+  const renderShellNode = (node: StructureNode, treeChild = false) => {
+    const NodeIcon = iconByName(node.icon);
+    const hasChildren = node.children.length > 0;
+    const expanded = hasChildren && (Boolean(q) || expandedResources.has(node.id));
+
+    return (
+      <div key={node.id} className="flex flex-col gap-0.5">
+        <div className="relative">
+          <DirectoryRow
+            label={node.label}
+            icon={<NodeIcon data-icon="inline-start" />}
+            treeChild={treeChild}
+            selected={selectedShellNodeId === node.id}
+            className={hasChildren ? "pr-8" : undefined}
+            onClick={() => {
+              openShellResource(node.id);
+              if (hasChildren) {
+                setExpandedResources((prev) => new Set(prev).add(node.id));
+              }
+            }}
+          />
+          {hasChildren ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="absolute right-1 top-1/2 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label={`${expanded ? "Collapse" : "Expand"} ${node.label}`}
+              aria-expanded={expanded}
+              onClick={() =>
+                setExpandedResources((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(node.id)) next.delete(node.id);
+                  else next.add(node.id);
+                  return next;
+                })
+              }
+            >
+              {expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}
+            </Button>
+          ) : null}
+        </div>
+        {hasChildren && expanded ? (
+          <div className="flex flex-col gap-0.5 ps-2">
+            {node.children.map((child) => renderShellNode(child, true))}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
+
   const privateDirects = useMemo(
     () =>
       conversations.filter((c) => {
@@ -382,9 +532,10 @@ export function ChatDirectorySidebar({
   const showHome =
     !isVisitor &&
     Boolean(homeAgentId) &&
-    (!q || homeLabel.toLowerCase().includes(q));
-
-  const showIntelligence = !q || "intelligence".includes(q);
+    (!q ||
+      homeLabel.toLowerCase().includes(q) ||
+      "digital you".includes(q) ||
+      "you".includes(q));
 
   const filteredOtherAgents = useMemo(
     () =>
@@ -393,6 +544,139 @@ export function ChatDirectorySidebar({
       ),
     [otherAgents, q]
   );
+
+  const renderOwnerGroup = (group: ShellResourceGroup) => {
+    if (group.key === "cloud") {
+      if (filteredCloud.length === 0) {
+        return (
+          <p className="px-2 py-1 text-xs text-muted-foreground">
+            {cloudLobbyOnline ? "No channels" : "Cloud lobby offline"}
+          </p>
+        );
+      }
+      return filteredCloud.map((c) => renderChannel(c, { plane: "cloud" }));
+    }
+
+    if (group.key === "install") {
+      if (filteredInstall.length === 0) {
+        return (
+          <p className="px-2 py-1 text-xs text-muted-foreground">
+            No channels
+          </p>
+        );
+      }
+      return filteredInstall.map((c) => renderChannel(c, { plane: "install" }));
+    }
+
+    const ownedNodes = group.nodes
+      .map(filterShellNode)
+      .filter((node): node is StructureNode => node !== null);
+
+    const personaRows =
+      group.key === "person" && homeAgentId && showHome ? (
+        <>
+          <DirectoryRow
+            label={homeLabel}
+            icon={<UserIcon data-icon="inline-start" />}
+            selected={isAgentRowSelected(homeAgentId)}
+            onClick={() => onSelectAgent(homeAgentId)}
+          />
+          {renderDocuments(homeAgentId)}
+        </>
+      ) : null;
+
+    const peopleRows =
+      group.key === "person" ? (
+        <>
+          {privateDirects.map((c) => (
+            <DirectoryRow
+              key={c.id}
+              label={c.displayTitle || c.title || "Direct message"}
+              icon={<MessageCircleIcon data-icon="inline-start" />}
+              unread={c.unreadCount}
+              selected={
+                chatTarget.kind === "conversation" &&
+                chatTarget.conversationId === c.id
+              }
+              onClick={() => onSelectConversation(c.id)}
+            />
+          ))}
+          {privateGroups.map((c) => (
+            <DirectoryRow
+              key={c.id}
+              label={c.displayTitle || c.title || "Group"}
+              icon={<UsersIcon data-icon="inline-start" />}
+              unread={c.unreadCount}
+              selected={
+                chatTarget.kind === "conversation" &&
+                chatTarget.conversationId === c.id
+              }
+              onClick={() => onSelectConversation(c.id)}
+            />
+          ))}
+          {filteredContacts.map((c) => (
+            <DirectoryRow
+              key={`contact-${c.id}`}
+              label={c.username ? `@${c.username}` : c.displayName || c.email}
+              icon={<UsersIcon data-icon="inline-start" />}
+              disabled={busy}
+              onClick={() => void startWithContact(c)}
+            />
+          ))}
+          {!q &&
+          privateDirects.length === 0 &&
+          privateGroups.length === 0 &&
+          filteredContacts.length === 0 ? (
+            <p className="px-2 py-1 text-xs text-muted-foreground">
+              No people yet
+            </p>
+          ) : null}
+        </>
+      ) : null;
+
+    const agentRows =
+      group.key === "platform" || group.key === "agent" ? (
+        <>
+          {filteredOtherAgents.map((a) => (
+            <DirectoryRow
+              key={`agent-${a.agentId}`}
+              label={a.label}
+              icon={<BotIcon data-icon="inline-start" />}
+              selected={isAgentRowSelected(a.agentId)}
+              onClick={() => onSelectAgent(a.agentId)}
+            />
+          ))}
+          {q && filteredOtherAgents.length === 0 ? (
+            <p className="px-2 py-1 text-xs text-muted-foreground">
+              No matching agents
+            </p>
+          ) : null}
+        </>
+      ) : null;
+
+    const hasRows =
+      ownedNodes.length > 0 ||
+      personaRows != null ||
+      peopleRows != null ||
+      agentRows != null;
+
+    if (!hasRows) {
+      return (
+        <p className="px-2 py-1 text-xs text-muted-foreground">
+          {q ? "No matching resources" : "No resources"}
+        </p>
+      );
+    }
+
+    return (
+      <>
+        {personaRows}
+        {ownedNodes.map((node) => renderShellNode(node))}
+        {peopleRows}
+        {agentRows}
+      </>
+    );
+  };
 
   const startWithEmail = async () => {
     const trimmed = email.trim();
@@ -603,162 +887,97 @@ export function ChatDirectorySidebar({
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="flex flex-col gap-1 px-2 py-2">
-          <DirectorySection title="Home" icon={<HomeIcon />}>
-            {filteredPublicResources.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-muted-foreground">
-                No matching pages
-              </p>
-            ) : (
-              filteredPublicResources.map((node) =>
-                renderResourceNode(node)
-              )
-            )}
-          </DirectorySection>
-          <Separator className="my-1" />
-
-          {showHome && homeAgentId ? (
+          {isVisitor ? (
             <>
-              <DirectorySection title="You" icon={<UserIcon />}>
-                <DirectoryRow
-                  label={homeLabel}
-                  icon={<UserIcon data-icon="inline-start" />}
-                  selected={isAgentRowSelected(homeAgentId)}
-                  onClick={() => onSelectAgent(homeAgentId)}
-                />
-                {renderDocuments(homeAgentId)}
-              </DirectorySection>
-              <Separator className="my-1" />
-            </>
-          ) : null}
-
-          {showIntelligence ? (
-            <>
-              <DirectorySection title="Platform" icon={<BoxesIcon />}>
-                <DirectoryRow
-                  label="Intelligence"
-                  icon={<BotIcon data-icon="inline-start" />}
-                  selected={isAgentRowSelected("intelligence")}
-                  onClick={() => onSelectAgent("intelligence")}
-                />
-              </DirectorySection>
-              <Separator className="my-1" />
-            </>
-          ) : null}
-
-          <DirectorySection title="Cloud" icon={<CloudIcon />}>
-            {!cloudLobbyOnline && filteredCloud.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-muted-foreground">
-                Cloud lobby offline
-              </p>
-            ) : filteredCloud.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-muted-foreground">
-                No channels
-              </p>
-            ) : (
-              filteredCloud.map((c) => renderChannel(c, { plane: "cloud" }))
-            )}
-          </DirectorySection>
-
-          <Separator className="my-1" />
-
-          <DirectorySection title="This install" icon={<ServerIcon />}>
-            {filteredInstall.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-muted-foreground">
-                No channels
-              </p>
-            ) : (
-              filteredInstall.map((c) =>
-                renderChannel(c, { plane: "install" })
-              )
-            )}
-          </DirectorySection>
-
-          <Separator className="my-1" />
-
-          {!isVisitor ? (
-          <DirectorySection title="People" icon={<UsersIcon />}>
-            {privateDirects.map((c) => (
-              <DirectoryRow
-                key={c.id}
-                label={c.displayTitle || c.title || "Direct message"}
-                icon={<MessageCircleIcon data-icon="inline-start" />}
-                unread={c.unreadCount}
-                selected={
-                  chatTarget.kind === "conversation" &&
-                  chatTarget.conversationId === c.id
-                }
-                onClick={() => onSelectConversation(c.id)}
-              />
-            ))}
-            {privateGroups.map((c) => (
-              <DirectoryRow
-                key={c.id}
-                label={c.displayTitle || c.title || "Group"}
-                icon={<UsersIcon data-icon="inline-start" />}
-                unread={c.unreadCount}
-                selected={
-                  chatTarget.kind === "conversation" &&
-                  chatTarget.conversationId === c.id
-                }
-                onClick={() => onSelectConversation(c.id)}
-              />
-            ))}
-            {privateDirects.length === 0 && privateGroups.length === 0 ? (
-              <p className="px-2 py-1 text-xs text-muted-foreground">
-                No people yet
-              </p>
-            ) : null}
-          </DirectorySection>
-          ) : null}
-
-          <Separator className="my-1" />
-
-          {!isVisitor ? (
-            <DirectorySection title="Agents" icon={<BotIcon />}>
-              {filteredOtherAgents.length === 0 ? (
-                <p className="px-2 py-1 text-xs text-muted-foreground">
-                  {q ? "No matching agents" : "No specialized agents yet"}
-                </p>
-              ) : (
-                filteredOtherAgents.map((a) => (
-                  <DirectoryRow
-                    key={`agent-${a.agentId}`}
-                    label={a.label}
-                    icon={<BotIcon data-icon="inline-start" />}
-                    selected={isAgentRowSelected(a.agentId)}
-                    onClick={() => onSelectAgent(a.agentId)}
-                  />
-                ))
-              )}
-            </DirectorySection>
-          ) : null}
-
-          {!isVisitor && q ? (
-            <>
-              <Separator className="my-1" />
-              <DirectorySection title="Contacts">
-                {filteredContacts.length === 0 ? (
+              <DirectorySection
+                title="Home"
+                icon={<HomeIcon />}
+                sectionKey="public-home"
+                collapsed={!q && collapsedSections.has("public-home")}
+                onToggle={() => toggleSection("public-home")}
+              >
+                {filteredPublicResources.length === 0 ? (
                   <p className="px-2 py-1 text-xs text-muted-foreground">
-                    No contacts
+                    No matching pages
                   </p>
                 ) : (
-                  filteredContacts.map((c) => (
-                    <DirectoryRow
-                      key={c.id}
-                      label={
-                        c.username
-                          ? `@${c.username}`
-                          : c.displayName || c.email
-                      }
-                      icon={<UsersIcon data-icon="inline-start" />}
-                      disabled={busy}
-                      onClick={() => void startWithContact(c)}
-                    />
-                  ))
+                  filteredPublicResources.map((node) =>
+                    renderResourceNode(node)
+                  )
+                )}
+              </DirectorySection>
+              <Separator className="my-1" />
+
+              <DirectorySection
+                title="Cloud"
+                icon={<CloudIcon />}
+                sectionKey="public-cloud"
+                collapsed={!q && collapsedSections.has("public-cloud")}
+                onToggle={() => toggleSection("public-cloud")}
+              >
+                {!cloudLobbyOnline && filteredCloud.length === 0 ? (
+                  <p className="px-2 py-1 text-xs text-muted-foreground">
+                    Cloud lobby offline
+                  </p>
+                ) : filteredCloud.length === 0 ? (
+                  <p className="px-2 py-1 text-xs text-muted-foreground">
+                    No channels
+                  </p>
+                ) : (
+                  filteredCloud.map((c) => renderChannel(c, { plane: "cloud" }))
+                )}
+              </DirectorySection>
+
+              <Separator className="my-1" />
+
+              <DirectorySection
+                title="This install"
+                icon={<ServerIcon />}
+                sectionKey="public-install"
+                collapsed={!q && collapsedSections.has("public-install")}
+                onToggle={() => toggleSection("public-install")}
+              >
+                {filteredInstall.length === 0 ? (
+                  <p className="px-2 py-1 text-xs text-muted-foreground">
+                    No channels
+                  </p>
+                ) : (
+                  filteredInstall.map((c) =>
+                    renderChannel(c, { plane: "install" })
+                  )
                 )}
               </DirectorySection>
             </>
-          ) : null}
+          ) : (
+            <>
+              {ownerGroups.map((group, index) => {
+                const GroupIcon = iconByName(group.icon);
+                const sectionKey = `${group.key}:${group.ownerId ?? "self"}`;
+                return (
+                  <Fragment key={sectionKey}>
+                    <DirectorySection
+                      title={group.title}
+                      subtitle={group.ownerLabel}
+                      icon={<GroupIcon />}
+                      sectionKey={sectionKey}
+                      collapsed={!q && collapsedSections.has(sectionKey)}
+                      onToggle={() => toggleSection(sectionKey)}
+                    >
+                      {renderOwnerGroup(group)}
+                    </DirectorySection>
+                    {index < ownerGroups.length - 1 ? (
+                      <Separator className="my-1" />
+                    ) : null}
+                  </Fragment>
+                );
+              })}
+              {ownerGroups.length === 0 ? (
+                <p className="px-2 py-1 text-xs text-muted-foreground">
+                  No owned resources yet
+                </p>
+              ) : null}
+            </>
+          )}
         </div>
       </ScrollArea>
       {!isVisitor ? (
@@ -773,19 +992,53 @@ export function ChatDirectorySidebar({
 function DirectorySection({
   title,
   icon,
+  subtitle,
+  sectionKey,
+  collapsed,
+  onToggle,
   children,
 }: {
   title: string;
   icon?: ReactNode;
+  subtitle?: string;
+  sectionKey?: string;
+  collapsed?: boolean;
+  onToggle?: () => void;
   children: ReactNode;
 }) {
+  const content = sectionKey ? (
+    <button
+      type="button"
+      className="flex w-full items-center gap-1.5 px-2 py-1 text-left text-xs font-medium text-muted-foreground [&_svg]:size-3"
+      aria-expanded={!collapsed}
+      aria-label={`${collapsed ? "Expand" : "Collapse"} ${title}`}
+      onClick={onToggle}
+    >
+      {collapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
+      {icon}
+      <span className="min-w-0 flex-1 truncate">{title}</span>
+      {subtitle ? (
+        <span className="truncate text-[10px] font-normal opacity-70">
+          {subtitle}
+        </span>
+      ) : null}
+    </button>
+  ) : (
+    <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground [&_svg]:size-3">
+      {icon}
+      <span>{title}</span>
+      {subtitle ? (
+        <span className="truncate text-[10px] font-normal opacity-70">
+          {subtitle}
+        </span>
+      ) : null}
+    </div>
+  );
+
   return (
     <section className="flex flex-col gap-0.5">
-      <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground [&_svg]:size-3">
-        {icon}
-        <span>{title}</span>
-      </div>
-      <div className="flex flex-col gap-0.5">{children}</div>
+      {content}
+      {!collapsed ? <div className="flex flex-col gap-0.5">{children}</div> : null}
     </section>
   );
 }

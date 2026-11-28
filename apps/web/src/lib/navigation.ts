@@ -14,6 +14,8 @@ export interface StructureNode {
   objectType: string | null;
   rightSidebar: RightSidebarKind | null;
   agentId: string | null;
+  ownerKind: "person" | "agent" | "system";
+  ownerId: string | null;
   builtIn: boolean;
   sortOrder: number;
   tabs: GroupTabDef[] | null;

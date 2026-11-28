@@ -15,6 +15,8 @@ function node(
     objectType: null,
     rightSidebar: null,
     agentId: null,
+    ownerKind: "person",
+    ownerId: "self",
     builtIn: false,
     sortOrder: 0,
     tabs: null,

@@ -25,6 +25,8 @@ function nodeToRecord(n: {
   objectType: string | null;
   rightSidebar: string | null;
   agentId: string | null;
+  ownerKind: "person" | "agent" | "system";
+  ownerId: string | null;
   builtIn: boolean;
   sortOrder: number;
   tabs: unknown;
@@ -42,6 +44,8 @@ function nodeToRecord(n: {
       object_type: n.objectType,
       right_sidebar: n.rightSidebar,
       agent_id: n.agentId,
+      owner_kind: n.ownerKind,
+      owner_id: n.ownerId,
       built_in: n.builtIn,
       sort_order: n.sortOrder,
       tabs_json: n.tabs,
@@ -101,6 +105,14 @@ export function createStructureNodeRecord(
       icon: String(data.icon ?? "folder"),
       segment: data.segment != null ? String(data.segment) : undefined,
       kind: data.kind != null ? String(data.kind) : undefined,
+      ownerKind:
+        data.owner_kind === "agent" || data.owner_kind === "system"
+          ? data.owner_kind
+          : "person",
+      ownerId:
+        data.owner_id == null || data.owner_id === ""
+          ? "self"
+          : String(data.owner_id),
       objectType:
         data.object_type === undefined
           ? undefined
@@ -148,6 +160,18 @@ export function updateStructureNodeRecord(
       data.parent_id == null || data.parent_id === ""
         ? null
         : String(data.parent_id);
+  }
+  if (data.owner_kind !== undefined) {
+    patch.ownerKind =
+      data.owner_kind === "agent" || data.owner_kind === "system"
+        ? data.owner_kind
+        : "person";
+  }
+  if (data.owner_id !== undefined) {
+    patch.ownerId =
+      data.owner_id == null || data.owner_id === ""
+        ? "self"
+        : String(data.owner_id);
   }
   try {
     updateNode(db, id, patch);
@@ -219,6 +243,25 @@ export const structureNodeAdapter: RecordAdapter = {
         tenantId: ctx.tenantId,
       });
       return getStructureNodeRecord(db, id);
+    },
+    set_owner(db, _def, id, input, ctx) {
+      const ownerKind =
+        input.owner_kind === "agent" || input.owner_kind === "system"
+          ? input.owner_kind
+          : "person";
+      const ownerId =
+        input.owner_id == null || input.owner_id === ""
+          ? "self"
+          : String(input.owner_id);
+      const row = updateStructureNodeRecord(db, id, {
+        owner_kind: ownerKind,
+        owner_id: ownerId,
+      });
+      ctx.bus?.emit("structure.node.updated", {
+        nodeId: id,
+        tenantId: ctx.tenantId,
+      });
+      return row;
     },
     move(db, _def, id, input, ctx) {
       const row = updateStructureNodeRecord(db, id, {
