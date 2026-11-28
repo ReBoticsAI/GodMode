@@ -148,11 +148,13 @@ export function InferenceOfferBilling({
   const grant = status?.grant;
   const signedInToBuy = status?.canCheckout === true;
   const remaining =
-    grant?.remainingUsd != null
-      ? `$${grant.remainingUsd.toFixed(2)} left`
-      : grant
-        ? "Active"
-        : "No active allowance";
+    grant?.kind === "admin"
+      ? "Unlimited (Admin)"
+      : grant?.remainingUsd != null
+        ? `$${grant.remainingUsd.toFixed(2)} left`
+        : grant
+          ? "Active"
+          : "No active allowance";
 
   const buyInference = async (planId: string) => {
     if (!signedInToBuy) {

@@ -367,6 +367,49 @@ export async function browserNavigate(
   return { ...s.public };
 }
 
+/**
+ * Normalize model-provided selectors for Playwright.
+ * Prefer snapshot suggestedSelectors: role=textbox[name="Email address"].
+ * Also accepts "textbox Name", 'button:has-text("Continue")', CSS, text=.
+ */
+export function normalizeBrowserSelector(selector: string): string {
+  const raw = String(selector ?? "").trim();
+  if (!raw) return raw;
+  if (
+    /^(role=|text=|xpath=|css=|id=|data-testid=|internal:)/i.test(raw) ||
+    raw.startsWith("//") ||
+    raw.startsWith("(") ||
+    raw.includes(">>") ||
+    raw.startsWith(".") ||
+    raw.startsWith("#") ||
+    raw.startsWith("[")
+  ) {
+    return raw;
+  }
+  // "textbox Email address" / "button Continue" from a11y wording
+  const roleName = raw.match(
+    /^(button|link|textbox|searchbox|checkbox|combobox|radio|heading|menuitem)\s+(.+)$/i
+  );
+  if (roleName) {
+    const role = roleName[1].toLowerCase();
+    const name = roleName[2].replace(/^["']|["']$/g, "").replace(/"/g, '\\"');
+    return `role=${role}[name="${name}"]`;
+  }
+  return raw;
+}
+
+async function locatorFor(page: import("playwright").Page, selector: string) {
+  const sel = normalizeBrowserSelector(selector);
+  // Prefer a visible match so hidden Clerk submit clones do not steal clicks.
+  const loc = page.locator(sel);
+  const count = await loc.count().catch(() => 0);
+  for (let i = 0; i < count; i++) {
+    const nth = loc.nth(i);
+    if (await nth.isVisible().catch(() => false)) return nth;
+  }
+  return loc.first();
+}
+
 export async function browserClick(
   sessionId: string,
   selector: string
@@ -378,7 +421,7 @@ export async function browserClick(
   const sel = String(selector ?? "").trim();
   if (!sel) throw new BrowserSessionError("selector required");
   s.public.stepCount += 1;
-  await s.page!.click(sel, { timeout: 30_000 });
+  await (await locatorFor(s.page!, sel)).click({ timeout: 30_000 });
   await refreshMeta(s);
   await captureFrame(s);
   return { ...s.public };
@@ -397,10 +440,11 @@ export async function browserType(
   const sel = String(selector ?? "").trim();
   if (!sel) throw new BrowserSessionError("selector required");
   s.public.stepCount += 1;
+  const loc = await locatorFor(s.page!, sel);
   if (opts?.clear) {
-    await s.page!.fill(sel, String(text ?? ""), { timeout: 30_000 });
+    await loc.fill(String(text ?? ""), { timeout: 30_000 });
   } else {
-    await s.page!.click(sel, { timeout: 30_000 });
+    await loc.click({ timeout: 30_000 });
     await s.page!.keyboard.type(String(text ?? ""), { delay: 15 });
   }
   if (opts?.pressEnter) {
@@ -423,7 +467,9 @@ export async function browserSelect(
   const sel = String(selector ?? "").trim();
   if (!sel) throw new BrowserSessionError("selector required");
   s.public.stepCount += 1;
-  await s.page!.selectOption(sel, String(value ?? ""), { timeout: 30_000 });
+  await (await locatorFor(s.page!, sel)).selectOption(String(value ?? ""), {
+    timeout: 30_000,
+  });
   await refreshMeta(s);
   await captureFrame(s);
   return { ...s.public };
@@ -445,27 +491,79 @@ export async function browserScreenshot(
   };
 }
 
+type AccNode = {
+  role?: string;
+  name?: string;
+  children?: AccNode[];
+};
+
+const INTERACTIVE_ROLES = new Set([
+  "button",
+  "link",
+  "textbox",
+  "searchbox",
+  "checkbox",
+  "combobox",
+  "radio",
+  "menuitem",
+  "tab",
+  "switch",
+]);
+
+/** Build Playwright role= selectors the model can pass straight to click/type. */
+export function suggestedSelectorsFromTree(tree: AccNode | null): string[] {
+  const out: string[] = [];
+  const seen = new Set<string>();
+  const walk = (node: AccNode | null | undefined) => {
+    if (!node) return;
+    const role = String(node.role ?? "").toLowerCase();
+    const name = String(node.name ?? "").trim();
+    if (role && name && INTERACTIVE_ROLES.has(role)) {
+      const sel = `role=${role}[name="${name.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"]`;
+      if (!seen.has(sel)) {
+        seen.add(sel);
+        out.push(sel);
+      }
+    }
+    for (const child of node.children ?? []) walk(child);
+  };
+  walk(tree);
+  return out.slice(0, 80);
+}
+
 export async function browserSnapshot(sessionId: string): Promise<{
   url: string;
   title: string;
   snapshot: string;
+  suggestedSelectors: string[];
+  mimeType?: string;
+  dataBase64?: string;
 }> {
   assertAllowed();
   const s = requireSession(sessionId);
   await refreshMeta(s);
   // Prefer accessibility tree; fall back to truncated HTML.
   let snapshot = "";
+  let suggestedSelectors: string[] = [];
   try {
-    const tree = await s.page!.accessibility.snapshot({ interestingOnly: true });
+    const tree = (await s.page!.accessibility.snapshot({
+      interestingOnly: true,
+    })) as AccNode | null;
     snapshot = JSON.stringify(tree, null, 2).slice(0, 40_000);
+    suggestedSelectors = suggestedSelectorsFromTree(tree);
   } catch {
     const html = await s.page!.content();
     snapshot = html.slice(0, 40_000);
   }
+  await captureFrame(s);
   return {
     url: s.public.url,
     title: s.public.title,
     snapshot,
+    suggestedSelectors,
+    ...(s.lastFrameBase64
+      ? { mimeType: s.lastFrameMime, dataBase64: s.lastFrameBase64 }
+      : {}),
   };
 }
 

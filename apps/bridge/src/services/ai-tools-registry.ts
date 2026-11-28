@@ -13,6 +13,7 @@ import {
 import { pageKindJsonSchema } from "../kernel/kind-registry.js";
 import { getBridgeMcpToolDefsForAgent } from "./coding/mcp-host.js";
 import { browserStageAllowed } from "./browser/browser-access.js";
+import { computerStageAllowed } from "./computer/computer-access.js";
 
 /** JSON-schema for structure node `kind` — live Kind registry (plugins extend). */
 function kindSchema(): Record<string, unknown> {
@@ -102,6 +103,33 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     },
   },
   {
+    name: "request_tools",
+    description:
+      "Expand this turn's advertised tools mid-run when you need a pack that was not provided (browser, filesystem, git, coding, vault, light). Prefer packs over listing every name. After it returns, call the newly available tool. Cap: a few expansions per turn.",
+    mode: "auto",
+    category: "guide",
+    parameters: {
+      type: "object",
+      properties: {
+        packs: {
+          type: "array",
+          description:
+            "Tool packs to add: light, browser, filesystem, git, coding, vault.",
+          items: { type: "string" },
+        },
+        names: {
+          type: "array",
+          description: "Optional specific registry tool names to add.",
+          items: { type: "string" },
+        },
+        reason: {
+          type: "string",
+          description: "Short why you need these tools.",
+        },
+      },
+    },
+  },
+  {
     name: "ask_user_choice",
     description:
       "Show custom mid-chat choice buttons. For Support job 1 (Bug pill / OSS bug): call once AFTER a short gather and BEFORE report_platform_issue with Log bug for developers vs Hand off to a coding subagent (defaults when options omitted). Not for signup next-steps (never use ask_guide_choice here). Wait for their pick; do not repeat the options in prose.",
@@ -134,6 +162,69 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
         },
       },
       required: ["question"],
+    },
+  },
+  {
+    name: "ask_user_secure",
+    description:
+      "Secure HITL capture and escalate. Prefer agent-driven Browser for email verify (Vaulted mail login) and attempt CAPTCHA before calling this. Use when capturing site/mail logins (vault:agent:…), API key paste (connect:/admin:), or escalating stuck CAPTCHA/OTP/login. Secrets go to Vault or Admin Connect APIs, never into chat. Pass reason, blockerKind, optional sessionId+surface, optional fields with destination, and optional choices. With tool Auto accept the gate may auto-approve; otherwise wait. Do not invent codes or echo keys.",
+    mode: "auto",
+    category: "guide",
+    parameters: {
+      type: "object",
+      properties: {
+        reason: {
+          type: "string",
+          description: "Short explanation shown on the card. Required.",
+        },
+        blockerKind: {
+          type: "string",
+          description:
+            "captcha | email_verify | otp | login | api_key_paste | other",
+        },
+        surface: {
+          type: "string",
+          description: "browser or computer when pausing a session.",
+        },
+        sessionId: {
+          type: "string",
+          description:
+            "Active browser or computer session to pause/takeover while the human finishes.",
+        },
+        fields: {
+          type: "array",
+          description:
+            "Optional secure inputs. destination: connect:<provider>, admin:<openrouter|groq|google_ai|deepseek|zai|zai_coding|dashscope>, or vault:<platform|user|agent>:<name>.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              label: { type: "string" },
+              inputType: {
+                type: "string",
+                description: "password | text | otp",
+              },
+              destination: { type: "string" },
+              placeholder: { type: "string" },
+            },
+            required: ["id", "label", "destination"],
+          },
+        },
+        choices: {
+          type: "array",
+          description:
+            "Optional non-secret buttons (e.g. I finished this step). Defaults by blockerKind.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              label: { type: "string" },
+            },
+            required: ["id", "label"],
+          },
+        },
+      },
+      required: ["reason"],
     },
   },
   {
@@ -265,7 +356,8 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   {
     name: "browser_click",
-    description: "Click a CSS selector in the Browser session.",
+    description:
+      "Click an element in the Browser session. Prefer suggestedSelectors from browser_snapshot (role=button[name=\"Continue\"]). CSS and text=Continue also work. Hidden duplicates are skipped.",
     mode: "confirm",
     category: "browser",
     write: true,
@@ -280,7 +372,8 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   {
     name: "browser_type",
-    description: "Type into a CSS selector in the Browser session.",
+    description:
+      "Type into a field in the Browser session. Prefer suggestedSelectors from browser_snapshot (role=textbox[name=\"Email address\"]). Do not guess input[type=email] unless the snapshot shows it.",
     mode: "confirm",
     category: "browser",
     write: true,
@@ -301,7 +394,8 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   {
     name: "browser_select",
-    description: "Select an option in a <select> by CSS selector.",
+    description:
+      "Select an option in a <select>. Prefer suggestedSelectors / role=combobox from browser_snapshot.",
     mode: "confirm",
     category: "browser",
     write: true,
@@ -317,7 +411,8 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   {
     name: "browser_screenshot",
-    description: "Capture a JPEG screenshot of the current Browser session page.",
+    description:
+      "Capture a JPEG of the current Browser session page and save it for the user to see in chat.",
     mode: "auto",
     category: "browser",
     parameters: {
@@ -331,7 +426,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "browser_snapshot",
     description:
-      "Return an accessibility / DOM snapshot of the current page for choosing selectors.",
+      "Accessibility snapshot plus suggestedSelectors (role=…[name=\"…\"]) to pass to browser_click / browser_type. Also saves a page JPEG for the user in chat. Always snapshot before typing or clicking unfamiliar pages.",
     mode: "auto",
     category: "browser",
     parameters: {
@@ -370,6 +465,151 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     description: "Return a paused or human take-over Browser session to agent mode.",
     mode: "auto",
     category: "browser",
+    parameters: {
+      type: "object",
+      properties: { sessionId: { type: "string" } },
+      required: ["sessionId"],
+    },
+  },
+  // --- Computer Use (agent Linux desktop + noVNC; Docker Local) ---
+  {
+    name: "computer_session_create",
+    description:
+      "Start an agent-owned Linux desktop sandbox (Docker) with noVNC. Opens Canvas → Computer so the human can watch or take over. Local + Docker only.",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Optional desktop title" },
+      },
+    },
+  },
+  {
+    name: "computer_session_list",
+    description: "List open Computer Use sessions.",
+    mode: "auto",
+    category: "computer",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "computer_session_close",
+    description: "Stop a Computer Use desktop container.",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: { sessionId: { type: "string" } },
+      required: ["sessionId"],
+    },
+  },
+  {
+    name: "computer_screenshot",
+    description: "Capture a screenshot of the agent desktop.",
+    mode: "auto",
+    category: "computer",
+    parameters: {
+      type: "object",
+      properties: { sessionId: { type: "string" } },
+      required: ["sessionId"],
+    },
+  },
+  {
+    name: "computer_click",
+    description: "Click at desktop coordinates (pixels).",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        sessionId: { type: "string" },
+        x: { type: "number" },
+        y: { type: "number" },
+        button: {
+          type: "string",
+          enum: ["left", "right", "middle"],
+        },
+      },
+      required: ["sessionId", "x", "y"],
+    },
+  },
+  {
+    name: "computer_type",
+    description: "Type text into the agent desktop (focused window).",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        sessionId: { type: "string" },
+        text: { type: "string" },
+      },
+      required: ["sessionId", "text"],
+    },
+  },
+  {
+    name: "computer_key",
+    description: "Press a key on the agent desktop (e.g. Return, Tab, ctrl+c).",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        sessionId: { type: "string" },
+        key: { type: "string" },
+      },
+      required: ["sessionId", "key"],
+    },
+  },
+  {
+    name: "computer_scroll",
+    description: "Scroll the agent desktop up or down.",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        sessionId: { type: "string" },
+        direction: { type: "string", enum: ["up", "down"] },
+        amount: { type: "number" },
+      },
+      required: ["sessionId", "direction"],
+    },
+  },
+  {
+    name: "computer_session_pause",
+    description: "Pause agent desktop actions.",
+    mode: "auto",
+    category: "computer",
+    parameters: {
+      type: "object",
+      properties: { sessionId: { type: "string" } },
+      required: ["sessionId"],
+    },
+  },
+  {
+    name: "computer_session_takeover",
+    description:
+      "Hand the desktop to the human via noVNC. Agent actions blocked until resume.",
+    mode: "auto",
+    category: "computer",
+    parameters: {
+      type: "object",
+      properties: { sessionId: { type: "string" } },
+      required: ["sessionId"],
+    },
+  },
+  {
+    name: "computer_session_resume",
+    description: "Return Computer Use control to the agent.",
+    mode: "auto",
+    category: "computer",
     parameters: {
       type: "object",
       properties: { sessionId: { type: "string" } },
@@ -1071,6 +1311,73 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
         },
       },
       required: ["workflowId"],
+    },
+  },
+  {
+    name: "bench_run_inference",
+    description:
+      "Pinned chat completion for router benches. Pass rosterId (or provider+model) and a frozen userMessage. Uses platform supply keys only. Never re-routes through Auto.",
+    mode: "auto",
+    category: "bench",
+    write: false,
+    parameters: {
+      type: "object",
+      properties: {
+        rosterId: { type: "string", description: "Auto roster row id" },
+        provider: { type: "string" },
+        model: { type: "string" },
+        userMessage: { type: "string" },
+        system: { type: "string" },
+        maxTokens: { type: "number" },
+      },
+      required: ["userMessage"],
+    },
+  },
+  {
+    name: "bench_run_suite",
+    description:
+      "Run a GodMode Inference quality bench suite across available platform roster rows and write scores into platform_meta for Auto capabilityScore blend.",
+    mode: "auto",
+    category: "bench",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        suiteId: {
+          type: "string",
+          description:
+            "bench-router-trivial | bench-router-browser-light | bench-router-coding-light",
+        },
+        rosterIds: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional roster id filter",
+        },
+      },
+      required: ["suiteId"],
+    },
+  },
+  {
+    name: "record_bench_score",
+    description:
+      "Write one bench score row (suite × roster) into platform_meta. Prefer bench_run_suite for full runs.",
+    mode: "auto",
+    category: "bench",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        rosterId: { type: "string" },
+        provider: { type: "string" },
+        model: { type: "string" },
+        suiteId: { type: "string" },
+        score: { type: "number" },
+        ok: { type: "boolean" },
+        latencyMs: { type: "number" },
+        gates: { type: "object" },
+        error: { type: "string" },
+      },
+      required: ["rosterId", "provider", "model", "suiteId", "score", "ok"],
     },
   },
   {
@@ -2798,6 +3105,24 @@ export function isCodingTool(name: string): boolean {
 }
 
 /** Browser stage tools (Local Playwright; Cloud gated via browserStageAllowed). */
+export const COMPUTER_TOOL_NAMES = new Set<string>([
+  "computer_session_create",
+  "computer_session_list",
+  "computer_session_close",
+  "computer_screenshot",
+  "computer_click",
+  "computer_type",
+  "computer_key",
+  "computer_scroll",
+  "computer_session_pause",
+  "computer_session_takeover",
+  "computer_session_resume",
+]);
+
+export function isComputerToolName(name: string): boolean {
+  return COMPUTER_TOOL_NAMES.has(name);
+}
+
 export const BROWSER_TOOL_NAMES = new Set<string>([
   "browser_session_create",
   "browser_session_list",
@@ -3003,6 +3328,7 @@ export function isToolVisibleForAgent(
   const agent = getAgent(db, agentId);
   if (CODING_TOOL_NAMES.has(toolName) && !agentCodeAccess(agent)) return false;
   if (BROWSER_TOOL_NAMES.has(toolName) && !browserStageAllowed()) return false;
+  if (COMPUTER_TOOL_NAMES.has(toolName) && !computerStageAllowed()) return false;
   return true;
 }
 
@@ -3011,10 +3337,12 @@ function visibleTools(db?: AppDatabase, agentId?: string): AiToolDef[] {
   const agent = db && agentId ? getAgent(db, agentId) : null;
   const codeAccess = agentCodeAccess(agent);
   const browserOk = browserStageAllowed();
+  const computerOk = computerStageAllowed();
   return allRegisteredTools().filter((t) => {
     if (allowed && !allowed.has(t.name)) return false;
     if (CODING_TOOL_NAMES.has(t.name) && !codeAccess) return false;
     if (BROWSER_TOOL_NAMES.has(t.name) && !browserOk) return false;
+    if (COMPUTER_TOOL_NAMES.has(t.name) && !computerOk) return false;
     return true;
   });
 }

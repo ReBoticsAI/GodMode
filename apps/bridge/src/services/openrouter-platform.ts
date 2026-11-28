@@ -138,6 +138,21 @@ export function isOpenRouterVaultSecretId(id: string): boolean {
 /** True when agent config points at OpenRouter transport. */
 export function isOpenRouterAgentConfig(config: Record<string, unknown> | null | undefined): boolean {
   if (!config) return false;
+  // GodMode Inference Auto used to stash an openrouter.ai baseUrl as a
+  // placeholder; that must not count as an OpenRouter pin.
+  const transport =
+    typeof config.transport === "string" ? config.transport.toLowerCase() : "";
+  const model =
+    typeof config.model === "string" ? config.model.trim().toLowerCase() : "";
+  if (
+    transport === "godmode_auto" ||
+    config.godmodeAuto === true ||
+    model === "godmode/auto" ||
+    model === "godmode-auto" ||
+    model === "auto"
+  ) {
+    return false;
+  }
   if (config.openrouter === true || config.transport === "openrouter") return true;
   if (config.apiKeyRef === OPENROUTER_API_KEY_SECRET_ID) return true;
   const base = typeof config.baseUrl === "string" ? config.baseUrl.toLowerCase() : "";

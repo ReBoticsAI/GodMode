@@ -2670,6 +2670,7 @@ export const modelRuntimeAdapter: RecordAdapter = {
         model: selected.model,
         provider: selected.provider,
         endpointId: selected.endpointId,
+        userId: ctx.userId ?? null,
         ...(managedGodModeInference ? { managedGodModeInference: true } : {}),
         ...(transport === "openrouter"
           ? { transport: "openrouter", apiKeyRef: OPENROUTER_API_KEY_SECRET_ID }

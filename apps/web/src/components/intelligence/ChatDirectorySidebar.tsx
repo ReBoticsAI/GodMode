@@ -2,18 +2,27 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   BotIcon,
   CloudIcon,
+  CornerDownRightIcon,
+  ExternalLinkIcon,
+  FileTextIcon,
   HashIcon,
+  HomeIcon,
   InfoIcon,
   MessageCircleIcon,
   PlusIcon,
   SearchIcon,
   ServerIcon,
+  SparklesIcon,
+  UserIcon,
   UsersIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
   createDmConversation,
+  fetchAiArtifact,
+  fetchAiArtifacts,
   fetchDmContacts,
+  type AiArtifact,
   type DmContact,
   type DmConversation,
   type PublicChannelRow,
@@ -31,13 +40,28 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import type { ChatTarget } from "@/lib/intelligence-context";
+import {
+  PUBLIC_HOME_RESOURCES,
+  type PublicResourceNode,
+} from "@/lib/public-resources";
 import { cn } from "@/lib/utils";
 
-export type AgentDmRow = {
-  agentId: string;
-  label: string;
-};
+/** First token of display name (or email local-part) for the personal home label. */
+export function homeLabelFromUser(user: {
+  displayName?: string | null;
+  email?: string | null;
+} | null | undefined): string {
+  const fromName = user?.displayName?.trim();
+  if (fromName) {
+    const first = fromName.split(/\s+/)[0];
+    if (first) return first;
+  }
+  const local = user?.email?.trim().split("@")[0];
+  if (local) return local;
+  return "You";
+}
 
 function channelLabel(channel: PublicChannelRow): string {
   const slug = channel.slug?.trim();
@@ -45,37 +69,68 @@ function channelLabel(channel: PublicChannelRow): string {
   return (channel.displayTitle || channel.title || "channel").replace(/^#/, "");
 }
 
+export type DirectoryAgentRow = {
+  agentId: string;
+  label: string;
+};
+
+export type DirectoryDocumentOpen = {
+  agentId: string;
+  artifactId: string;
+  title: string;
+  body: string;
+};
+
+function isDocumentArtifact(a: AiArtifact): boolean {
+  const kind = (a.kind ?? "").toLowerCase();
+  const name = (a.name ?? "").toLowerCase();
+  if (kind === "document" || kind === "doc" || kind === "markdown") return true;
+  if (name.endsWith(".md") || name.endsWith(".txt") || name.endsWith(".doc")) {
+    return true;
+  }
+  return kind === "file" || kind === "";
+}
+
 export function ChatDirectorySidebar({
-  agentId,
-  agentName,
-  agentRows,
+  homeLabel,
+  homeAgentId,
+  otherAgents = [],
   chatTarget,
   conversations,
   installChannels,
   cloudChannels,
   cloudLobbyOnline,
   entitlement,
+  isVisitor,
   className,
   onSelectAgent,
   onSelectConversation,
   onSelectCloudChannel,
+  onOpenResource,
   onCreated,
+  onOpenDocument,
 }: {
-  agentId: string;
-  agentName: string;
-  /** Local agents (Intelligence, Digital You, …). */
-  agentRows: AgentDmRow[];
+  /** First name (or fallback) for the personal home entity. */
+  homeLabel: string;
+  /** Persona agent id (`user-{id}`). */
+  homeAgentId: string | null;
+  /** Specialized agents (excludes Intelligence, persona, channel-*). */
+  otherAgents?: DirectoryAgentRow[];
   chatTarget: ChatTarget;
   conversations: DmConversation[];
   installChannels: PublicChannelRow[];
   cloudChannels: PublicChannelRow[];
   cloudLobbyOnline: boolean;
   entitlement: PublicChatEntitlement | null;
+  /** Visitors get public resources and read-only channel listings only. */
+  isVisitor: boolean;
   className?: string;
   onSelectAgent: (agentId: string) => void;
   onSelectConversation: (conversationId: string) => void;
   onSelectCloudChannel: (slug: string) => void;
+  onOpenResource: (resourceId: string) => void;
   onCreated: () => void;
+  onOpenDocument?: (doc: DirectoryDocumentOpen) => void;
 }) {
   const [query, setQuery] = useState("");
   const [contacts, setContacts] = useState<DmContact[]>([]);
@@ -83,35 +138,161 @@ export function ChatDirectorySidebar({
   const [email, setEmail] = useState("");
   const [groupTitle, setGroupTitle] = useState("");
   const [busy, setBusy] = useState(false);
+  const [docsByAgent, setDocsByAgent] = useState<
+    Record<string, AiArtifact[]>
+  >({});
 
   useEffect(() => {
+    if (isVisitor) {
+      setContacts([]);
+      return;
+    }
     void fetchDmContacts()
       .then((r) => setContacts(r.contacts))
       .catch(() => setContacts([]));
-  }, []);
+  }, [isVisitor]);
+
+  const ownershipAgentIds = useMemo(() => {
+    if (isVisitor) return [];
+    const ids = new Set<string>();
+    if (homeAgentId) ids.add(homeAgentId);
+    for (const c of [...installChannels, ...cloudChannels]) {
+      const id = c.agentId?.trim();
+      if (id) ids.add(id);
+    }
+    return [...ids];
+  }, [homeAgentId, installChannels, cloudChannels, isVisitor]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const next: Record<string, AiArtifact[]> = {};
+      await Promise.all(
+        ownershipAgentIds.map(async (agentId) => {
+          try {
+            const res = await fetchAiArtifacts(agentId, 40);
+            next[agentId] = (res.artifacts ?? []).filter(isDocumentArtifact);
+          } catch {
+            next[agentId] = [];
+          }
+        })
+      );
+      if (!cancelled) setDocsByAgent(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [ownershipAgentIds]);
+
+  const openDocument = async (agentId: string, artifact: AiArtifact) => {
+    if (!onOpenDocument) return;
+    try {
+      const full = await fetchAiArtifact(artifact.id, agentId, true);
+      onOpenDocument({
+        agentId,
+        artifactId: artifact.id,
+        title: artifact.name || "Document",
+        body: typeof full.content === "string" ? full.content : "",
+      });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not open document");
+    }
+  };
+
+  const renderDocuments = (agentId: string) => {
+    const docs = (docsByAgent[agentId] ?? []).filter((d) => {
+      if (!q) return true;
+      return (d.name ?? "").toLowerCase().includes(q);
+    });
+    if (docs.length === 0) return null;
+    return (
+      <div className="flex flex-col gap-0.5">
+        <DirectoryRow
+          label="Documents"
+          icon={<FileTextIcon data-icon="inline-start" />}
+          treeChild
+          selected={false}
+          onClick={() => undefined}
+        />
+        <div className="flex flex-col gap-0.5 ps-4">
+          {docs.map((d) => (
+            <DirectoryRow
+              key={`${agentId}-${d.id}`}
+              label={d.name || d.id.slice(0, 8)}
+              icon={<FileTextIcon data-icon="inline-start" />}
+              treeChild
+              selected={false}
+              onClick={() => void openDocument(agentId, d)}
+            />
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   const q = query.trim().toLowerCase();
+
+  const filterResourceNode = (
+    node: PublicResourceNode
+  ): PublicResourceNode | null => {
+    if (!q) return node;
+    const children = node.children
+      ?.map(filterResourceNode)
+      .filter((child): child is PublicResourceNode => child !== null);
+    if (node.label.toLowerCase().includes(q)) return node;
+    if (children?.length) return { ...node, children };
+    return null;
+  };
+
+  const filteredPublicResources = useMemo(
+    () =>
+      PUBLIC_HOME_RESOURCES.map(filterResourceNode).filter(
+        (node): node is PublicResourceNode => node !== null
+      ),
+    [q]
+  );
+
+  const renderResourceNode = (node: PublicResourceNode, treeChild = false) => (
+    <div key={node.id} className="flex flex-col gap-0.5">
+      <DirectoryRow
+        label={node.label}
+        icon={
+          node.id === "site:github" ? (
+            <ExternalLinkIcon data-icon="inline-start" />
+          ) : treeChild ? (
+            <FileTextIcon data-icon="inline-start" />
+          ) : (
+            <HomeIcon data-icon="inline-start" />
+          )
+        }
+        treeChild={treeChild}
+        selected={false}
+        onClick={() => onOpenResource(node.id)}
+      />
+      {node.children?.map((child) => renderResourceNode(child, true))}
+    </div>
+  );
 
   const privateDirects = useMemo(
     () =>
       conversations.filter((c) => {
-        if (c.kind !== "direct") return false;
-        // Agent 1:1s (Intelligence, Digital You, channel agents) live under Agents.
+        if (isVisitor || c.kind !== "direct") return false;
+        // Agent 1:1s live under Home / Intelligence / channel nests, not People.
         if (c.members.some((m) => m.memberKind === "agent")) return false;
         if (!q) return true;
         return (c.displayTitle || c.title || "").toLowerCase().includes(q);
       }),
-    [conversations, q]
+    [conversations, isVisitor, q]
   );
 
   const privateGroups = useMemo(
     () =>
       conversations.filter((c) => {
-        if (c.kind !== "group") return false;
+        if (isVisitor || c.kind !== "group") return false;
         if (!q) return true;
         return (c.displayTitle || c.title || "").toLowerCase().includes(q);
       }),
-    [conversations, q]
+    [conversations, isVisitor, q]
   );
 
   const filteredInstall = useMemo(
@@ -119,7 +300,9 @@ export function ChatDirectorySidebar({
       installChannels.filter((c) =>
         !q
           ? true
-          : c.displayTitle.toLowerCase().includes(q) || c.slug.includes(q)
+          : c.displayTitle.toLowerCase().includes(q) ||
+            c.slug.includes(q) ||
+            (c.agentId?.toLowerCase().includes(q) ?? false)
       ),
     [installChannels, q]
   );
@@ -129,28 +312,37 @@ export function ChatDirectorySidebar({
       cloudChannels.filter((c) =>
         !q
           ? true
-          : c.displayTitle.toLowerCase().includes(q) || c.slug.includes(q)
+          : c.displayTitle.toLowerCase().includes(q) ||
+            c.slug.includes(q) ||
+            (c.agentId?.toLowerCase().includes(q) ?? false)
       ),
     [cloudChannels, q]
   );
 
-  const filteredAgents = useMemo(
-    () =>
-      agentRows.filter((a) =>
-        !q ? true : a.label.toLowerCase().includes(q)
-      ),
-    [agentRows, q]
-  );
-
   const filteredContacts = useMemo(() => {
-    if (!q) return [];
+    if (isVisitor || !q) return [];
     return contacts.filter(
       (c) =>
         c.displayName.toLowerCase().includes(q) ||
         (c.username?.toLowerCase().includes(q) ?? false) ||
         c.email.toLowerCase().includes(q)
     );
-  }, [contacts, q]);
+  }, [contacts, isVisitor, q]);
+
+  const showHome =
+    !isVisitor &&
+    Boolean(homeAgentId) &&
+    (!q || homeLabel.toLowerCase().includes(q));
+
+  const showIntelligence = !q || "intelligence".includes(q);
+
+  const filteredOtherAgents = useMemo(
+    () =>
+      otherAgents.filter((a) =>
+        !q ? true : a.label.toLowerCase().includes(q) || a.agentId.toLowerCase().includes(q)
+      ),
+    [otherAgents, q]
+  );
 
   const startWithEmail = async () => {
     const trimmed = email.trim();
@@ -206,11 +398,6 @@ export function ChatDirectorySidebar({
       ? cloudChannels.find((c) => c.id === chatTarget.conversationId)?.slug
       : null;
 
-  const showPossessedAgent =
-    !filteredAgents.some((a) => a.agentId === agentId) &&
-    (!q || agentName.toLowerCase().includes(q));
-  const agentsEmpty = filteredAgents.length === 0 && !showPossessedAgent;
-
   function isAgentRowSelected(rowAgentId: string): boolean {
     if (chatTarget.kind === "agent" && chatTarget.agentId === rowAgentId) {
       return true;
@@ -222,6 +409,57 @@ export function ChatDirectorySidebar({
       (m) => m.memberKind === "agent" && m.agentId === rowAgentId
     );
   }
+
+  const renderChannel = (
+    c: PublicChannelRow,
+    opts: { plane: "cloud" | "install" }
+  ) => {
+    const slug = channelLabel(c);
+    const lobbySelected =
+      opts.plane === "cloud"
+        ? (chatTarget.kind === "conversation" &&
+            chatTarget.conversationId === c.id) ||
+          cloudSelectedSlug === c.slug
+        : chatTarget.kind === "conversation" &&
+          chatTarget.conversationId === c.id;
+    const agentId = c.agentId?.trim() || null;
+    const showAgent =
+      Boolean(agentId) &&
+      (!q ||
+        lobbySelected ||
+        (agentId?.toLowerCase().includes(q) ?? false) ||
+        "agent".includes(q));
+
+    return (
+      <div
+        key={`${opts.plane}-${c.id || c.slug}`}
+        className="flex flex-col gap-0.5"
+      >
+        <DirectoryRow
+          label={slug}
+          icon={<HashIcon data-icon="inline-start" />}
+          unread={isVisitor ? 0 : c.unreadCount}
+          selected={lobbySelected}
+          disabled={isVisitor}
+          onClick={() => {
+            if (isVisitor) return;
+            if (opts.plane === "cloud") onSelectCloudChannel(c.slug);
+            else onSelectConversation(c.id);
+          }}
+        />
+        {!isVisitor && showAgent && agentId ? (
+          <DirectoryRow
+            label={slug}
+            icon={<BotIcon data-icon="inline-start" />}
+            treeChild
+            selected={isAgentRowSelected(agentId)}
+            onClick={() => onSelectAgent(agentId)}
+          />
+        ) : null}
+        {!isVisitor && agentId ? renderDocuments(agentId) : null}
+      </div>
+    );
+  };
 
   return (
     <aside
@@ -235,7 +473,7 @@ export function ChatDirectorySidebar({
         <span className="text-sm font-medium">Directory</span>
       </div>
       <Separator />
-      <div className="flex items-center gap-1 border-b p-2">
+      <div className="flex items-center gap-1 border-b px-3 py-2">
         <InputGroup className="min-w-0 flex-1">
           <InputGroupAddon align="inline-start">
             <SearchIcon />
@@ -247,21 +485,23 @@ export function ChatDirectorySidebar({
             aria-label="Search channels, people, and contacts"
           />
         </InputGroup>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label="New conversation"
-          aria-expanded={showNew}
-          onClick={() => setShowNew((open) => !open)}
-        >
-          <PlusIcon />
-        </Button>
+        {isVisitor ? null : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            aria-label="New conversation"
+            aria-expanded={showNew}
+            onClick={() => setShowNew((open) => !open)}
+          >
+            <PlusIcon />
+          </Button>
+        )}
       </div>
 
-      {showNew ? (
+      {!isVisitor && showNew ? (
         <form
-          className="border-b p-2"
+          className="border-b px-3 py-2"
           onSubmit={(e) => {
             e.preventDefault();
             void startWithEmail();
@@ -304,23 +544,63 @@ export function ChatDirectorySidebar({
       ) : null}
 
       {!entitlement?.ok ? (
-        <div className="border-b p-2">
+        <div className="border-b px-3 py-2">
           <Alert className="py-1.5 text-xs">
             <InfoIcon />
             <AlertDescription className="text-xs text-muted-foreground">
-              Public channels are read-only until Cloud, Seller, or paid
-              Inference.
+              {isVisitor
+                ? "Public channels are read-only in visitor mode."
+                : "Public channels are read-only until Cloud, Seller, or paid Inference."}
             </AlertDescription>
           </Alert>
         </div>
       ) : null}
 
       <ScrollArea className="min-h-0 flex-1">
-        <div className="flex flex-col gap-1 p-1.5">
-          <DirectorySection
-            title="Cloud"
-            icon={<CloudIcon />}
-          >
+        <div className="flex flex-col gap-1 px-2 py-2">
+          <DirectorySection title="Home" icon={<HomeIcon />}>
+            {filteredPublicResources.length === 0 ? (
+              <p className="px-2 py-1 text-xs text-muted-foreground">
+                No matching pages
+              </p>
+            ) : (
+              filteredPublicResources.map((node) =>
+                renderResourceNode(node)
+              )
+            )}
+          </DirectorySection>
+          <Separator className="my-1" />
+
+          {showHome && homeAgentId ? (
+            <>
+              <DirectorySection title="You" icon={<UserIcon />}>
+                <DirectoryRow
+                  label={homeLabel}
+                  icon={<UserIcon data-icon="inline-start" />}
+                  selected={isAgentRowSelected(homeAgentId)}
+                  onClick={() => onSelectAgent(homeAgentId)}
+                />
+                {renderDocuments(homeAgentId)}
+              </DirectorySection>
+              <Separator className="my-1" />
+            </>
+          ) : null}
+
+          {showIntelligence ? (
+            <>
+              <DirectorySection title="Platform" icon={<SparklesIcon />}>
+                <DirectoryRow
+                  label="Intelligence"
+                  icon={<SparklesIcon data-icon="inline-start" />}
+                  selected={isAgentRowSelected("intelligence")}
+                  onClick={() => onSelectAgent("intelligence")}
+                />
+              </DirectorySection>
+              <Separator className="my-1" />
+            </>
+          ) : null}
+
+          <DirectorySection title="Cloud" icon={<CloudIcon />}>
             {!cloudLobbyOnline && filteredCloud.length === 0 ? (
               <p className="px-2 py-1 text-xs text-muted-foreground">
                 Cloud lobby offline
@@ -330,52 +610,27 @@ export function ChatDirectorySidebar({
                 No channels
               </p>
             ) : (
-              filteredCloud.map((c) => (
-                <DirectoryRow
-                  key={`cloud-${c.slug}`}
-                  label={channelLabel(c)}
-                  icon={<HashIcon data-icon="inline-start" />}
-                  unread={c.unreadCount}
-                  selected={
-                    (chatTarget.kind === "conversation" &&
-                      chatTarget.conversationId === c.id) ||
-                    cloudSelectedSlug === c.slug
-                  }
-                  onClick={() => onSelectCloudChannel(c.slug)}
-                />
-              ))
+              filteredCloud.map((c) => renderChannel(c, { plane: "cloud" }))
             )}
           </DirectorySection>
 
           <Separator className="my-1" />
 
-          <DirectorySection
-            title="This install"
-            icon={<ServerIcon />}
-          >
+          <DirectorySection title="This install" icon={<ServerIcon />}>
             {filteredInstall.length === 0 ? (
               <p className="px-2 py-1 text-xs text-muted-foreground">
                 No channels
               </p>
             ) : (
-              filteredInstall.map((c) => (
-                <DirectoryRow
-                  key={`install-${c.id}`}
-                  label={channelLabel(c)}
-                  icon={<HashIcon data-icon="inline-start" />}
-                  unread={c.unreadCount}
-                  selected={
-                    chatTarget.kind === "conversation" &&
-                    chatTarget.conversationId === c.id
-                  }
-                  onClick={() => onSelectConversation(c.id)}
-                />
-              ))
+              filteredInstall.map((c) =>
+                renderChannel(c, { plane: "install" })
+              )
             )}
           </DirectorySection>
 
           <Separator className="my-1" />
 
+          {!isVisitor ? (
           <DirectorySection title="People" icon={<UsersIcon />}>
             {privateDirects.map((c) => (
               <DirectoryRow
@@ -409,8 +664,31 @@ export function ChatDirectorySidebar({
               </p>
             ) : null}
           </DirectorySection>
+          ) : null}
 
-          {q ? (
+          <Separator className="my-1" />
+
+          {!isVisitor ? (
+            <DirectorySection title="Agents" icon={<BotIcon />}>
+              {filteredOtherAgents.length === 0 ? (
+                <p className="px-2 py-1 text-xs text-muted-foreground">
+                  {q ? "No matching agents" : "No specialized agents yet"}
+                </p>
+              ) : (
+                filteredOtherAgents.map((a) => (
+                  <DirectoryRow
+                    key={`agent-${a.agentId}`}
+                    label={a.label}
+                    icon={<BotIcon data-icon="inline-start" />}
+                    selected={isAgentRowSelected(a.agentId)}
+                    onClick={() => onSelectAgent(a.agentId)}
+                  />
+                ))
+              )}
+            </DirectorySection>
+          ) : null}
+
+          {!isVisitor && q ? (
             <>
               <Separator className="my-1" />
               <DirectorySection title="Contacts">
@@ -436,35 +714,13 @@ export function ChatDirectorySidebar({
               </DirectorySection>
             </>
           ) : null}
-
-          <Separator className="my-1" />
-
-          <DirectorySection title="Agents" icon={<BotIcon />}>
-            {filteredAgents.map((a) => (
-              <DirectoryRow
-                key={`agent-${a.agentId}`}
-                label={a.label}
-                icon={<BotIcon data-icon="inline-start" />}
-                selected={isAgentRowSelected(a.agentId)}
-                onClick={() => onSelectAgent(a.agentId)}
-              />
-            ))}
-            {showPossessedAgent ? (
-              <DirectoryRow
-                label={agentName}
-                icon={<BotIcon data-icon="inline-start" />}
-                selected={isAgentRowSelected(agentId)}
-                onClick={() => onSelectAgent(agentId)}
-              />
-            ) : null}
-            {agentsEmpty ? (
-              <p className="px-2 py-1 text-xs text-muted-foreground">
-                No agents
-              </p>
-            ) : null}
-          </DirectorySection>
         </div>
       </ScrollArea>
+      {!isVisitor ? (
+        <div className="flex shrink-0 flex-col gap-2 border-t px-3 py-2">
+          <WorkspaceSwitcher />
+        </div>
+      ) : null}
     </aside>
   );
 }
@@ -495,6 +751,8 @@ function DirectoryRow({
   unread = 0,
   selected = false,
   disabled = false,
+  /** Nest under a parent channel like a file-tree child. */
+  treeChild = false,
   onClick,
 }: {
   label: string;
@@ -502,6 +760,7 @@ function DirectoryRow({
   unread?: number;
   selected?: boolean;
   disabled?: boolean;
+  treeChild?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -511,9 +770,18 @@ function DirectoryRow({
       size="sm"
       disabled={disabled}
       aria-current={selected ? "true" : undefined}
-      className="h-8 w-full justify-start px-2 font-normal"
+      className={cn(
+        "h-8 w-full justify-start px-2 font-normal",
+        treeChild && "ml-3 w-[calc(100%-0.75rem)] pl-2 text-muted-foreground"
+      )}
       onClick={onClick}
     >
+      {treeChild ? (
+        <CornerDownRightIcon
+          className="size-3.5 shrink-0 opacity-60"
+          aria-hidden
+        />
+      ) : null}
       {icon}
       <span className="min-w-0 flex-1 truncate text-left">{label}</span>
       {unread > 0 ? (
@@ -524,3 +792,4 @@ function DirectoryRow({
     </Button>
   );
 }
+

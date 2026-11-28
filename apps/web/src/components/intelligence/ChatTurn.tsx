@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -13,6 +13,8 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { fetchAiArtifact } from "@/api";
+import { ChatAttachmentImage } from "@/components/intelligence/ChatAttachmentLightbox";
 import { useIntelligence } from "@/lib/intelligence-context";
 import { Markdown } from "./Markdown";
 import {
@@ -23,6 +25,140 @@ import {
   type TodoItem,
 } from "./chat-parts";
 import { collectIsolationBadgeLabels } from "./isolation-badges";
+
+type ToolScreenshotRef = {
+  artifactId?: string;
+  name?: string;
+  mimeType?: string;
+  dataBase64?: string;
+  dataUrl?: string;
+};
+
+function extractToolScreenshot(result: unknown): ToolScreenshotRef | null {
+  if (!result || typeof result !== "object") return null;
+  const r = result as Record<string, unknown>;
+  const nested =
+    r.screenshot && typeof r.screenshot === "object"
+      ? (r.screenshot as Record<string, unknown>)
+      : null;
+  const artifactId = String(
+    nested?.artifactId ?? nested?.id ?? r.artifactId ?? ""
+  ).trim();
+  const mimeType = String(
+    nested?.mimeType ?? nested?.mime_type ?? r.mimeType ?? r.mime_type ?? ""
+  ).trim();
+  const dataBase64 = String(
+    nested?.dataBase64 ?? nested?.data_base64 ?? r.dataBase64 ?? ""
+  ).trim();
+  const dataUrl = String(
+    nested?.dataUrl ?? r.dataUrl ?? r.screenshotDataUrl ?? ""
+  ).trim();
+  const name = String(nested?.name ?? r.name ?? "").trim() || undefined;
+  if (artifactId) {
+    return {
+      artifactId,
+      name,
+      mimeType: mimeType || "image/jpeg",
+    };
+  }
+  if (dataUrl.startsWith("data:image")) {
+    return { dataUrl, name, mimeType: mimeType || undefined };
+  }
+  if (dataBase64 && dataBase64 !== "[image omitted]") {
+    return {
+      dataBase64,
+      mimeType: mimeType || "image/jpeg",
+      name,
+    };
+  }
+  return null;
+}
+
+/** Page still as a chat attachment (click → full-size lightbox), not inside the tool card. */
+function ChatToolScreenshot({
+  toolName,
+  result,
+}: {
+  toolName: string;
+  result: unknown;
+}) {
+  const { activeAgentId } = useIntelligence();
+  const shot = extractToolScreenshot(result);
+  const [src, setSrc] = useState<string | null>(() => {
+    if (!shot) return null;
+    if (shot.dataUrl) return shot.dataUrl;
+    if (shot.dataBase64 && shot.mimeType) {
+      return `data:${shot.mimeType};base64,${shot.dataBase64}`;
+    }
+    return null;
+  });
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!shot?.artifactId) return;
+    let cancelled = false;
+    setError(null);
+    void fetchAiArtifact(shot.artifactId, activeAgentId, true)
+      .then((art) => {
+        if (cancelled) return;
+        const content = String(art.content ?? "").trim();
+        if (!content) {
+          setError("Screenshot artifact empty");
+          return;
+        }
+        if (content.startsWith("data:image")) {
+          setSrc(content);
+          return;
+        }
+        const mime =
+          String(art.mime_type ?? shot.mimeType ?? "image/jpeg").trim() ||
+          "image/jpeg";
+        setSrc(`data:${mime};base64,${content}`);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setError(
+          err instanceof Error ? err.message : "Could not load screenshot"
+        );
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [shot?.artifactId, shot?.mimeType, activeAgentId]);
+
+  if (
+    !shot ||
+    !(
+      toolName === "browser_snapshot" ||
+      toolName === "browser_screenshot" ||
+      toolName === "computer_screenshot"
+    )
+  ) {
+    return null;
+  }
+
+  const alt = shot.name ?? "Browser page screenshot";
+
+  return (
+    <div className="my-1.5 flex flex-col gap-1">
+      {src ? (
+        <ChatAttachmentImage
+          src={src}
+          alt={alt}
+          className="max-w-[min(100%,28rem)]"
+          thumbClassName="max-h-56 w-full object-contain bg-background"
+        />
+      ) : error ? (
+        <p className="text-[10px] text-muted-foreground">{error}</p>
+      ) : (
+        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+          <Loader2Icon className="size-3 animate-spin" />
+          Loading screenshot…
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Compact isolation badges from coding tool args/results (#166 / #112). */
 function IsolationBadges({
@@ -656,13 +792,17 @@ export function ChatTurn({
           );
         if (p.kind === "tool")
           return (
-            <ToolPart
-              key={p.id ?? i}
-              {...p}
-              args={p.args ?? {}}
-              onApprove={onApproveTool}
-              onDeny={onDenyTool}
-            />
+            <Fragment key={p.id ?? i}>
+              <ToolPart
+                {...p}
+                args={p.args ?? {}}
+                onApprove={onApproveTool}
+                onDeny={onDenyTool}
+              />
+              {p.status === "done" ? (
+                <ChatToolScreenshot toolName={p.name} result={p.result} />
+              ) : null}
+            </Fragment>
           );
         if (p.kind === "todos")
           return (

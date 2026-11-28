@@ -113,6 +113,7 @@ export function OpencodeGoCard({
     setBusy(true);
     try {
       await applyOpencodeGoToIntelligence(resolvedModel);
+      window.dispatchEvent(new Event("godmode:model-selected"));
       toast.success(`Intelligence now uses OpenCode Go (${resolvedModel})`);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to apply");

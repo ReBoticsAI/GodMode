@@ -14,31 +14,42 @@ import { migratePlatformEventsFromCloud } from "./services/platform-events-works
 
 const require = createRequire(import.meta.url);
 
-/** Once per open DB handle (process lifetime / until eviction). */
-const personalRepaired = new WeakSet<AppDatabase>();
+/**
+ * Once per tenant id for process lifetime. WeakSet-on-handle failed under LRU:
+ * eviction closes the handle, the next open is a new object, and repair retried
+ * (and logged) on every reopen across ~dozens of personal tenants.
+ */
+const personalRepairAttempted = new Set<string>();
+/** If the lazy require itself is broken, skip all further personal repairs. */
+let personalRepairModuleFailed = false;
 
 /**
  * Personal toolAllow / bootstrap repair on every getTenantDb open.
  * Lazy require avoids a cycle: tenant-registry → personal-os-seed →
  * knowledge-store → agents-db → tenant-registry.
  */
-function repairPersonalTenantIfNeeded(db: AppDatabase): void {
+function repairPersonalTenantIfNeeded(db: AppDatabase, tenantId?: string): void {
+  if (personalRepairModuleFailed) return;
+  const id =
+    (tenantId?.trim() || tenantDbIdentity.get(db)?.tenantId || "").trim();
+  if (id && personalRepairAttempted.has(id)) return;
   try {
-    if (personalRepaired.has(db)) return;
     if (isOperatorTenantDb(db)) {
-      personalRepaired.add(db);
+      if (id) personalRepairAttempted.add(id);
       return;
     }
     const { repairPersonalOsTenant } = require("./services/personal-os-seed.js") as typeof import("./services/personal-os-seed.js");
     repairPersonalOsTenant(db);
-    personalRepaired.add(db);
+    if (id) personalRepairAttempted.add(id);
   } catch (err) {
-    // Mark attempted so a broken require/seed does not retry on every getTenantDb.
-    personalRepaired.add(db);
-    console.warn(
-      "[tenant] personal toolAllow repair failed:",
-      err instanceof Error ? err.message : err
-    );
+    const message = err instanceof Error ? err.message : String(err);
+    // createRequire of the ESM seed graph fails under Node exports (plugin-api /
+    // kernel). Do not retry the same broken module load for every tenant.
+    if (/exports|ERR_PACKAGE_PATH_NOT_EXPORTED|Cannot find module/i.test(message)) {
+      personalRepairModuleFailed = true;
+    }
+    if (id) personalRepairAttempted.add(id);
+    console.warn("[tenant] personal toolAllow repair failed:", message);
   }
 }
 
@@ -53,7 +64,8 @@ const cache = new Map<string, CachedTenant>();
  * Bootstrap pins the operator once and never unpins (permanent hold).
  */
 const pinCounts = new Map<string, number>();
-const MAX_OPEN = 8;
+/** Local dogfood often has dozens of tenant files; 8 caused open/close thrash. */
+const MAX_OPEN = 48;
 const IDLE_MS = 10 * 60 * 1000;
 
 function isPinned(tenantId: string): boolean {
@@ -191,7 +203,7 @@ export function getTenantDb(tenantId: string): AppDatabase {
         err instanceof Error ? err.message : err
       );
     }
-    repairPersonalTenantIfNeeded(existing.db);
+    repairPersonalTenantIfNeeded(existing.db, tenantId);
     return existing.db;
   }
 
@@ -238,7 +250,7 @@ export function getTenantDb(tenantId: string): AppDatabase {
   cache.set(tenantId, { db, lastAccess: Date.now() });
   evictIfNeeded();
   ensureIdleTimer();
-  repairPersonalTenantIfNeeded(db);
+  repairPersonalTenantIfNeeded(db, tenantId);
   return db;
 }
 

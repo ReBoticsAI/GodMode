@@ -23,6 +23,7 @@ import {
   applyZaiToIntelligence,
   connectZaiApiKey,
   disconnectZaiApiKey,
+  fetchGodModeInferenceConfig,
   fetchZaiStatus,
   type ZaiAuthStatus,
 } from "@/api";
@@ -92,7 +93,21 @@ export function ZaiPaygCard({
     try {
       const res = await disconnectZaiApiKey(vaultAgentId);
       setStatus(res.status);
-      toast.success("Z.AI disconnected");
+      let adminStillHasZai = false;
+      try {
+        const cfg = await fetchGodModeInferenceConfig();
+        adminStillHasZai = cfg.zai.connected;
+      } catch {
+        /* non-admin or unavailable */
+      }
+      if (adminStillHasZai) {
+        toast.success(
+          "Personal Z.AI key removed from User Inference · Auto. Platform GodMode Inference · Auto (Admin) is unchanged. Clear Admin supply under Apps → Inference supply if needed."
+        );
+      } else {
+        toast.success("Z.AI disconnected");
+      }
+      window.dispatchEvent(new Event("godmode:model-selected"));
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to disconnect");
     } finally {

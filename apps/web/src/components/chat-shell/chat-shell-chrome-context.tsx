@@ -2,35 +2,145 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { MOBILE_BREAKPOINT } from "@/hooks/use-mobile";
+import type { GraphFloatingSurface } from "@/lib/graph-floating-surfaces";
+
+export type ShellDrawerApp = {
+  surface: GraphFloatingSurface;
+};
+
+export type ShellDrawerOccupant =
+  | { kind: "context" }
+  | { kind: "canvas" }
+  | { kind: "app"; app: ShellDrawerApp }
+  | { kind: "public-resource"; resourceId: string };
+
+/** Landscape drawer width as a share of the shell body. */
+export type ShellDrawerWidthPercent = 25 | 50 | 75;
+
+export const SHELL_DRAWER_WIDTHS: ShellDrawerWidthPercent[] = [25, 50, 75];
+
+const DRAWER_WIDTH_STORAGE_KEY = "godmode.shell.drawerWidthPercent";
+
+function readStoredDrawerWidth(): ShellDrawerWidthPercent {
+  if (typeof window === "undefined") return 50;
+  try {
+    const raw = window.localStorage.getItem(DRAWER_WIDTH_STORAGE_KEY);
+    const n = Number(raw);
+    if (n === 25 || n === 50 || n === 75) return n;
+  } catch {
+    // ignore
+  }
+  return 50;
+}
 
 type ChatShellChromeContextValue = {
   directoryOpen: boolean;
   setDirectoryOpen: (open: boolean) => void;
   toggleDirectory: () => void;
+  /** Active secondary surface. Null means chat-only (+ directory when open). */
+  drawer: ShellDrawerOccupant | null;
+  drawerOpen: boolean;
+  drawerWidthPercent: ShellDrawerWidthPercent;
+  setDrawerWidthPercent: (percent: ShellDrawerWidthPercent) => void;
+  cycleDrawerWidth: () => void;
+  openContextDrawer: () => void;
+  openCanvasDrawer: () => void;
+  openAppDrawer: (surface: GraphFloatingSurface) => void;
+  /** Open an existing public marketing page as a read-only shell resource. */
+  openPublicResourceDrawer: (resourceId: string) => void;
+  closeDrawer: () => void;
+  toggleContext: () => void;
+  /** @deprecated Prefer drawer.kind === "context"; kept for callers mid-migration. */
   contextOpen: boolean;
   setContextOpen: (open: boolean) => void;
-  toggleContext: () => void;
 };
 
 const ChatShellChromeContext =
   createContext<ChatShellChromeContextValue | null>(null);
 
+function initialDirectoryOpen(): boolean {
+  if (typeof window === "undefined") return true;
+  return !window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`).matches;
+}
+
 export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
-  const [directoryOpen, setDirectoryOpen] = useState(false);
-  const [contextOpen, setContextOpen] = useState(false);
+  // Desktop: rail visible by default. Mobile: sheet starts closed.
+  const [directoryOpen, setDirectoryOpen] = useState(initialDirectoryOpen);
+  const [drawer, setDrawer] = useState<ShellDrawerOccupant | null>(null);
+  const [drawerWidthPercent, setDrawerWidthPercentState] =
+    useState<ShellDrawerWidthPercent>(50);
+
+  useEffect(() => {
+    setDrawerWidthPercentState(readStoredDrawerWidth());
+  }, []);
+
+  const setDrawerWidthPercent = useCallback((percent: ShellDrawerWidthPercent) => {
+    setDrawerWidthPercentState(percent);
+    try {
+      window.localStorage.setItem(DRAWER_WIDTH_STORAGE_KEY, String(percent));
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const cycleDrawerWidth = useCallback(() => {
+    setDrawerWidthPercentState((prev) => {
+      const idx = SHELL_DRAWER_WIDTHS.indexOf(prev);
+      const next =
+        SHELL_DRAWER_WIDTHS[(idx + 1) % SHELL_DRAWER_WIDTHS.length] ?? 50;
+      try {
+        window.localStorage.setItem(DRAWER_WIDTH_STORAGE_KEY, String(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const closeDrawer = useCallback(() => {
+    setDrawer(null);
+  }, []);
+
+  // Directory and the right drawer are independent. Opening one never
+  // closes the other; the user controls each via its header button.
+  const openContextDrawer = useCallback(() => {
+    setDrawer({ kind: "context" });
+  }, []);
+
+  const openCanvasDrawer = useCallback(() => {
+    setDrawer({ kind: "canvas" });
+  }, []);
+
+  const openAppDrawer = useCallback((surface: GraphFloatingSurface) => {
+    setDrawer({ kind: "app", app: { surface } });
+  }, []);
+
+  const openPublicResourceDrawer = useCallback((resourceId: string) => {
+    setDrawer({ kind: "public-resource", resourceId });
+  }, []);
 
   const toggleDirectory = useCallback(() => {
     setDirectoryOpen((open) => !open);
-    setContextOpen(false);
   }, []);
 
   const toggleContext = useCallback(() => {
-    setContextOpen((open) => !open);
-    setDirectoryOpen(false);
+    setDrawer((prev) =>
+      prev?.kind === "context" ? null : { kind: "context" }
+    );
+  }, []);
+
+  const setContextOpen = useCallback((open: boolean) => {
+    if (open) {
+      setDrawer({ kind: "context" });
+    } else {
+      setDrawer((prev) => (prev?.kind === "context" ? null : prev));
+    }
   }, []);
 
   const value = useMemo(
@@ -38,15 +148,34 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
       directoryOpen,
       setDirectoryOpen,
       toggleDirectory,
-      contextOpen,
-      setContextOpen,
+      drawer,
+      drawerOpen: drawer != null,
+      drawerWidthPercent,
+      setDrawerWidthPercent,
+      cycleDrawerWidth,
+      openContextDrawer,
+      openCanvasDrawer,
+      openAppDrawer,
+      openPublicResourceDrawer,
+      closeDrawer,
       toggleContext,
+      contextOpen: drawer?.kind === "context",
+      setContextOpen,
     }),
     [
       directoryOpen,
       toggleDirectory,
-      contextOpen,
+      drawer,
+      drawerWidthPercent,
+      setDrawerWidthPercent,
+      cycleDrawerWidth,
+      openContextDrawer,
+      openCanvasDrawer,
+      openAppDrawer,
+      openPublicResourceDrawer,
+      closeDrawer,
       toggleContext,
+      setContextOpen,
     ]
   );
 

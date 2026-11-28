@@ -2,7 +2,13 @@ import { Link } from "react-router-dom";
 import type { WikiBacklink } from "@/api";
 import { WIKI_PATH } from "@/lib/navigation";
 
-export function WikiBacklinks({ backlinks }: { backlinks: WikiBacklink[] }) {
+export function WikiBacklinks({
+  backlinks,
+  onWikiSlug,
+}: {
+  backlinks: WikiBacklink[];
+  onWikiSlug?: (slug: string) => void;
+}) {
   if (backlinks.length === 0) return null;
 
   return (
@@ -15,12 +21,22 @@ export function WikiBacklinks({ backlinks }: { backlinks: WikiBacklink[] }) {
       <ul className="flex flex-col gap-1">
         {backlinks.map((p) => (
           <li key={p.id}>
-            <Link
-              to={`${WIKI_PATH}/${p.slug}`}
-              className="text-sm text-primary underline underline-offset-2 hover:text-primary/80"
-            >
-              {p.title}
-            </Link>
+            {onWikiSlug ? (
+              <button
+                type="button"
+                className="text-sm text-primary underline underline-offset-2 hover:text-primary/80"
+                onClick={() => onWikiSlug(p.slug)}
+              >
+                {p.title}
+              </button>
+            ) : (
+              <Link
+                to={`${WIKI_PATH}/${p.slug}`}
+                className="text-sm text-primary underline underline-offset-2 hover:text-primary/80"
+              >
+                {p.title}
+              </Link>
+            )}
           </li>
         ))}
       </ul>

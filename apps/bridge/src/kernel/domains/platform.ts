@@ -342,6 +342,8 @@ export const PLATFORM_SPECS: BuiltinSpec[] = [
       ["openrouter", "JSON"],
       ["groq", "JSON"],
       ["google_ai", "JSON"],
+      ["bag", "JSON"],
+      ["local", "JSON"],
     ],
   },
   {

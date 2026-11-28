@@ -31,6 +31,51 @@ export function sanitizeRunCardUserMessage(userMessage: string): string {
 }
 
 /**
+ * Whether this turn should open a host Active-work card.
+ * Skip ask-mode, Auto toolPolicy none, and trivial greetings / short chitchat
+ * so "Hi" does not pollute the agent board (#872).
+ */
+export function shouldBeginActiveWorkRunCard(opts: {
+  userMessage: string;
+  chatMode?: string | null;
+  toolPolicy?: "none" | "light" | "full" | null;
+}): boolean {
+  if ((opts.chatMode ?? "").toLowerCase() === "ask") return false;
+  if (opts.toolPolicy === "none") return false;
+
+  const raw = sanitizeRunCardUserMessage(opts.userMessage)
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!raw) return false;
+
+  if (
+    /^(hi|hello|hey|yo|sup|thanks|thank you|thx|ok|okay|bye|good (morning|afternoon|evening))[.!?]*$/i.test(
+      raw
+    )
+  ) {
+    return false;
+  }
+
+  if (
+    raw.length <= 48 &&
+    /\b(say hi|say hello|greet me|wave)\b/i.test(raw) &&
+    !/\b(fix|build|create|implement|debug|error|bug|plugin|code)\b/i.test(raw)
+  ) {
+    return false;
+  }
+
+  if (
+    raw.length <= 24 &&
+    /^(hi|hello|hey|yo)\b/i.test(raw) &&
+    !/\b(fix|build|create|implement|debug|error|bug|help me with)\b/i.test(raw)
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+/**
  * Upsert the host Active-work run card for this chat with a short title.
  * Returns the parent card id so todo_write can nest under it.
  */
@@ -144,13 +189,22 @@ export function beginActiveWorkRunCard(args: {
  * Append to the assembled system prompt so agents do not invent a second plan parent.
  */
 export function formatActiveWorkHostContext(
-  hostCardId: string | null | undefined
+  hostCardId: string | null | undefined,
+  opts?: { skipped?: boolean }
 ): string {
   if (hostCardId?.trim()) {
     return [
       "<active_work_host>",
       `Host-run card id: ${hostCardId.trim()}. Call GodMode todo_write; it nests under this card automatically.`,
       "Do NOT open a second plan parent with create_project_card or create_subtask for this chat plan.",
+      "</active_work_host>",
+    ].join("\n");
+  }
+  if (opts?.skipped) {
+    return [
+      "<active_work_host>",
+      "No host-run card this turn (greeting / chitchat / no-tools). Answer in plain language.",
+      "If the user later asks for multi-step engineering work, use GodMode todo_write then.",
       "</active_work_host>",
     ].join("\n");
   }

@@ -51,11 +51,13 @@ export function GodModeInferencePanel() {
 
   const grant = status?.grant;
   const remaining =
-    grant?.remainingUsd != null
-      ? `$${grant.remainingUsd.toFixed(2)} left`
-      : grant
-        ? "Active"
-        : "No active allowance";
+    grant?.kind === "admin"
+      ? "Unlimited (Admin)"
+      : grant?.remainingUsd != null
+        ? `$${grant.remainingUsd.toFixed(2)} left`
+        : grant
+          ? "Active"
+          : "No active allowance";
 
   return (
     <section className="flex flex-col gap-3">

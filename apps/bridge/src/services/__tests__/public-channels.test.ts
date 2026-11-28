@@ -8,18 +8,20 @@ cloudMem.exec(`
     email TEXT,
     display_name TEXT,
     avatar_url TEXT,
-    is_admin INTEGER NOT NULL DEFAULT 0
+    is_admin INTEGER NOT NULL DEFAULT 0,
+    is_temporary INTEGER NOT NULL DEFAULT 0
   );
   CREATE TABLE tenants (
     id TEXT PRIMARY KEY,
     is_operator INTEGER NOT NULL DEFAULT 0
   );
   INSERT INTO tenants (id, is_operator) VALUES ('tenant-op', 1);
-  INSERT INTO users (id, email, display_name, avatar_url, is_admin)
+  INSERT INTO users (id, email, display_name, avatar_url, is_admin, is_temporary)
     VALUES
-      ('admin-1', 'admin@example.com', 'Admin', NULL, 1),
-      ('mod-1', 'mod@example.com', 'Mod', NULL, 0),
-      ('member-1', 'member@example.com', 'Member', NULL, 0);
+      ('admin-1', 'admin@example.com', 'Admin', NULL, 1, 0),
+      ('mod-1', 'mod@example.com', 'Mod', NULL, 0, 0),
+      ('member-1', 'member@example.com', 'Member', NULL, 0, 0),
+      ('visitor-1', 'visitor@example.com', 'Visitor', NULL, 0, 1);
 `);
 
 vi.mock("../../core-db.js", async () => {
@@ -49,12 +51,20 @@ vi.mock("../../config.js", async () => {
 const {
   CLOUD_LOBBY_SLUGS,
   INSTALL_LOCAL_SLUG,
+  VISITOR_CHAT_AGENT_ID,
+  VISITOR_CHAT_MODEL_ID,
   bindChannelAgentsToPublicConversations,
   channelAgentIdForSlug,
   ensurePublicChannelMemberRoles,
   ensurePublicChannelSchema,
+  getPublicChatEntitlement,
+  isVisitorChatToolAllowed,
   listInstallPublicChannels,
+  pinAgentToVisitorModel,
+  resolveChatAgentIdForEntitlement,
   seedPublicChannelCatalog,
+  visitorBrowserAllowHosts,
+  visitorChatAgentAllowed,
 } = await import("../public-channels.js");
 
 const {
@@ -250,5 +260,90 @@ describe("public-channels", () => {
     expect(getPublicChannelRole(db as never, channelId, "member-1")).toBe(
       "moderator"
     );
+  });
+
+  it("marks temporary visitors intelligence-only and leaves full users unchanged", () => {
+    const full = getPublicChatEntitlement("member-1");
+    expect(full.intelligenceOnly).toBe(false);
+    expect(full.installLocalOk).toBe(true);
+
+    const visitor = getPublicChatEntitlement("visitor-1");
+    expect(visitor.intelligenceOnly).toBe(true);
+    expect(visitor.installLocalOk).toBe(false);
+  });
+
+  it("rejects visitor channel or coding agents and pins visitor chats to godmode/auto", () => {
+    const visitor = { intelligenceOnly: true };
+    const full = { intelligenceOnly: false };
+
+    expect(visitorChatAgentAllowed("intelligence", visitor)).toBe(true);
+    expect(visitorChatAgentAllowed("channel-local", visitor)).toBe(false);
+    expect(visitorChatAgentAllowed("coding-agent", visitor)).toBe(false);
+    expect(visitorChatAgentAllowed("channel-local", full)).toBe(true);
+    expect(visitorChatAgentAllowed(undefined, visitor)).toBe(true);
+    expect(
+      resolveChatAgentIdForEntitlement(undefined, visitor)
+    ).toBe(VISITOR_CHAT_AGENT_ID);
+    expect(
+      resolveChatAgentIdForEntitlement("channel-local", visitor)
+    ).toBe(VISITOR_CHAT_AGENT_ID);
+    expect(resolveChatAgentIdForEntitlement("coding-agent", full)).toBe(
+      "coding-agent"
+    );
+
+    const pinned = pinAgentToVisitorModel({
+      id: "intelligence",
+      backend: "local",
+      config: {
+        model: "local:model.gguf",
+        transport: "openai_compatible",
+        userAuto: true,
+        userVaultSupply: true,
+        godmodeAutoRosterId: "user-roster",
+      },
+    } as never);
+    expect(pinned.backend).toBe("provider");
+    expect(pinned.config.model).toBe(VISITOR_CHAT_MODEL_ID);
+    expect(VISITOR_CHAT_MODEL_ID).toBe("godmode/auto");
+    expect(pinned.config.transport).toBe("godmode_auto");
+    expect(pinned.config.apiKeyRef).toBe("godmode-auto");
+    expect(pinned.config.godmodeAuto).toBe(true);
+    expect(pinned.config.userAuto).toBe(false);
+    expect(pinned.config.userVaultSupply).toBeUndefined();
+    expect(pinned.config.godmodeAutoRosterId).toBeUndefined();
+    expect(pinned.config.visitorReadOnly).toBe(true);
+  });
+
+  it("limits visitor tools to onboarding guidance and scoped task cards", () => {
+    for (const tool of [
+      "ask_user_secure",
+      "open_guide_surface",
+      "read_wiki_page",
+      "browser_session_create",
+      "todo_write",
+      "use_skill",
+    ]) {
+      expect(isVisitorChatToolAllowed(tool)).toBe(true);
+    }
+    for (const tool of [
+      "write_file",
+      "run_terminal",
+      "git_commit",
+      "save_artifact",
+      "remember",
+      "request_tools",
+    ]) {
+      expect(isVisitorChatToolAllowed(tool)).toBe(false);
+    }
+  });
+
+  it("restricts the visitor browser to provider signup hosts", () => {
+    const hosts = visitorBrowserAllowHosts();
+    expect(hosts).toContain("openrouter.ai");
+    expect(hosts).toContain("console.groq.com");
+    expect(hosts).toContain("aistudio.google.com");
+    expect(hosts).toContain("opencode.ai");
+    expect(hosts.every((host) => host.length > 0)).toBe(true);
+    expect(new Set(hosts).size).toBe(hosts.length);
   });
 });

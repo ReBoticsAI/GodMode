@@ -137,12 +137,14 @@ interface IntelligenceContextValue {
   /** Whether the docked panel is maximized to fill the content area. */
   panelMaximized: boolean;
   setPanelMaximized: (v: boolean) => void;
-  /** Open the panel, optionally jumping to a tab, agent, conversation, and/or maximizing it. */
+  /** Open the panel, optionally jumping to a tab, agent, conversation, chat, and/or maximizing it. */
   openPanel: (opts?: {
     tab?: PanelTab;
     agentId?: string;
     conversationId?: string;
     contactUserId?: string;
+    /** Load this Intelligence ChatSession (e.g. dogfood bench:… traces). */
+    chatId?: string;
     maximized?: boolean;
     prompt?: string;
     autoSend?: boolean;
@@ -341,6 +343,7 @@ export type PanelTab =
   | "knowledge"
   | "bank"
   | "vault"
+  | "benchmarks"
   | "personal-vault"
   | "platform-vault"
   | "admin"
@@ -504,6 +507,7 @@ function readStoredPanelTab(): PanelTab {
     v === "knowledge" ||
     v === "bank" ||
     v === "vault" ||
+    v === "benchmarks" ||
     v === "support"
     ? v
     : "chat";
@@ -1525,6 +1529,7 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
       agentId?: string;
       conversationId?: string;
       contactUserId?: string;
+      chatId?: string;
       maximized?: boolean;
       prompt?: string;
       autoSend?: boolean;
@@ -1534,6 +1539,12 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
     }) => {
       if (opts?.conversationId) {
         setChatTarget({ kind: "conversation", conversationId: opts.conversationId });
+      } else if (opts?.chatId) {
+        setChatTarget({
+          kind: "agent",
+          agentId: opts.agentId ?? "intelligence",
+        });
+        setPendingChatId(opts.chatId);
       } else if (opts?.agentId) {
         setChatTarget({ kind: "agent", agentId: opts.agentId });
         // Agent chat uses IntelligencePanel. The page composer sends the turn.
@@ -1557,7 +1568,9 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
         opts?.tab === "channels" ||
         opts?.tab === "contacts"
           ? "chat"
-          : opts?.tab;
+          : opts?.chatId && !opts?.tab
+            ? "chat"
+            : opts?.tab;
 
       const phone = isPhoneViewport();
       const openAsInformation =
@@ -1624,6 +1637,7 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
     [
       setPanelTab,
       setChatTarget,
+      setPendingChatId,
       refreshDmConversations,
       setKnowledgeSubTab,
       navigatePhoneSurface,

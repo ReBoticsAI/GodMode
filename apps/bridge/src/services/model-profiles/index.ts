@@ -1756,6 +1756,12 @@ const REGISTRY: ModelHarnessProfile[] = [
   GENERIC_LOCAL_PROFILE,
 ];
 
+/** Attached llama-server / LLAMA_EXTERNAL Auto roster (not OpenAI Platform). */
+function isLocalLlmTransport(input: ResolveProfileInput): boolean {
+  const t = (input.transport ?? "").toLowerCase();
+  return t === "local" || t === "llama" || t === "llamacpp";
+}
+
 function isOpenRouterTransport(input: ResolveProfileInput): boolean {
   if ((input.transport ?? "").toLowerCase() === "openrouter") return true;
   const base = (input.baseUrl ?? "").toLowerCase();
@@ -1994,6 +2000,13 @@ export function resolveHarnessProfile(input: ResolveProfileInput): ModelHarnessP
     if (p === "openai_compatible" && isOpencodeZenTransport(input)) {
       return resolveOpencodeZenHarnessProfile(input.model);
     }
+    // Auto → attached llama (transport local) must not fall through to OpenAI
+    // Platform profile. Resolve like a local GGUF using path/model hints.
+    if (p === "openai_compatible" && isLocalLlmTransport(input)) {
+      const hint = input.path ?? input.model ?? "";
+      if (isGemma4Model(hint) || /gemma/i.test(hint)) return GEMMA4_PROFILE;
+      return GENERIC_LOCAL_PROFILE;
+    }
     if (p === "openai_compatible") return OPENAI_PROFILE;
     return OPENAI_PROFILE;
   }
@@ -2121,7 +2134,37 @@ export function resolveProfileForAgent(
           !(baseUrl ?? "").toLowerCase().includes("opencode.ai/zen/go"))
       ) {
         transport = "opencode_zen";
+      } else if (
+        cfg.transport === "local" ||
+        (typeof cfg.godmodeAutoRosterId === "string" &&
+          cfg.godmodeAutoRosterId.startsWith("local-"))
+      ) {
+        transport = "local";
       }
+    }
+    // Local Auto / LLAMA_EXTERNAL: prefer live GGUF path, then model id, then
+    // roster id (local-gemma-*) so we land on gemma-4 instead of openai.
+    if (transport === "local") {
+      const rosterId =
+        typeof cfg.godmodeAutoRosterId === "string"
+          ? cfg.godmodeAutoRosterId
+          : "";
+      const model =
+        typeof cfg.model === "string" && cfg.model.trim()
+          ? cfg.model.trim()
+          : null;
+      const pathHint =
+        runningModelPath ||
+        agent.modelPath ||
+        (model && model !== "local" ? model : null) ||
+        (rosterId.includes("gemma") || (model != null && /gemma/i.test(model))
+          ? "gemma-4"
+          : model);
+      return resolveHarnessProfile({
+        source: "local",
+        path: pathHint,
+        model: pathHint,
+      });
     }
     return resolveHarnessProfile({
       source: "provider",

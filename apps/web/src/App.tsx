@@ -14,11 +14,14 @@ import Vault from "./pages/Vault";
 import Users from "./pages/Users";
 import Shared from "./pages/Shared";
 import AuthGate from "./pages/AuthGate";
-import MarketingRoutes from "./pages/marketing/MarketingRoutes";
 import {
   MARKETING_BASE,
   marketingAtRoot,
 } from "./pages/marketing/marketingBase";
+import {
+  isPublicResourceId,
+  resourceIdForLegacyPath,
+} from "@/lib/public-resources";
 import { FirstRunWizard, OnboardingWizardProvider, useOnboardingGate } from "@/components/FirstRunWizard";
 import { NoWorkspaceGate } from "@/components/NoWorkspaceGate";
 import {
@@ -28,6 +31,7 @@ import {
 } from "@/lib/storage-keys";
 import { ChatUnlockProvider } from "@/lib/chat-unlock-context";
 import { ChatAppShell } from "@/components/chat-shell/ChatAppShell";
+import { floatingSurfaceForPath } from "@/lib/graph-floating-surfaces";
 import Bank from "./pages/Bank";
 import DepartmentOverview from "./pages/DepartmentOverview";
 import UserCalendarPage from "./pages/UserCalendar";
@@ -184,10 +188,37 @@ function landPublicChatOnIntelligence() {
 }
 
 function AppShell() {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const { departments, nodes, loading } = useStructure();
   const { openPanel, panelOpen } = useIntelligence();
   const isMobile = useIsMobile();
+
+  // Former Graph floating routes open as chat-shell sheets over home.
+  useEffect(() => {
+    const surface = floatingSurfaceForPath(pathname);
+    if (!surface) return;
+    const q = new URLSearchParams(search);
+    navigate(
+      {
+        pathname: HOME_PATH,
+        search: search || undefined,
+      },
+      { replace: true }
+    );
+    const timer = window.setTimeout(() => {
+      window.dispatchEvent(
+        new CustomEvent(surface.event, {
+          detail: {
+            vault: q.get("vault"),
+            sub: q.get("sub"),
+            tab: q.get("tab"),
+          },
+        })
+      );
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [navigate, pathname, search]);
 
   // Auto-open chat with page-bound agents only on divisions that use the price sidebar.
   const autoChatAgentId = useMemo(
@@ -445,6 +476,21 @@ function AuthGatedApp() {
   const [forceAuth, setForceAuth] = useState(false);
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+
+  // Former marketing URLs now land in the chat shell with the matching public
+  // resource open. The /www prefix is handled by the router redirect below.
+  useEffect(() => {
+    if (!marketingAtRoot || pathname === "/") return;
+    const resourceId = resourceIdForLegacyPath(pathname);
+    if (!resourceId || !isPublicResourceId(resourceId)) return;
+    const params = new URLSearchParams(search);
+    params.set("resource", resourceId);
+    navigate(
+      { pathname: "/", search: params.toString() ? `?${params}` : "" },
+      { replace: true }
+    );
+  }, [navigate, pathname, search]);
+
   const isSellerLinkConnect = pathname.startsWith("/seller-link/connect");
   const isSellerLinkGithub = pathname.startsWith("/seller-link/github");
   const isSellerLinkStripe = pathname.startsWith("/seller-link/stripe");
@@ -578,7 +624,7 @@ function AuthGatedApp() {
             }}
           >
             <DialogContent
-              className="max-h-[90vh] overflow-y-auto border-0 bg-transparent p-0 shadow-none ring-0 sm:max-w-md"
+              className="max-h-[90vh] overflow-y-auto sm:max-w-md"
               showCloseButton
             >
               <DialogTitle className="sr-only">
@@ -674,23 +720,38 @@ function AuthGatedApp() {
   );
 }
 
+function LegacyMarketingRedirect() {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const resourceId = resourceIdForLegacyPath(pathname);
+    const params = new URLSearchParams(search);
+    if (resourceId && isPublicResourceId(resourceId)) {
+      params.set("resource", resourceId);
+    }
+    navigate(
+      { pathname: "/", search: params.toString() ? `?${params}` : "" },
+      { replace: true }
+    );
+  }, [navigate, pathname, search]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <TooltipProvider delay={200}>
       <TenantProvider>
         <ChatUnlockProvider>
           <Routes>
-            {marketingAtRoot ? (
-              <Route path="/*" element={<MarketingRoutes />} />
-            ) : (
-              <>
-                <Route
-                  path={`${MARKETING_BASE}/*`}
-                  element={<MarketingRoutes />}
-                />
-                <Route path="*" element={<AuthGatedApp />} />
-              </>
-            )}
+            {MARKETING_BASE ? (
+              <Route
+                path={`${MARKETING_BASE}/*`}
+                element={<LegacyMarketingRedirect />}
+              />
+            ) : null}
+            <Route path="*" element={<AuthGatedApp />} />
           </Routes>
         </ChatUnlockProvider>
       </TenantProvider>

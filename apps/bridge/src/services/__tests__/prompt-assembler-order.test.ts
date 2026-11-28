@@ -115,4 +115,43 @@ describe("prompt-assembler Cursor heading order", () => {
     );
     expect(systemPrompt).not.toMatch(/MCP: github/);
   });
+
+  it("compacts system prompt for Auto toolPolicy light", () => {
+    const db = new Database(":memory:") as unknown as AppDatabase;
+    const flow = getDefaultPromptFlowConfig();
+    for (const sec of flow.sections) {
+      sec.enabled = ["base", "memory", "wiki", "capabilities", "final"].includes(
+        sec.id
+      );
+    }
+
+    const full = assemblePrompt(db, {
+      basePrompt: "BASE_IDENTITY_MARKER",
+      flowConfig: flow,
+      agent: null,
+      memoryOverride: "MEMORY_MARKER_BODY",
+      wikiOverride: "WIKI_MARKER_BODY",
+      capabilitiesOverride: "CAPABILITIES_MARKER_BODY",
+      harnessDelta: "HARNESS_DELTA_MARKER",
+    });
+    const light = assemblePrompt(db, {
+      basePrompt: "BASE_IDENTITY_MARKER",
+      flowConfig: flow,
+      agent: null,
+      memoryOverride: "MEMORY_MARKER_BODY",
+      wikiOverride: "WIKI_MARKER_BODY",
+      capabilitiesOverride: "CAPABILITIES_MARKER_BODY",
+      toolPolicy: "light",
+    });
+
+    expect(light.systemPrompt).toContain("<browser_light_loop>");
+    expect(light.systemPrompt).not.toContain("<native_coding_agent>");
+    expect(light.systemPrompt).not.toContain("<plugin_first_policy>");
+    expect(light.systemPrompt).not.toContain("MEMORY_MARKER_BODY");
+    expect(light.systemPrompt).not.toContain("WIKI_MARKER_BODY");
+    expect(light.systemPrompt).not.toContain("CAPABILITIES_MARKER_BODY");
+    expect(full.systemPrompt).toContain("HARNESS_DELTA_MARKER");
+    expect(light.estimatedChars).toBeLessThan(full.estimatedChars);
+    expect(light.estimatedChars).toBeLessThan(full.estimatedChars * 0.55);
+  });
 });

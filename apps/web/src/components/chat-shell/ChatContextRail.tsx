@@ -1,12 +1,6 @@
 import { useState } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,9 +10,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/empty";
 import { useIntelligence } from "@/lib/intelligence-context";
-import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
-import { useChatShellChrome } from "./chat-shell-chrome-context";
 
 type ContextTab = "members" | "knowledge" | "approvals";
 
@@ -85,22 +77,28 @@ function ContextBody({ tab }: { tab: ContextTab }) {
   );
 }
 
-function ContextPanel({
-  tab,
-  onTabChange,
+/**
+ * Context body for the unified shell drawer (or legacy callers).
+ */
+export function ChatContextPanel({
+  embedded = false,
   className,
-  showTitle = true,
 }: {
-  tab: ContextTab;
-  onTabChange: (tab: ContextTab) => void;
+  embedded?: boolean;
   className?: string;
-  showTitle?: boolean;
 }) {
+  const [tab, setTab] = useState<ContextTab>("knowledge");
+
   return (
-    <div className={cn("flex h-full min-h-0 flex-col bg-sidebar", className)}>
-      {showTitle ? (
+    <div
+      className={cn(
+        "flex h-full min-h-0 flex-col bg-sidebar",
+        className
+      )}
+    >
+      {!embedded ? (
         <>
-          <div className="flex h-12 shrink-0 items-center px-3 pr-12">
+          <div className="flex h-12 shrink-0 items-center px-3">
             <span className="text-sm font-medium">Context</span>
           </div>
           <Separator />
@@ -108,7 +106,7 @@ function ContextPanel({
       ) : null}
       <Tabs
         value={tab}
-        onValueChange={(v) => onTabChange(v as ContextTab)}
+        onValueChange={(v) => setTab(v as ContextTab)}
         className="flex min-h-0 flex-1 flex-col"
       >
         <TabsList className="mx-2 mt-2 grid w-auto grid-cols-3">
@@ -132,31 +130,7 @@ function ContextPanel({
   );
 }
 
-/**
- * Right shell rail. Desktop: permanent sidebar. Narrow viewports: sheet opened
- * from the title-bar Context button (no bottom tab strip).
- */
+/** @deprecated Prefer ChatContextPanel inside ChatShellDrawer. */
 export function ChatContextRail() {
-  const isMobile = useIsMobile();
-  const { contextOpen, setContextOpen } = useChatShellChrome();
-  const [tab, setTab] = useState<ContextTab>("knowledge");
-
-  if (isMobile) {
-    return (
-      <Sheet open={contextOpen} onOpenChange={setContextOpen}>
-        <SheetContent side="right" className="w-[min(92vw,18rem)] p-0">
-          <SheetHeader className="sr-only">
-            <SheetTitle>Context</SheetTitle>
-          </SheetHeader>
-          <ContextPanel tab={tab} onTabChange={setTab} />
-        </SheetContent>
-      </Sheet>
-    );
-  }
-
-  return (
-    <aside className="hidden h-full w-72 shrink-0 border-l bg-sidebar lg:flex lg:flex-col">
-      <ContextPanel tab={tab} onTabChange={setTab} />
-    </aside>
-  );
+  return null;
 }

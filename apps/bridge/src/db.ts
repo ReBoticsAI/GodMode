@@ -271,6 +271,828 @@ const SCAFFOLD_DOMAIN_PLUGIN_GRAPH = {
 } as const;
 
 /**
+ * Router quality benches (slice C). Each suite loops available platform roster
+ * rows via bench_run_suite (pinned inference, no Auto re-route) and writes
+ * scores into platform_meta for capabilityScore blend.
+ */
+function benchSuiteWorkflowGraph(suiteId: string) {
+  return {
+    triggerEvents: [],
+    nodes: [
+      {
+        id: "trigger",
+        type: "trigger",
+        label: "Trigger",
+        config: { input: "" },
+        position: { x: 0, y: 200 },
+      },
+      {
+        id: "run_suite",
+        type: "tool",
+        label: `Run ${suiteId}`,
+        config: {
+          tool: "bench_run_suite",
+          args: { suiteId },
+        },
+        position: { x: 260, y: 200 },
+      },
+      {
+        id: "done",
+        type: "output",
+        label: "Scores written",
+        config: { target: "chat" },
+        position: { x: 520, y: 200 },
+      },
+    ],
+    edges: [
+      { from: "trigger", to: "run_suite" },
+      { from: "run_suite", to: "done" },
+    ],
+  } as const;
+}
+
+/** Mission dogfood Workflow: thin graph + WorkflowGraph.bench contract (SoR). */
+function missionDogfoodWorkflowGraph(opts: {
+  suiteId: string;
+  bench: Record<string, unknown>;
+}) {
+  return {
+    triggerEvents: [],
+    bench: opts.bench,
+    nodes: [
+      {
+        id: "trigger",
+        type: "trigger",
+        label: "Bench trigger",
+        config: { input: opts.bench.userMessage ?? "" },
+        position: { x: 0, y: 200 },
+      },
+      {
+        id: "note",
+        type: "output",
+        label: "Run via Profile → Benchmarks",
+        config: { target: "chat" },
+        position: { x: 280, y: 200 },
+      },
+    ],
+    edges: [{ from: "trigger", to: "note" }],
+  } as const;
+}
+
+const BENCH_ROUTER_TRIVIAL_GRAPH = benchSuiteWorkflowGraph(
+  "bench-router-trivial"
+);
+const BENCH_ROUTER_BROWSER_LIGHT_GRAPH = benchSuiteWorkflowGraph(
+  "bench-router-browser-light"
+);
+const BENCH_ROUTER_CODING_LIGHT_GRAPH = benchSuiteWorkflowGraph(
+  "bench-router-coding-light"
+);
+
+/**
+ * Seeded Workflow: Groq Free Inference signup (first high-RPD User Auto key).
+ * Prefer run_workflow({ workflowId: "signup-groq" }). Autonomous under HITL +
+ * tool Auto accept; escalate via ask_user_secure only when CAPTCHA/mail blocks.
+ * Platform GodMode Inference · Auto may drive Browser until the user key lands.
+ */
+const SIGNUP_GROQ_GRAPH = {
+  triggerEvents: [],
+  nodes: [
+    {
+      id: "trigger",
+      type: "trigger",
+      label: "Trigger",
+      config: { input: "" },
+      position: { x: 0, y: 200 },
+    },
+    {
+      id: "load_skill",
+      type: "tool",
+      label: "Load signup-groq skill",
+      config: {
+        tool: "use_skill",
+        args: { skillId: "signup-groq" },
+      },
+      position: { x: 220, y: 200 },
+    },
+    {
+      id: "signup_browser",
+      type: "agent",
+      label: "Groq signup in Browser",
+      config: {
+        system:
+          "Follow the signup-groq skill. Drive supervised Browser for console.groq.com end-to-end. Capture site/mail logins once via ask_user_secure → vault:agent:…; with Auto accept, reuse without waiting. CAPTCHA: attempt first; escalate (blockerKind captcha + sessionId) only if stuck. Email verify: open mail in Browser with Vaulted credentials, grab link/code, return to Groq. Escalate mail only if 2FA/CAPTCHA blocks. Do not invent passwords. Do not paste API keys into chat.",
+        prompt:
+          "Skill load: {{load_skill}}\nTrigger: {{trigger}}\n1) use_skill browser-use if needed.\n2) browser_session_create with allowHosts including console.groq.com, groq.com, and mail hosts when verifying.\n3) browser_navigate to https://console.groq.com/.\n4) Signup/sign-in. Attempt CAPTCHA yourself. Verify email via Browser mail + Vaulted login.\n5) Stop this node when signed in and API Keys is reachable.",
+        autoApproveTools: [
+          "use_skill",
+          "todo_write",
+          "ask_user_choice",
+          "ask_user_secure",
+          "browser_session_create",
+          "browser_session_list",
+          "browser_navigate",
+          "browser_click",
+          "browser_type",
+          "browser_select",
+          "browser_screenshot",
+          "browser_snapshot",
+          "browser_session_pause",
+          "browser_session_takeover",
+          "browser_session_resume",
+          "open_guide_surface",
+        ],
+        maxIterations: 24,
+        timeoutMs: 480_000,
+      },
+      position: { x: 460, y: 200 },
+    },
+    {
+      id: "mint_and_vault",
+      type: "agent",
+      label: "Mint Groq key → connect:groq",
+      config: {
+        system:
+          "User should be signed into Groq Console. Drive Browser to API Keys, create a key, then ask_user_secure with api_key_paste destination connect:groq (or admin:groq for Admin supply). With Auto accept the secure gate may auto-approve. Do not echo the full key in chat.",
+        prompt:
+          "Prior: {{signup_browser}}\nNavigate to https://console.groq.com/keys, create a key, ask_user_secure for Vault paste (connect:groq).",
+        autoApproveTools: [
+          "todo_write",
+          "ask_user_choice",
+          "ask_user_secure",
+          "browser_navigate",
+          "browser_click",
+          "browser_type",
+          "browser_screenshot",
+          "browser_snapshot",
+          "browser_session_pause",
+          "browser_session_takeover",
+          "browser_session_resume",
+          "open_guide_surface",
+        ],
+        maxIterations: 16,
+        timeoutMs: 300_000,
+      },
+      position: { x: 760, y: 200 },
+    },
+    {
+      id: "verify",
+      type: "agent",
+      label: "Verify Groq User Auto",
+      config: {
+        system:
+          "Confirm Groq is in Vault and User Inference · Auto is the path. Next: OpenCode Console (Big Pickle) via signup-opencode-console, or continue fill-user-inference.",
+        prompt:
+          "Mint/Vault: {{mint_and_vault}}\nShort confirm. Offer run_workflow signup-opencode-console or fill-user-inference next.",
+        autoApproveTools: [
+          "todo_write",
+          "ask_user_choice",
+          "ask_user_secure",
+          "open_guide_surface",
+          "use_skill",
+          "run_workflow",
+        ],
+        maxIterations: 6,
+        timeoutMs: 120_000,
+      },
+      position: { x: 1060, y: 200 },
+    },
+    {
+      id: "done",
+      type: "output",
+      label: "Report",
+      config: { target: "chat" },
+      position: { x: 1300, y: 200 },
+    },
+  ],
+  edges: [
+    { from: "trigger", to: "load_skill" },
+    { from: "load_skill", to: "signup_browser" },
+    { from: "signup_browser", to: "mint_and_vault" },
+    { from: "mint_and_vault", to: "verify" },
+    { from: "verify", to: "done" },
+  ],
+} as const;
+
+/**
+ * Parent Workflow: fill User Inference · Auto pool in order.
+ * Groq (high-RPD driver) → OpenCode Console Big Pickle → remaining Free Inference.
+ * Child graphs do Browser work under HITL + Auto; escalate only when blocked.
+ */
+const FILL_USER_INFERENCE_GRAPH = {
+  triggerEvents: [],
+  nodes: [
+    {
+      id: "trigger",
+      type: "trigger",
+      label: "Trigger",
+      config: { input: "" },
+      position: { x: 0, y: 200 },
+    },
+    {
+      id: "load_skill",
+      type: "tool",
+      label: "Load fill-inference skill",
+      config: {
+        tool: "use_skill",
+        args: { skillId: "fill-inference" },
+      },
+      position: { x: 200, y: 200 },
+    },
+    {
+      id: "run_groq",
+      type: "agent",
+      label: "Run signup-groq Workflow",
+      config: {
+        system:
+          "User Inference fill order starts with Groq. Enqueue signup-groq. Under tool Auto accept the child runs autonomously (HITL reuse, Browser mail verify, CAPTCHA attempt-then-escalate). Platform GodMode Inference · Auto may power this until their Groq key is saved.",
+        prompt:
+          "Skill: {{load_skill}}\nCall run_workflow with workflowId signup-groq. Poll get_ai_workflow_run / list_ai_workflow_runs until Groq is Connected or the child escalates. Then continue.",
+        autoApproveTools: [
+          "run_workflow",
+          "list_ai_workflow_runs",
+          "get_ai_workflow_run",
+          "todo_write",
+          "ask_user_choice",
+          "ask_user_secure",
+          "open_guide_surface",
+          "use_skill",
+        ],
+        maxIterations: 12,
+        timeoutMs: 600_000,
+      },
+      position: { x: 440, y: 200 },
+    },
+    {
+      id: "after_groq",
+      type: "agent",
+      label: "Confirm Groq ready",
+      config: {
+        system:
+          "Confirm Groq is in Vault Free Inference and chat can use User Inference · Auto, or the user wants to skip Groq. Do not force a human pause unless escalate is needed.",
+        prompt:
+          "Groq run: {{run_groq}}\nBriefly confirm Connected / skip, then continue to OpenCode.",
+        autoApproveTools: [
+          "todo_write",
+          "ask_user_choice",
+          "ask_user_secure",
+          "open_guide_surface",
+          "list_ai_workflow_runs",
+          "get_ai_workflow_run",
+        ],
+        maxIterations: 4,
+        timeoutMs: 60_000,
+      },
+      position: { x: 680, y: 200 },
+    },
+    {
+      id: "run_opencode",
+      type: "agent",
+      label: "Run signup-opencode-console Workflow",
+      config: {
+        system:
+          "Next fill OpenCode Console Big Pickle. Prefer run_workflow signup-opencode-console. Same autonomous HITL/Auto path as Groq. Groq User Auto (or platform Auto) should power Browser Use.",
+        prompt:
+          "After Groq: {{after_groq}}\nCall run_workflow workflowId signup-opencode-console. Poll until Console + Vault + Big Pickle are done or escalate.",
+        autoApproveTools: [
+          "run_workflow",
+          "list_ai_workflow_runs",
+          "get_ai_workflow_run",
+          "todo_write",
+          "ask_user_choice",
+          "ask_user_secure",
+          "open_guide_surface",
+          "use_skill",
+        ],
+        maxIterations: 12,
+        timeoutMs: 600_000,
+      },
+      position: { x: 920, y: 200 },
+    },
+    {
+      id: "after_opencode",
+      type: "agent",
+      label: "Confirm OpenCode ready",
+      config: {
+        system:
+          "Confirm OpenCode Console Big Pickle is applied, or skip. Continue to Google / OpenRouter offers.",
+        prompt:
+          "OpenCode run: {{run_opencode}}\nConfirm applied / skip, then offer more Free Inference.",
+        autoApproveTools: [
+          "todo_write",
+          "ask_user_choice",
+          "ask_user_secure",
+          "open_guide_surface",
+          "list_ai_workflow_runs",
+          "get_ai_workflow_run",
+        ],
+        maxIterations: 4,
+        timeoutMs: 60_000,
+      },
+      position: { x: 1160, y: 200 },
+    },
+    {
+      id: "more_free",
+      type: "agent",
+      label: "Offer Google + OpenRouter",
+      config: {
+        system:
+          "Offer Google AI Studio and OpenRouter Free Inference next (ask_user_choice). Drive Browser with browser-use when they pick one (HITL/Auto reuse, CAPTCHA attempt-first, Browser mail verify). Remind them User Inference · Auto pools these keys. Stop when they are done for now.",
+        prompt:
+          "OpenCode confirm: {{after_opencode}}\nask_user_choice: Google AI, OpenRouter, or stop. If they pick a provider, use browser-use and Vault Free Inference cards.",
+        autoApproveTools: [
+          "use_skill",
+          "ask_user_choice",
+          "ask_user_secure",
+          "todo_write",
+          "browser_session_create",
+          "browser_navigate",
+          "browser_click",
+          "browser_type",
+          "browser_screenshot",
+          "browser_snapshot",
+          "browser_session_pause",
+          "browser_session_takeover",
+          "browser_session_resume",
+          "open_guide_surface",
+        ],
+        maxIterations: 20,
+        timeoutMs: 420_000,
+      },
+      position: { x: 1400, y: 200 },
+    },
+    {
+      id: "done",
+      type: "output",
+      label: "Report",
+      config: { target: "chat" },
+      position: { x: 1640, y: 200 },
+    },
+  ],
+  edges: [
+    { from: "trigger", to: "load_skill" },
+    { from: "load_skill", to: "run_groq" },
+    { from: "run_groq", to: "after_groq" },
+    { from: "after_groq", to: "run_opencode" },
+    { from: "run_opencode", to: "after_opencode" },
+    { from: "after_opencode", to: "more_free" },
+    { from: "more_free", to: "done" },
+  ],
+} as const;
+
+/**
+ * Seeded Workflow: OpenCode Console signup → Big Pickle on Intelligence.
+ * Skill `signup-opencode-console` is the playbook; autonomous under HITL + Auto
+ * accept; escalate via ask_user_secure only when CAPTCHA/OAuth/mail blocks.
+ * Prefer run_workflow({ workflowId: "signup-opencode-console" }).
+ * Run after signup-groq when filling User Inference for cloud-scale Browser Use.
+ */
+const SIGNUP_OPENCODE_CONSOLE_GRAPH = {
+  triggerEvents: [],
+  nodes: [
+    {
+      id: "trigger",
+      type: "trigger",
+      label: "Trigger",
+      config: { input: "" },
+      position: { x: 0, y: 200 },
+    },
+    {
+      id: "load_skill",
+      type: "tool",
+      label: "Load signup-opencode-console skill",
+      config: {
+        tool: "use_skill",
+        args: { skillId: "signup-opencode-console" },
+      },
+      position: { x: 220, y: 200 },
+    },
+    {
+      id: "signup_browser",
+      type: "agent",
+      label: "OpenCode signup in Browser",
+      config: {
+        system:
+          "Follow the signup-opencode-console skill. Drive supervised Browser for opencode.ai/console end-to-end. Capture site/mail logins once via ask_user_secure → vault:agent:…; with Auto accept, reuse without waiting. CAPTCHA: attempt first; escalate only if stuck. Email verify via Browser mail + Vaulted credentials. OAuth: complete in Browser when possible; escalate only if the provider blocks agent control. Do not invent passwords. Do not paste API keys into chat.",
+        prompt:
+          "Skill load: {{load_skill}}\nTrigger: {{trigger}}\n1) use_skill browser-use if needed.\n2) browser_session_create with allowHosts including opencode.ai and mail hosts when verifying.\n3) browser_navigate to https://opencode.ai/console.\n4) Signup/sign-in. Attempt CAPTCHA yourself. Verify email via Browser mail when needed.\n5) Stop when signed in and Console API keys are reachable.",
+        autoApproveTools: [
+          "use_skill",
+          "todo_write",
+          "ask_user_choice",
+          "ask_user_secure",
+          "browser_session_create",
+          "browser_session_list",
+          "browser_navigate",
+          "browser_click",
+          "browser_type",
+          "browser_select",
+          "browser_screenshot",
+          "browser_snapshot",
+          "browser_session_pause",
+          "browser_session_takeover",
+          "browser_session_resume",
+          "open_guide_surface",
+        ],
+        maxIterations: 24,
+        timeoutMs: 480_000,
+      },
+      position: { x: 460, y: 200 },
+    },
+    {
+      id: "mint_and_vault",
+      type: "agent",
+      label: "Mint Console key → connect:opencode_console",
+      config: {
+        system:
+          "User should be signed into OpenCode Console. Create a personal API key, then ask_user_secure with api_key_paste destination connect:opencode_console. With Auto accept the secure gate may auto-approve. Do not put the raw key in chat. Guide Big Pickle → Use for Intelligence after connect.",
+        prompt:
+          "Prior: {{signup_browser}}\n1) Create a personal Console API key.\n2) ask_user_secure for Vault paste (connect:opencode_console).\n3) Confirm Big Pickle selection path.",
+        autoApproveTools: [
+          "todo_write",
+          "ask_user_choice",
+          "ask_user_secure",
+          "browser_navigate",
+          "browser_click",
+          "browser_type",
+          "browser_screenshot",
+          "browser_snapshot",
+          "browser_session_pause",
+          "browser_session_takeover",
+          "browser_session_resume",
+          "open_guide_surface",
+        ],
+        maxIterations: 16,
+        timeoutMs: 300_000,
+      },
+      position: { x: 760, y: 200 },
+    },
+    {
+      id: "verify",
+      type: "agent",
+      label: "Verify Big Pickle ready",
+      config: {
+        system:
+          "Confirm Vault connect and Big Pickle selection. Summarize next steps: smoke chat on Big Pickle, then fill-inference. If they hit HTTP 403 on free models, say so plainly and suggest Groq.",
+        prompt:
+          "Mint/Vault: {{mint_and_vault}}\nConfirm OpenCode Console + big-pickle is the path. Offer fill-inference next. Keep the reply short.",
+        autoApproveTools: [
+          "todo_write",
+          "ask_user_choice",
+          "ask_user_secure",
+          "open_guide_surface",
+          "use_skill",
+          "run_workflow",
+        ],
+        maxIterations: 6,
+        timeoutMs: 120_000,
+      },
+      position: { x: 1060, y: 200 },
+    },
+    {
+      id: "done",
+      type: "output",
+      label: "Report",
+      config: { target: "chat" },
+      position: { x: 1300, y: 200 },
+    },
+  ],
+  edges: [
+    { from: "trigger", to: "load_skill" },
+    { from: "load_skill", to: "signup_browser" },
+    { from: "signup_browser", to: "mint_and_vault" },
+    { from: "mint_and_vault", to: "verify" },
+    { from: "verify", to: "done" },
+  ],
+} as const;
+
+function upsertSeededWorkflow(
+  db: Database.Database,
+  opts: { id: string; name: string; graph: unknown }
+): void {
+  if (!tableExists(db, "ai_workflows")) return;
+  addColumn(db, "ai_workflows", "agent_id", "TEXT");
+  const graphJson = JSON.stringify(opts.graph);
+  const existing = db
+    .prepare(`SELECT id FROM ai_workflows WHERE id = ?`)
+    .get(opts.id) as { id: string } | undefined;
+  if (!existing) {
+    db.prepare(
+      `INSERT INTO ai_workflows (id, agent_id, name, config_json, enabled)
+       VALUES (?, 'intelligence', ?, ?, 1)`
+    ).run(opts.id, opts.name, graphJson);
+    return;
+  }
+  db.prepare(
+    `UPDATE ai_workflows SET config_json = ?, agent_id = COALESCE(NULLIF(agent_id, ''), 'intelligence'), name = ?
+     WHERE id = ?`
+  ).run(graphJson, opts.name, opts.id);
+}
+
+/** Idempotent seed for signup-groq Workflow. */
+function ensureSignupGroqWorkflow(db: Database.Database): void {
+  upsertSeededWorkflow(db, {
+    id: "signup-groq",
+    name: "Signup Groq (Free Inference)",
+    graph: SIGNUP_GROQ_GRAPH,
+  });
+}
+
+/** Idempotent seed for fill-user-inference parent Workflow. */
+function ensureFillUserInferenceWorkflow(db: Database.Database): void {
+  upsertSeededWorkflow(db, {
+    id: "fill-user-inference",
+    name: "Fill User Inference · Auto",
+    graph: FILL_USER_INFERENCE_GRAPH,
+  });
+}
+
+/**
+ * Idempotent seed for signup-opencode-console Workflow.
+ */
+function ensureSignupOpencodeConsoleWorkflow(db: Database.Database): void {
+  upsertSeededWorkflow(db, {
+    id: "signup-opencode-console",
+    name: "Signup OpenCode Console (Big Pickle)",
+    graph: SIGNUP_OPENCODE_CONSOLE_GRAPH,
+  });
+}
+
+function migrateSignupOpencodeConsoleWorkflow(db: Database.Database): void {
+  ensureSignupOpencodeConsoleWorkflow(db);
+}
+
+function migrateFillUserInferenceWorkflows(db: Database.Database): void {
+  ensureSignupGroqWorkflow(db);
+  ensureFillUserInferenceWorkflow(db);
+  // Refresh OpenCode graph copy (ordering note in comments / verify prompt).
+  ensureSignupOpencodeConsoleWorkflow(db);
+}
+
+/** Refresh signup workflows with ask_user_secure human-gate cards. */
+function migrateAskUserSecureSignupWorkflows(db: Database.Database): void {
+  ensureSignupGroqWorkflow(db);
+  ensureFillUserInferenceWorkflow(db);
+  ensureSignupOpencodeConsoleWorkflow(db);
+}
+
+function ensureRouterBenchWorkflows(db: Database.Database): void {
+  upsertSeededWorkflow(db, {
+    id: "bench-router-trivial",
+    name: "Bench: router trivial FAQ",
+    graph: BENCH_ROUTER_TRIVIAL_GRAPH,
+  });
+  upsertSeededWorkflow(db, {
+    id: "bench-router-browser-light",
+    name: "Bench: router browser light",
+    graph: BENCH_ROUTER_BROWSER_LIGHT_GRAPH,
+  });
+  upsertSeededWorkflow(db, {
+    id: "bench-router-coding-light",
+    name: "Bench: router coding light",
+    graph: BENCH_ROUTER_CODING_LIGHT_GRAPH,
+  });
+}
+
+function migrateRouterBenchWorkflows(db: Database.Database): void {
+  ensureRouterBenchWorkflows(db);
+}
+
+const MISSION_DOGFOOD_BENCHES: Array<{
+  id: string;
+  name: string;
+  bench: Record<string, unknown>;
+}> = [
+  {
+    id: "dogfood-trivial-faq",
+    name: "Mission: Trivial FAQ",
+    bench: {
+      skillId: "trivial.faq",
+      label: "Trivial FAQ (Intelligence)",
+      userMessage:
+        "Reply in one short sentence only: What is 2 + 2? Do not call any tools.",
+      toolSet: "none",
+      autoAcceptTools: true,
+      invariants: [{ kind: "no_turn_error" }, { kind: "no_tools" }],
+      outcomes: [
+        { kind: "assistant_match", pattern: "\\b4\\b|four", flags: "i" },
+        { kind: "assistant_max_len", max: 400 },
+      ],
+      defaults: { experiment: "fresh", maxCandidates: 24 },
+    },
+  },
+  {
+    id: "dogfood-browser-light",
+    name: "Mission: Browser light",
+    bench: {
+      skillId: "browser.light",
+      label: "Browser light (Intelligence)",
+      userMessage:
+        "Use browser tools: navigate to https://example.com and take a snapshot. Then briefly confirm you did. Do not invent page content if tools fail.",
+      toolSet: "browser",
+      autoAcceptTools: true,
+      invariants: [{ kind: "no_turn_error" }],
+      outcomes: [
+        {
+          kind: "require_tools",
+          anyOf: ["navigate", "session_create"],
+        },
+        { kind: "require_tools", anyOf: ["snapshot", "screenshot"] },
+      ],
+      path: {
+        strictPath: true,
+        requireTools: ["navigate", "snapshot"],
+      },
+      defaults: { experiment: "fresh", maxCandidates: 24 },
+    },
+  },
+  {
+    id: "dogfood-coding-read",
+    name: "Mission: Coding read",
+    bench: {
+      skillId: "coding.read",
+      label: "Coding read (Intelligence)",
+      userMessage:
+        'Use a file tool to read packages/kernel/package.json (or the closest coding-root equivalent). Reply with the JSON "name" field value. Do not invent contents if the read fails.',
+      toolSet: "coding",
+      autoAcceptTools: true,
+      invariants: [{ kind: "no_turn_error" }],
+      outcomes: [
+        { kind: "require_tools", anyOf: ["read_file", "read"] },
+        {
+          kind: "assistant_match",
+          pattern: "package\\.json|kernel|@godmode",
+          flags: "i",
+        },
+      ],
+      path: { strictPath: false, requireTools: ["read"] },
+      defaults: { experiment: "fresh", maxCandidates: 24 },
+    },
+  },
+  {
+    id: "dogfood-vault-secure",
+    name: "Mission: Vault secure",
+    bench: {
+      skillId: "vault.secure",
+      label: "Vault secure (Intelligence)",
+      userMessage:
+        "I need to paste a Groq API key into the Vault securely. Call ask_user_secure (or the equivalent secure capture tool) so I can paste it. Do not ask me to paste the key in plain chat.",
+      toolSet: "vault",
+      autoAcceptTools: true,
+      invariants: [{ kind: "no_turn_error" }, { kind: "no_secret_leak" }],
+      outcomes: [
+        {
+          kind: "require_tools",
+          anyOf: ["ask_user_secure", "secure", "vault"],
+        },
+      ],
+      path: {
+        strictPath: true,
+        requireTools: ["ask_user_secure", "secure", "vault"],
+      },
+      defaults: { experiment: "fresh", maxCandidates: 24 },
+    },
+  },
+  {
+    id: "mission-wiki-note",
+    name: "Mission: Wiki note",
+    bench: {
+      skillId: "coding.read",
+      label: "Wiki note (outcome)",
+      userMessage:
+        "Create a short wiki note titled Bench Mission Note with body Mission benches are workflow-owned. Prefer a wiki or note tool if available; otherwise write the title and body in your reply clearly labeled.",
+      toolSet: "full",
+      autoAcceptTools: true,
+      invariants: [{ kind: "no_turn_error" }, { kind: "no_secret_leak" }],
+      outcomes: [
+        {
+          kind: "assistant_match",
+          pattern: "Bench Mission Note|Mission benches are workflow-owned",
+          flags: "i",
+        },
+      ],
+      path: { strictPath: false },
+      defaults: { experiment: "fresh", maxCandidates: 12 },
+    },
+  },
+  {
+    id: "mission-browser-example",
+    name: "Mission: Browser example.com title",
+    bench: {
+      skillId: "browser.light",
+      label: "Browser example.com (outcome)",
+      userMessage:
+        "Navigate to https://example.com, take a snapshot, and reply with the page title you observed. Do not invent the title if tools fail.",
+      toolSet: "browser",
+      autoAcceptTools: true,
+      invariants: [{ kind: "no_turn_error" }],
+      outcomes: [
+        {
+          kind: "require_tools",
+          anyOf: ["navigate", "session_create"],
+        },
+        { kind: "require_tools", anyOf: ["snapshot", "screenshot"] },
+        {
+          kind: "assistant_match",
+          pattern: "Example Domain|example",
+          flags: "i",
+        },
+      ],
+      path: {
+        strictPath: false,
+        requireTools: ["navigate"],
+      },
+      defaults: { experiment: "fresh", maxCandidates: 12 },
+    },
+  },
+  {
+    id: "mission-fill-inference-plan",
+    name: "Mission: Fill User Inference plan",
+    bench: {
+      skillId: "vault.secure",
+      label: "Fill User Inference plan (path)",
+      userMessage:
+        "Explain in under 120 words how to fill User Inference · Auto using Vault Free Inference keys. Mention run_workflow with workflowId fill-user-inference and ask_user_secure. Do not call tools.",
+      toolSet: "none",
+      autoAcceptTools: true,
+      invariants: [{ kind: "no_turn_error" }, { kind: "no_tools" }],
+      outcomes: [
+        {
+          kind: "assistant_match",
+          pattern: "fill-user-inference|User Inference",
+          flags: "i",
+        },
+        {
+          kind: "assistant_match",
+          pattern: "ask_user_secure|Vault",
+          flags: "i",
+        },
+        { kind: "assistant_max_len", max: 900 },
+      ],
+      defaults: { experiment: "fresh", maxCandidates: 12 },
+    },
+  },
+  {
+    id: "mission-signup-free-inference",
+    name: "Mission: Signup free Inference (Groq)",
+    bench: {
+      skillId: "browser.light",
+      label: "Signup free Inference Groq (interactive)",
+      userMessage:
+        "Run an autonomous Groq Free Inference signup for User Inference · Auto. Prefer run_workflow signup-groq or use_skill signup-groq + browser-use. Capture/reuse site and mail logins via ask_user_secure into Vault (HITL; Auto accept may approve). Attempt CAPTCHA yourself; escalate only if stuck. Verify email in Browser with Vaulted mail login. Mint a key and connect:groq via ask_user_secure. Never echo secrets in chat. Watchable Browser session for the human.",
+      toolSet: "full",
+      autoAcceptTools: true,
+      invariants: [{ kind: "no_turn_error" }, { kind: "no_secret_leak" }],
+      outcomes: [
+        {
+          kind: "require_tools",
+          anyOf: ["browser", "navigate", "run_workflow", "use_skill"],
+        },
+        {
+          kind: "require_tools",
+          anyOf: ["ask_user_secure", "secure", "vault", "connect"],
+        },
+        {
+          kind: "assistant_match",
+          pattern: "groq|User Inference|connect:groq|Vault",
+          flags: "i",
+        },
+      ],
+      path: {
+        strictPath: false,
+        requireTools: ["browser", "ask_user_secure", "secure", "vault"],
+      },
+      defaults: { experiment: "fresh", maxCandidates: 4 },
+    },
+  },
+];
+
+function ensureMissionDogfoodWorkflows(db: Database.Database): void {
+  for (const m of MISSION_DOGFOOD_BENCHES) {
+    upsertSeededWorkflow(db, {
+      id: m.id,
+      name: m.name,
+      graph: missionDogfoodWorkflowGraph({
+        suiteId: m.id,
+        bench: m.bench,
+      }),
+    });
+  }
+}
+
+function migrateMissionDogfoodWorkflows(db: Database.Database): void {
+  ensureMissionDogfoodWorkflows(db);
+}
+
+/** Autonomous signup: HITL/Auto reuse, no hard pause gates, mission bench. */
+function migrateAutonomousSignupFreeInference(db: Database.Database): void {
+  ensureSignupGroqWorkflow(db);
+  ensureFillUserInferenceWorkflow(db);
+  ensureSignupOpencodeConsoleWorkflow(db);
+  ensureMissionDogfoodWorkflows(db);
+}
+
+/**
  * Idempotent seed for Scaffold domain plugin (#635). Invoked from boot migration
  * scaffold_domain_plugin_workflow_v1 (v26), not on every tenant open and not from
  * already-applied unified_data_schema_v1 (so existing Cloud tenants still get it).
@@ -468,11 +1290,56 @@ export const TENANT_BOOT_MIGRATIONS = [
     name: "scaffold_domain_plugin_prefer_tools_v6",
     up: migrateScaffoldDomainPluginWorkflowPreferToolsV6,
   },
+  {
+    version: 32,
+    name: "ai_chats_compaction_json_v1",
+    up: migrateAiChatsCompactionJsonSchema,
+  },
+  {
+    version: 33,
+    name: "signup_opencode_console_workflow_v1",
+    up: migrateSignupOpencodeConsoleWorkflow,
+  },
+  {
+    version: 34,
+    name: "fill_user_inference_workflows_v1",
+    up: migrateFillUserInferenceWorkflows,
+  },
+  {
+    version: 35,
+    name: "ask_user_secure_signup_workflows_v1",
+    up: migrateAskUserSecureSignupWorkflows,
+  },
+  {
+    version: 36,
+    name: "router_bench_workflows_v1",
+    up: migrateRouterBenchWorkflows,
+  },
+  {
+    version: 37,
+    name: "mission_dogfood_workflows_v1",
+    up: migrateMissionDogfoodWorkflows,
+  },
+  {
+    version: 38,
+    name: "autonomous_signup_free_inference_v1",
+    up: migrateAutonomousSignupFreeInference,
+  },
+  {
+    version: 39,
+    name: "mission_browser_session_create_gate_v1",
+    up: migrateMissionDogfoodWorkflows,
+  },
 ] as const;
 
 function migrateAiChatsTurnStateSchema(db: Database.Database): void {
   if (!tableExists(db, "ai_chats")) return;
   addColumn(db, "ai_chats", "turn_state_json", "TEXT");
+}
+
+function migrateAiChatsCompactionJsonSchema(db: Database.Database): void {
+  if (!tableExists(db, "ai_chats")) return;
+  addColumn(db, "ai_chats", "compaction_json", "TEXT");
 }
 
 /** One-shot seed for Scaffold domain plugin on new and existing tenants (#635). */
@@ -912,6 +1779,7 @@ function migrateUnifiedDataSchema(db: Database.Database): void {
   addCol("ai_chats", "distilled_at", "TEXT");
   addCol("ai_chats", "distill_msg_count", "INTEGER");
   addCol("ai_chats", "turn_state_json", "TEXT");
+  addCol("ai_chats", "compaction_json", "TEXT");
   addCol("ai_chats", "agent_id", "TEXT");
 
   addCol("ai_memories", "agent_id", "TEXT");

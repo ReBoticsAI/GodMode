@@ -30,12 +30,13 @@ import {
 import { ProviderConnectMethodBadges } from "@/pages/ai-settings/provider-connect-methods";
 
 /**
- * OpenCode Console catalog snapshot (2026-11-16).
+ * OpenCode Console catalog snapshot (2026-11-25).
  * Keep in sync with OPENCODE_CONSOLE_CHAT_CATALOG in
  * apps/bridge/src/services/opencode-console-platform.ts.
  * The live list (fetched with your key) is merged in when available.
  */
 const OPENCODE_CONSOLE_CHAT = [
+  { id: "big-pickle", label: "Big Pickle (free)" },
   { id: "kimi-k3", label: "Kimi K3" },
   { id: "gpt-6.1-sol", label: "GPT 6.1 Sol" },
   { id: "glm-5.3", label: "GLM 5.3" },
@@ -59,9 +60,7 @@ export function OpencodeConsoleCard({
 }) {
   const [status, setStatus] = useState<OpencodeConsoleAuthStatus | null>(null);
   const [apiKey, setApiKey] = useState("");
-  const [modelChoice, setModelChoice] = useState<string>(
-    OPENCODE_CONSOLE_CHAT[0].id
-  );
+  const [modelChoice, setModelChoice] = useState<string>("big-pickle");
   const [customSlug, setCustomSlug] = useState("");
   const [liveModels, setLiveModels] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -160,10 +159,9 @@ export function OpencodeConsoleCard({
           OpenCode Console
         </CardTitle>
         <CardDescription>
-          Metered pay-as-you-go key from the OpenCode Console. Models run through
-          the OpenAI-compatible inference endpoint with a Console harness. Which
-          models your key can use is governed by workspace model access in the
-          Console. Not OpenCode Go (subscription) and not OpenCode Zen.
+          Console API key (credits + free models your workspace lists). Prefer
+          Big Pickle (free) for first chat, then paid Console models as needed.
+          Not OpenCode Go (subscription) and not OpenCode Zen.
         </CardDescription>
         <ProviderConnectMethodBadges providerId="opencode-console" />
       </CardHeader>
@@ -180,7 +178,7 @@ export function OpencodeConsoleCard({
         {!status?.connected ? (
           <>
             <p className="text-sm text-muted-foreground">
-              Sign in, add credits, and copy your key from{" "}
+              Sign in at{" "}
               <a
                 href="https://opencode.ai/console"
                 target="_blank"
@@ -190,7 +188,8 @@ export function OpencodeConsoleCard({
                 OpenCode Console
                 <ExternalLinkIcon className="size-3" />
               </a>
-              . Prefer chat/completions-compatible model ids; use custom for others.
+              , create an API key, then pick Big Pickle (free) when listed. Credits
+              are only needed for paid Console models.
             </p>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
               <div className="flex flex-1 flex-col gap-1">

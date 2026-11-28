@@ -1,98 +1,137 @@
 import { useEffect } from "react";
 import { PanelLeftIcon, PanelRightIcon } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { ModeToggle } from "@/components/ModeToggle";
 import { IntelligencePanel } from "@/components/intelligence/IntelligencePanel";
 import { useIntelligence } from "@/lib/intelligence-context";
-import { useTenant } from "@/lib/tenant-context";
-import { useIsMobile } from "@/hooks/use-mobile";
+import { useShellPortrait } from "@/hooks/use-shell-aspect";
 import { cn } from "@/lib/utils";
+import { ChatAccountMenu } from "./ChatAccountMenu";
 import { ChatAppsMenu } from "./ChatAppsMenu";
-import { ChatCollaborationCanvas } from "./ChatCollaborationCanvas";
-import { ChatContextRail } from "./ChatContextRail";
+import { ChatShellDrawer } from "./ChatShellDrawer";
+import { ChatShellSurfaceHost } from "./ChatShellSurfaceHost";
 import {
   ChatShellChromeProvider,
   useChatShellChrome,
 } from "./chat-shell-chrome-context";
-import { CollaborationCanvasProvider } from "./collaboration-canvas-context";
+import {
+  CollaborationCanvasProvider,
+  useOptionalCollaborationCanvas,
+} from "./collaboration-canvas-context";
+
+function CanvasStageEventBridge() {
+  const canvas = useOptionalCollaborationCanvas();
+
+  useEffect(() => {
+    if (!canvas) return;
+    const onBrowser = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ sessionId?: string | null }>).detail;
+      canvas.openCanvas({
+        kind: "browser",
+        title: "Browser",
+        sessionId: detail?.sessionId ?? null,
+      });
+    };
+    const onComputer = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ sessionId?: string | null }>).detail;
+      canvas.openCanvas({
+        kind: "computer",
+        title: "Computer",
+        sessionId: detail?.sessionId ?? null,
+      });
+    };
+    window.addEventListener("godmode:open-browser-canvas", onBrowser);
+    window.addEventListener("godmode:open-computer-canvas", onComputer);
+    return () => {
+      window.removeEventListener("godmode:open-browser-canvas", onBrowser);
+      window.removeEventListener("godmode:open-computer-canvas", onComputer);
+    };
+  }, [canvas]);
+
+  return null;
+}
 
 function ShellHeader() {
-  const { user } = useTenant();
-  const isMobile = useIsMobile();
   const {
     directoryOpen,
     toggleDirectory,
-    contextOpen,
+    drawerOpen,
     toggleContext,
+    contextOpen,
   } = useChatShellChrome();
-  const initials =
-    (user?.displayName || user?.email || "U")
-      .split(/\s+/)
-      .map((p) => p[0])
-      .join("")
-      .slice(0, 2)
-      .toUpperCase() || "U";
 
   return (
     <header className="flex h-12 w-full shrink-0 items-center gap-2 border-b px-3">
-      {isMobile ? (
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label="Open directory"
+        aria-expanded={directoryOpen}
+        aria-pressed={directoryOpen}
+        onClick={toggleDirectory}
+      >
+        <PanelLeftIcon />
+      </Button>
+      <span className="font-heading text-sm tracking-tight">GodMode</span>
+      <div className="ml-auto flex items-center gap-2">
+        <ModeToggle size="icon" />
+        <ChatAppsMenu />
+        <ChatAccountMenu />
         <Button
           type="button"
           variant="ghost"
           size="icon"
-          aria-label="Open directory"
-          aria-expanded={directoryOpen}
-          onClick={toggleDirectory}
+          aria-label="Open context"
+          aria-expanded={contextOpen}
+          aria-pressed={drawerOpen && contextOpen}
+          onClick={toggleContext}
         >
-          <PanelLeftIcon />
+          <PanelRightIcon />
         </Button>
-      ) : null}
-      <span className="font-heading text-sm tracking-tight">GodMode</span>
-      <div className="ml-auto flex items-center gap-2">
-        <ChatAppsMenu />
-        <Avatar className="size-7">
-          <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-        </Avatar>
-        {isMobile ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label="Open context"
-            aria-expanded={contextOpen}
-            onClick={toggleContext}
-          >
-            <PanelRightIcon />
-          </Button>
-        ) : null}
       </div>
     </header>
   );
 }
 
+const DRAWER_WIDTH_CLASS: Record<25 | 50 | 75, string> = {
+  25: "w-1/4",
+  50: "w-1/2",
+  75: "w-3/4",
+};
+
 function ShellBody() {
-  const isMobile = useIsMobile();
+  const portrait = useShellPortrait();
+  const { drawerOpen, drawerWidthPercent } = useChatShellChrome();
 
   return (
     <div
       className={cn(
-        "flex min-h-0 w-full flex-1",
-        isMobile && "flex-col"
+        "flex min-h-0 w-full flex-1 overflow-hidden",
+        drawerOpen && portrait ? "flex-col" : "flex-row"
       )}
     >
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <IntelligencePanel layout="shell" />
-        </div>
-      <ChatCollaborationCanvas />
-      <ChatContextRail />
+      {drawerOpen && portrait ? (
+        <ChatShellDrawer className="min-h-0 flex-1 border-b" />
+      ) : null}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <IntelligencePanel layout="shell" />
+      </div>
+      {drawerOpen && !portrait ? (
+        <ChatShellDrawer
+          className={cn(
+            "min-h-0 min-w-[16rem] shrink-0 border-l",
+            DRAWER_WIDTH_CLASS[drawerWidthPercent]
+          )}
+        />
+      ) : null}
     </div>
   );
 }
 
 /**
- * Chat-first signed-in home: full-width brand header, then directory + chat +
- * optional collaboration canvas + context rail. Narrow viewports open both
- * rails from title-bar buttons (matched sheet sidebars).
+ * Chat-first signed-in home: brand header, chat, and one aspect-aware drawer
+ * shared by Context, Canvas, and Apps (no stacked sidebars).
  */
 export function ChatAppShell() {
   const { setPanelOpen, setPanelMinimized, setPanelMaximized } =
@@ -105,13 +144,15 @@ export function ChatAppShell() {
   }, [setPanelOpen, setPanelMinimized, setPanelMaximized]);
 
   return (
-    <CollaborationCanvasProvider>
-      <ChatShellChromeProvider>
+    <ChatShellChromeProvider>
+      <CollaborationCanvasProvider>
+        <CanvasStageEventBridge />
         <div className="flex h-dvh w-full min-w-0 flex-col bg-background">
           <ShellHeader />
           <ShellBody />
+          <ChatShellSurfaceHost />
         </div>
-      </ChatShellChromeProvider>
-    </CollaborationCanvasProvider>
+      </CollaborationCanvasProvider>
+    </ChatShellChromeProvider>
   );
 }

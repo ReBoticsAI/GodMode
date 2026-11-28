@@ -22,6 +22,21 @@ export interface AgentRunRequest {
    * next model iteration; Cursor Cloud relies on the next user turn + fingerprint.
    */
   refreshToolSchemas?: () => NonNullable<AgentRunRequest["toolSchemas"]>;
+  /**
+   * Systems‑1 mid-turn tool expand (request_tools + known-miss).
+   * Mutates advertised tools for subsequent iterations; capped per turn.
+   */
+  expandAdvertisedTools?: (opts: {
+    packs?: string[];
+    names?: string[];
+  }) => {
+    added: string[];
+    available: string[];
+    remainingExpansions: number;
+    tools: NonNullable<AgentRunRequest["toolSchemas"]>;
+  };
+  /** Ceiling of tool names the agent may ever advertise this turn (full catalog). */
+  toolExpandCeilingNames?: string[] | null;
   delegationDepth?: number;
   onToken?: (chunk: string) => void;
   onToolCall?: (

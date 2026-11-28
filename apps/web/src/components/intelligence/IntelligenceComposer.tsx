@@ -72,6 +72,8 @@ interface IntelligenceComposerProps {
   onStop?: () => void;
   /** When true, image uploads go through /api/dm/uploads (blob store). */
   dmMode?: boolean;
+  /** Visitors keep the composer to plain chat with Intelligence. */
+  visitor?: boolean;
   /** Overrides the input placeholder (e.g. "Ask anything…"). */
   placeholder?: string;
   onNewChat?: () => void;
@@ -154,6 +156,7 @@ export function IntelligenceComposer({
   busy,
   onStop,
   dmMode,
+  visitor,
   placeholder,
   onNewChat,
   onOpenRules,
@@ -213,11 +216,11 @@ export function IntelligenceComposer({
   };
 
   useEffect(() => {
-    if (!isPanel || dmMode) return;
+    if (!isPanel || dmMode || visitor) return;
     fetchAiCommands()
       .then((r) => setSlashCommands(r.commands))
       .catch(() => setSlashCommands([]));
-  }, [isPanel, dmMode]);
+  }, [isPanel, dmMode, visitor]);
 
   const mentionIndex = useMemo(() => {
     const skills = new Map<string, string>();
@@ -298,7 +301,7 @@ export function IntelligenceComposer({
     let text = value.trim();
     let nextMentionIds = [...mentionIds];
 
-    if (!dmMode && text.startsWith("/")) {
+    if (!dmMode && !visitor && text.startsWith("/")) {
       const slash = processSlashCommand(text, slashCommands, mentionIndex);
       if (slash?.kind === "client") {
         if (slash.action === "clear") onNewChat?.();
@@ -713,7 +716,8 @@ export function IntelligenceComposer({
           onChange={(e) => addImagesFromFiles(e.target.files)}
         />
 
-        <DropdownMenu>
+        {!visitor ? (
+          <DropdownMenu>
           <DropdownMenuTrigger
             render={
               <Button
@@ -779,10 +783,11 @@ export function IntelligenceComposer({
               </>
             )}
           </DropdownMenuContent>
-        </DropdownMenu>
+          </DropdownMenu>
+          ) : null}
 
         <div className="ml-auto flex items-center gap-1">
-          {!dmMode && (
+          {!dmMode && !visitor && (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={

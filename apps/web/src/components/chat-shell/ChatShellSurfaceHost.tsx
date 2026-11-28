@@ -1,0 +1,281 @@
+import { lazy, Suspense, useCallback, useEffect, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { toast } from "sonner";
+import { Spinner } from "@/components/ui/spinner";
+import { NotificationsList } from "@/components/NotificationsList";
+import { CalendarBoard } from "@/components/intelligence/calendar/CalendarBoard";
+import {
+  GRAPH_FLOATING_SURFACES,
+  resolveFloatingSurface,
+  type GraphFloatingSurface,
+} from "@/lib/graph-floating-surfaces";
+import { HOME_PATH } from "@/lib/navigation";
+import { isPublicResourceId } from "@/lib/public-resources";
+import { useTenant } from "@/lib/tenant-context";
+import { canOpenProductSurface } from "@/lib/visitor-capabilities";
+import { AdminContent } from "@/pages/Admin";
+import { AgentsContent } from "@/pages/Agents";
+import { ContactsContent } from "@/pages/ContactsFlow";
+import { MarketplaceContent } from "@/pages/Marketplace";
+import { PlatformVaultContent } from "@/pages/PlatformVault";
+import { ReleasesContent } from "@/pages/ReleaseSubmissionsPage";
+import { SettingsContent } from "@/pages/Settings";
+import { SharedContent } from "@/pages/Shared";
+import { StructureContent } from "@/pages/StructureEditor";
+import { SupportContent } from "@/pages/Support";
+import { TasksContent } from "@/pages/UserTasks";
+import { UsersContent } from "@/pages/Users";
+import Vault from "@/pages/Vault";
+import { WikiContent } from "@/pages/Wiki";
+import Bank from "@/pages/Bank";
+import { useChatShellChrome } from "./chat-shell-chrome-context";
+import { useOptionalCollaborationCanvas } from "./collaboration-canvas-context";
+
+const CodingWorkspacePage = lazy(
+  () => import("@/pages/coding/CodingWorkspacePage")
+);
+const BrowserStagePage = lazy(
+  () => import("@/pages/browser/BrowserStagePage")
+);
+
+type SurfaceDetail = {
+  vault?: string | null;
+  sub?: string | null;
+  tab?: string | null;
+};
+
+function SurfaceFallback({ label }: { label: string }) {
+  return (
+    <div className="flex items-center gap-2 p-4 text-sm text-muted-foreground">
+      <Spinner />
+      <span>Loading {label}…</span>
+    </div>
+  );
+}
+
+function SurfaceBody({ tab }: { tab: string }) {
+  switch (tab) {
+    case "platform-vault":
+      return <PlatformVaultContent embedded />;
+    case "personal-vault":
+      return <Vault mode="user" embedded />;
+    case "admin":
+      return <AdminContent embedded />;
+    case "wiki":
+      return <WikiContent embedded />;
+    case "settings":
+      return <SettingsContent embedded />;
+    case "shared":
+      return <SharedContent embedded />;
+    case "marketplace":
+      return <MarketplaceContent embedded />;
+    case "structure":
+      return <StructureContent />;
+    case "coding":
+      return (
+        <Suspense fallback={<SurfaceFallback label="Coding" />}>
+          <CodingWorkspacePage embedded />
+        </Suspense>
+      );
+    case "browser":
+      return (
+        <Suspense fallback={<SurfaceFallback label="Browser" />}>
+          <BrowserStagePage embedded />
+        </Suspense>
+      );
+    case "releases":
+      return <ReleasesContent embedded />;
+    case "agents":
+      return <AgentsContent />;
+    case "users":
+      return <UsersContent />;
+    case "support":
+      return <SupportContent embedded />;
+    case "tasks":
+      return <TasksContent embedded />;
+    case "contacts":
+      return <ContactsContent />;
+    case "calendar":
+      return <CalendarBoard scope={{ kind: "user" }} />;
+    case "bank":
+      return <Bank embedded />;
+    case "notifications":
+      return <NotificationsList compact />;
+    default:
+      return (
+        <p className="p-4 text-sm text-muted-foreground">
+          This surface is not available in chat yet.
+        </p>
+      );
+  }
+}
+
+/** App body for the unified shell drawer. */
+export function ChatShellAppBody({
+  surface,
+}: {
+  surface: GraphFloatingSurface;
+}) {
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-5 py-4">
+      <SurfaceBody tab={surface.tab} />
+    </div>
+  );
+}
+
+/**
+ * Listens for Apps / deep links / godmode:open-* and routes them into the
+ * unified shell drawer (not a stacked sheet over canvas/context).
+ */
+export function ChatShellSurfaceHost() {
+  const { authenticated, user } = useTenant();
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { drawer, openAppDrawer, openPublicResourceDrawer } =
+    useChatShellChrome();
+  const canvasApi = useOptionalCollaborationCanvas();
+  const prevKind = useRef(drawer?.kind ?? null);
+
+  const clearAppParams = useCallback(() => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("vault");
+        next.delete("sub");
+        next.delete("tab");
+        next.delete("resource");
+        return next;
+      },
+      { replace: true }
+    );
+  }, [setSearchParams]);
+
+  const openSurface = useCallback(
+    (next: GraphFloatingSurface, detail?: SurfaceDetail) => {
+      if (!authenticated || !canOpenProductSurface(user)) {
+        toast.message(`Sign in to open ${next.authLabel}`);
+        navigate("/?auth=1");
+        return;
+      }
+
+      const params = new URLSearchParams(searchParams);
+      if (next.tab === "platform-vault") {
+        const vault = detail?.vault?.trim() || params.get("vault") || "inference";
+        params.set("vault", vault);
+        if (vault === "inference") {
+          const sub =
+            detail?.sub?.trim() || params.get("sub") || "subscriptions";
+          params.set("sub", sub);
+        } else {
+          params.delete("sub");
+        }
+      }
+      if (next.tab === "admin" || detail?.tab) {
+        const tab = detail?.tab?.trim() || params.get("tab");
+        if (tab) params.set("tab", tab);
+      }
+
+      const path = window.location.pathname;
+      const onHome = path === HOME_PATH || path === "/";
+      if (!onHome) {
+        navigate(
+          {
+            pathname: HOME_PATH,
+            search: params.toString() ? `?${params}` : "",
+          },
+          { replace: path === next.path }
+        );
+      } else if (params.toString() !== searchParams.toString()) {
+        setSearchParams(params, { replace: true });
+      }
+
+      openAppDrawer(next);
+    },
+    [
+      authenticated,
+      navigate,
+      openAppDrawer,
+      searchParams,
+      setSearchParams,
+      user,
+    ]
+  );
+
+  useEffect(() => {
+    const handlers: Array<{ event: string; fn: EventListener }> = [];
+    for (const entry of GRAPH_FLOATING_SURFACES) {
+      const fn: EventListener = (ev) => {
+        const detail = (ev as CustomEvent<SurfaceDetail>).detail;
+        openSurface(entry, detail);
+      };
+      window.addEventListener(entry.event, fn);
+      handlers.push({ event: entry.event, fn });
+    }
+    return () => {
+      for (const h of handlers) {
+        window.removeEventListener(h.event, h.fn);
+      }
+    };
+  }, [openSurface]);
+
+  useEffect(() => {
+    if (drawer?.kind === "app") return;
+    const vault = searchParams.get("vault");
+    if (!vault) return;
+    const platform = GRAPH_FLOATING_SURFACES.find(
+      (s) => s.tab === "platform-vault"
+    );
+    if (!platform) return;
+    openSurface(platform, {
+      vault,
+      sub: searchParams.get("sub"),
+    });
+  }, [drawer?.kind, openSurface, searchParams]);
+
+  useEffect(() => {
+    const resourceId = searchParams.get("resource");
+    if (!resourceId || !isPublicResourceId(resourceId)) return;
+    if (
+      drawer?.kind === "public-resource" &&
+      drawer.resourceId === resourceId
+    ) {
+      return;
+    }
+    openPublicResourceDrawer(resourceId);
+  }, [drawer, openPublicResourceDrawer, searchParams]);
+
+  // Leaving an app or resource drawer clears deep-link params; leaving canvas
+  // marks it closed.
+  useEffect(() => {
+    const prev = prevKind.current;
+    const next = drawer?.kind ?? null;
+    prevKind.current = next;
+    if (
+      (prev === "app" || prev === "public-resource") &&
+      next !== "app" &&
+      next !== "public-resource"
+    ) {
+      clearAppParams();
+    }
+    if (prev === "canvas" && next !== "canvas" && canvasApi?.canvas.open) {
+      canvasApi.closeCanvas();
+    }
+  }, [drawer?.kind, clearAppParams, canvasApi]);
+
+  return null;
+}
+
+/** Open a chat-shell surface from a path, tab, or godmode:open-* event name. */
+export function openChatShellSurface(input: {
+  tab?: string;
+  path?: string;
+  event?: string;
+  detail?: SurfaceDetail;
+}): boolean {
+  const surface = resolveFloatingSurface(input);
+  if (!surface) return false;
+  window.dispatchEvent(
+    new CustomEvent(surface.event, { detail: input.detail ?? {} })
+  );
+  return true;
+}

@@ -71,6 +71,30 @@ describe("guideUiActionFromToolResult", () => {
     });
   });
 
+  it("reads user_secure_capture actions", () => {
+    expect(
+      guideUiActionFromToolResult({
+        uiAction: {
+          type: "user_secure_capture",
+          reason: "Verify email on OpenRouter",
+          blockerKind: "email_verify",
+          surface: "browser",
+          sessionId: "sess-9",
+          fields: [],
+          choices: [{ id: "human_finished", label: "I finished this step" }],
+        },
+      })
+    ).toEqual({
+      type: "user_secure_capture",
+      reason: "Verify email on OpenRouter",
+      blockerKind: "email_verify",
+      surface: "browser",
+      sessionId: "sess-9",
+      fields: [],
+      choices: [{ id: "human_finished", label: "I finished this step" }],
+    });
+  });
+
   it("reads a graph tour", () => {
     expect(
       guideUiActionFromToolResult({
@@ -126,6 +150,36 @@ describe("applyGuideUiAction", () => {
       "godmode:focus-graph-node",
       "godmode:open-intelligence-chat",
     ]);
+    vi.unstubAllGlobals();
+  });
+
+  it("dispatches secure capture and opens browser canvas", () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal("window", { dispatchEvent });
+    applyGuideUiAction({
+      type: "user_secure_capture",
+      reason: "Finish CAPTCHA",
+      blockerKind: "captcha",
+      surface: "browser",
+      sessionId: "sess-captcha",
+      fields: [],
+      choices: [{ id: "human_finished", label: "I finished this step" }],
+    });
+    const names = dispatchEvent.mock.calls.map(
+      (c) => (c[0] as CustomEvent).type
+    );
+    expect(names).toEqual([
+      "godmode:secure-capture",
+      "godmode:open-browser-canvas",
+      "godmode:open-browser",
+    ]);
+    const detail = (dispatchEvent.mock.calls[0][0] as CustomEvent).detail;
+    expect(detail).toMatchObject({
+      reason: "Finish CAPTCHA",
+      sessionId: "sess-captcha",
+    });
+    // Must not include any secret field values in the event payload shape.
+    expect(JSON.stringify(detail)).not.toMatch(/sk-|gsk_|AIza/);
     vi.unstubAllGlobals();
   });
 

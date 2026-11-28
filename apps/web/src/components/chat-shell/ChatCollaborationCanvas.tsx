@@ -1,5 +1,4 @@
 import {
-  AppWindowIcon,
   CodeIcon,
   FileTextIcon,
   GlobeIcon,
@@ -7,9 +6,7 @@ import {
   MonitorIcon,
   MusicIcon,
   VideoIcon,
-  XIcon,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -23,10 +20,16 @@ import {
 } from "@/components/ui/empty";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { lazy, Suspense } from "react";
 import {
   useCollaborationCanvas,
   type CollaborationCanvasKind,
 } from "./collaboration-canvas-context";
+
+const BrowserStagePage = lazy(() => import("@/pages/browser/BrowserStagePage"));
+const ComputerStagePanel = lazy(() =>
+  import("./ComputerStagePanel").then((m) => ({ default: m.ComputerStagePanel }))
+);
 
 const KINDS: Array<{
   id: CollaborationCanvasKind;
@@ -68,13 +71,13 @@ const KINDS: Array<{
     id: "browser",
     label: "Browser",
     icon: GlobeIcon,
-    hint: "Shared browser use sessions land here.",
+    hint: "Watch and take over Agent browser sessions here.",
   },
   {
     id: "computer",
     label: "Computer",
     icon: MonitorIcon,
-    hint: "Computer-use sessions and desktop captures.",
+    hint: "Agent desktop sandbox with noVNC takeover.",
   },
 ];
 
@@ -115,6 +118,38 @@ function CanvasBody() {
     );
   }
 
+  if (canvas.kind === "browser") {
+    return (
+      <Suspense
+        fallback={
+          <p className="p-4 text-sm text-muted-foreground">
+            Loading Browser stage…
+          </p>
+        }
+      >
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <BrowserStagePage embedded />
+        </div>
+      </Suspense>
+    );
+  }
+
+  if (canvas.kind === "computer") {
+    return (
+      <Suspense
+        fallback={
+          <p className="p-4 text-sm text-muted-foreground">
+            Loading Computer stage…
+          </p>
+        }
+      >
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <ComputerStagePanel sessionId={canvas.sessionId} />
+        </div>
+      </Suspense>
+    );
+  }
+
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center p-6">
       <Empty className="border border-dashed">
@@ -131,41 +166,44 @@ function CanvasBody() {
 }
 
 /**
- * Gemini-style collaboration canvas: documents, code, media, browser/computer use.
- * Opens beside chat when the user or agent needs a shared working surface.
+ * Collaboration canvas body. When `embedded`, the unified shell drawer owns
+ * chrome (title/close); this renders kind tabs + body only.
  */
-export function ChatCollaborationCanvas({ className }: { className?: string }) {
-  const { canvas, closeCanvas, setCanvasKind, setCanvasTitle } =
-    useCollaborationCanvas();
+export function ChatCollaborationCanvas({
+  className,
+  embedded = false,
+}: {
+  className?: string;
+  embedded?: boolean;
+}) {
+  const { canvas, setCanvasKind, setCanvasTitle } = useCollaborationCanvas();
 
-  if (!canvas.open) return null;
+  if (!embedded && !canvas.open) return null;
 
   return (
-    <aside
-      className={cn(
-        "flex h-full min-h-0 w-full min-w-0 flex-col border-l bg-background lg:w-[min(42%,28rem)] lg:shrink-0",
-        className
-      )}
+    <div
+      className={cn("flex h-full min-h-0 w-full min-w-0 flex-col", className)}
       aria-label="Collaboration canvas"
     >
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
-        <AppWindowIcon className="size-4 text-muted-foreground" />
-        <Input
-          value={canvas.title}
-          onChange={(e) => setCanvasTitle(e.target.value)}
-          aria-label="Canvas title"
-          className="h-8 min-w-0 flex-1 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
-        />
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          aria-label="Close canvas"
-          onClick={closeCanvas}
-        >
-          <XIcon />
-        </Button>
-      </div>
+      {!embedded ? (
+        <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
+          <Input
+            value={canvas.title}
+            onChange={(e) => setCanvasTitle(e.target.value)}
+            aria-label="Canvas title"
+            className="h-8 min-w-0 flex-1 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
+          />
+        </div>
+      ) : (
+        <div className="flex shrink-0 items-center gap-2 px-3 pt-2">
+          <Input
+            value={canvas.title}
+            onChange={(e) => setCanvasTitle(e.target.value)}
+            aria-label="Canvas title"
+            className="h-8 min-w-0 flex-1"
+          />
+        </div>
+      )}
       <Tabs
         value={canvas.kind}
         onValueChange={(v) => setCanvasKind(v as CollaborationCanvasKind)}
@@ -184,6 +222,6 @@ export function ChatCollaborationCanvas({ className }: { className?: string }) {
       </Tabs>
       <Separator />
       <CanvasBody />
-    </aside>
+    </div>
   );
 }

@@ -87,7 +87,9 @@ import {
   choiceOptionsForUserAgent,
   GUIDE_CHOICE_EVENT,
   isCanonicalGuideChoice,
+  SECURE_CAPTURE_EVENT,
   type GuideChoiceCard,
+  type SecureCaptureCard,
 } from "@/lib/guide-next-choice";
 import {
   displayNameForAgent,
@@ -120,6 +122,7 @@ import {
   createAiMemory,
   deleteAiChat,
   fetchAiAgent,
+  fetchAiAgents,
   fetchAiChats,
   fetchAiChat,
   fetchAiMessages,
@@ -148,6 +151,11 @@ import {
   type PublicChatEntitlement,
 } from "@/api";
 import { useTenant } from "@/lib/tenant-context";
+import {
+  VISITOR_AGENT_ID,
+  VISITOR_MODEL_LABEL,
+  isVisitorUser,
+} from "@/lib/visitor-capabilities";
 import { WindowDensityControls } from "@/components/floating/WindowDensityControls";
 import AuthGate from "@/pages/AuthGate";
 import Bank from "@/pages/Bank";
@@ -158,16 +166,22 @@ import {
   WINDOW_DENSITY_EVENT,
 } from "@/lib/floating-window-density";
 import { CalendarBoard } from "./calendar/CalendarBoard";
+import { BenchmarksPanel } from "./BenchmarksPanel";
 import { AutomationsPanel } from "@/pages/Automations";
 import { KnowledgePanel } from "@/pages/intelligence-flow/KnowledgePanel";
 import { NotificationsList } from "@/components/NotificationsList";
-import { ChatDirectorySidebar } from "./ChatDirectorySidebar";
+import {
+  ChatDirectorySidebar,
+  homeLabelFromUser,
+} from "./ChatDirectorySidebar";
 import { GuideChoiceChart } from "./GuideChoiceChart";
+import { UserSecureCaptureCard } from "./UserSecureCaptureCard";
 import { AgentSearch } from "./AgentSearch";
 import { ActiveWorkPanel } from "./projects/ActiveWorkPanel";
 import { Markdown } from "./Markdown";
 import { ArtifactViewerDialog, artifactViewerHref } from "./ArtifactViewerDialog";
 import { useOptionalChatShellChrome } from "@/components/chat-shell/chat-shell-chrome-context";
+import { useOptionalCollaborationCanvas } from "@/components/chat-shell/collaboration-canvas-context";
 import {
   Sheet,
   SheetContent,
@@ -196,6 +210,30 @@ import {
   type ComposerSubmit,
 } from "./IntelligenceComposer";
 import { syncMissionsAfterChat } from "@/components/graph/GraphMissionsPanel";
+
+/** Persist last agent ChatSession across browser tabs (#872 continuous thread). */
+function lastAgentChatStorageKey(agentId: string): string {
+  return `godmode:lastAgentChat:${agentId}`;
+}
+
+function readLastAgentChatHint(agentId: string): string | null {
+  try {
+    const v = localStorage.getItem(lastAgentChatStorageKey(agentId));
+    return v?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastAgentChatHint(agentId: string, chatId: string | null): void {
+  try {
+    const key = lastAgentChatStorageKey(agentId);
+    if (!chatId) localStorage.removeItem(key);
+    else localStorage.setItem(key, chatId);
+  } catch {
+    // ignore quota / private mode
+  }
+}
 
 interface UiMessage {
   id: string;
@@ -291,6 +329,7 @@ const AGENT_WINDOW_TABS = [
   "knowledge",
   "bank",
   "vault",
+  "benchmarks",
   "notifications",
   "support",
 ] as const;
@@ -464,6 +503,9 @@ function ChatWindowTabs({
               <TabsTrigger value="vault" className={subtabClass}>
                 Agent Vault
               </TabsTrigger>
+              <TabsTrigger value="benchmarks" className={subtabClass}>
+                Benchmarks
+              </TabsTrigger>
               <TabsTrigger value="notifications" className={subtabClass}>
                 Notifications
               </TabsTrigger>
@@ -545,6 +587,7 @@ export function IntelligencePanel({
   const onLockedResize = chromeLocks?.onLockedResize;
   const onLockedCreate = chromeLocks?.onLockedCreate;
   const { user, authenticated } = useTenant();
+  const isVisitor = isVisitorUser(user);
   /** Discord directory for signed-in users and temporary visitors. */
   const showChatDirectory = Boolean(user);
   const [installChannels, setInstallChannels] = useState<PublicChannelRow[]>(
@@ -572,27 +615,37 @@ export function IntelligencePanel({
   const { resolvedTheme } = useTheme();
   const isLight = resolvedTheme === "light";
   const isDmMode = chatTarget.kind === "conversation";
-  const agentDmRows = useMemo(() => {
-    const rows: Array<{ agentId: string; label: string }> = [
-      { agentId: "intelligence", label: "Intelligence" },
-    ];
-    if (user?.id) {
-      rows.push({
-        agentId: `user-${user.id}`,
-        label: "Digital You",
-      });
+  const homeLabel = useMemo(() => homeLabelFromUser(user), [user]);
+  const homeAgentId = !isVisitor && user?.id ? `user-${user.id}` : null;
+
+  // Visitors never own a persona or specialized agent. Their turns stay on
+  // Intelligence even if the UI was restored from an earlier signed-in state.
+  useEffect(() => {
+    if (!isVisitor) return;
+    if (activeAgentId !== VISITOR_AGENT_ID) {
+      setActiveAgentId(VISITOR_AGENT_ID);
     }
-    const seen = new Set(rows.map((r) => r.agentId));
-    for (const c of [...installChannels, ...cloudChannels]) {
-      if (!c.agentId || seen.has(c.agentId)) continue;
-      seen.add(c.agentId);
-      rows.push({ agentId: c.agentId, label: `#${c.slug}` });
+    if (chatTarget.kind !== "agent" || chatTarget.agentId !== VISITOR_AGENT_ID) {
+      setChatTarget({ kind: "agent", agentId: VISITOR_AGENT_ID });
     }
-    return rows;
-  }, [user?.id, installChannels, cloudChannels]);
+    if (panelTab !== "chat") setPanelTab("chat");
+  }, [
+    activeAgentId,
+    chatTarget,
+    isVisitor,
+    panelTab,
+    setActiveAgentId,
+    setChatTarget,
+    setPanelTab,
+  ]);
+
+  /** Specialized agents only (not Intelligence, persona, or channel-*). */
+  const [otherAgents, setOtherAgents] = useState<
+    Array<{ agentId: string; label: string }>
+  >([]);
   // Possess public channel agents when Chat is on that public conversation.
   useEffect(() => {
-    if (chatTarget.kind !== "conversation") return;
+    if (isVisitor || chatTarget.kind !== "conversation") return;
     const channel = [...installChannels, ...cloudChannels].find(
       (c) => c.id === chatTarget.conversationId
     );
@@ -604,12 +657,13 @@ export function IntelligencePanel({
     chatTarget,
     cloudChannels,
     installChannels,
+    isVisitor,
     setActiveAgentId,
   ]);
 
   // When Chat is on a channel-agent DM, possess that agent for secondary tabs.
   useEffect(() => {
-    if (chatTarget.kind !== "conversation") return;
+    if (isVisitor || chatTarget.kind !== "conversation") return;
     const conv = dmConversations.find((c) => c.id === chatTarget.conversationId);
     if (!conv || conv.kind === "public") return;
     const agentMember = conv.members.find(
@@ -622,6 +676,7 @@ export function IntelligencePanel({
     activeAgentId,
     chatTarget,
     dmConversations,
+    isVisitor,
     setActiveAgentId,
   ]);
   const allowedTabs: PanelTab[] = [
@@ -633,10 +688,13 @@ export function IntelligencePanel({
     "knowledge",
     "bank",
     "vault",
+    "benchmarks",
   ];
-  const effectiveTab: PanelTab = allowedTabs.includes(panelTab)
-    ? panelTab
-    : "chat";
+  const effectiveTab: PanelTab = isVisitor
+    ? "chat"
+    : allowedTabs.includes(panelTab)
+      ? panelTab
+      : "chat";
   const userTooling = sharesUserTooling(activeAgentId);
   useAgentMentionSources(
     activeAgentId,
@@ -677,10 +735,12 @@ export function IntelligencePanel({
       : null;
   // Cloud lobby needs a seat/Seller/paid Inference. This-install `#local`
   // unlocks for any signed-in non-temporary account (installLocalOk).
-  const publicChatLocked = Boolean(activePublicConversation) &&
-    (activePublicConversation?.plane === "cloud"
-      ? publicEntitlement?.ok !== true
-      : publicEntitlement?.installLocalOk !== true);
+  const publicChatLocked =
+    Boolean(activePublicConversation) &&
+    (isVisitor ||
+      (activePublicConversation?.plane === "cloud"
+        ? publicEntitlement?.ok !== true
+        : publicEntitlement?.installLocalOk !== true));
   const channelAgentWriteLocked = useMemo(() => {
     if (!activeAgentId.startsWith("channel-")) return false;
     const row = [...installChannels, ...cloudChannels].find(
@@ -689,8 +749,11 @@ export function IntelligencePanel({
     return row?.viewerRole !== "admin";
   }, [activeAgentId, cloudChannels, installChannels]);
 
+  // Directory is visible in shell on every tab (Chat + Profile). Fetch lobbies
+  // and specialized agents whenever the shell/panel is open, not only on Chat.
   useEffect(() => {
-    if (!user || !panelOpen || effectiveTab !== "chat") return;
+    if (!user) return;
+    if (!isShell && (!panelOpen || effectiveTab !== "chat")) return;
     let cancelled = false;
     void fetchDmDirectory()
       .then((res) => {
@@ -699,7 +762,7 @@ export function IntelligencePanel({
         setCloudChannels(res.cloudChannels);
         setCloudLobbyOnline(res.cloudLobbyOnline);
         setPublicEntitlement(res.entitlement);
-        void refreshDmConversations();
+        if (!isVisitor) void refreshDmConversations();
       })
       .catch(() => {
         if (cancelled) return;
@@ -707,10 +770,38 @@ export function IntelligencePanel({
         setCloudChannels([]);
         setCloudLobbyOnline(false);
       });
+    if (isVisitor) {
+      setOtherAgents([]);
+    } else {
+      void fetchAiAgents()
+        .then((res) => {
+          if (cancelled) return;
+          const rows = res.agents
+            .filter((a) => a.enabled && !a.isTemplate)
+            .filter((a) => a.id !== "intelligence")
+            .filter((a) => !isPersonaAgent(a.id))
+            .filter((a) => !isChannelAgentId(a.id))
+            .map((a) => ({
+              agentId: a.id,
+              label: a.name?.trim() || a.id,
+            }));
+          setOtherAgents(rows);
+        })
+        .catch(() => {
+          if (!cancelled) setOtherAgents([]);
+        });
+    }
     return () => {
       cancelled = true;
     };
-  }, [user, panelOpen, effectiveTab, refreshDmConversations]);
+  }, [
+    user,
+    isVisitor,
+    panelOpen,
+    isShell,
+    effectiveTab,
+    refreshDmConversations,
+  ]);
 
   const activeConversation =
     activeConversationId
@@ -747,6 +838,9 @@ export function IntelligencePanel({
   const [tourLines, setTourLines] = useState<Array<{ label: string; say: string }>>([]);
   const [holdTourReply, setHoldTourReply] = useState(false);
   const [guideChoice, setGuideChoice] = useState<GuideChoiceCard | null>(null);
+  const [secureCapture, setSecureCapture] = useState<SecureCaptureCard | null>(
+    null
+  );
   const allowanceOutNudgedRef = useRef(false);
   const tourReplyId = useMemo(() => {
     if (tourLines.length === 0) return null;
@@ -758,11 +852,17 @@ export function IntelligencePanel({
   }, [messages, tourLines.length]);
   const [chats, setChats] = useState<AiChat[]>([]);
   const shellChrome = useOptionalChatShellChrome();
+  const collaborationCanvas = useOptionalCollaborationCanvas();
   const [localDirectoryOpen, setLocalDirectoryOpen] = useState(false);
   const directoryOpen = shellChrome?.directoryOpen ?? localDirectoryOpen;
   const setDirectoryOpen =
     shellChrome?.setDirectoryOpen ?? setLocalDirectoryOpen;
+  /** Directory sheet is mobile-only. Desktop docks the rail when open. */
+  const directoryAsSheet = isMobile;
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  /** When true, skip auto-resume until the user sends or picks History. */
+  const forceNewChatRef = useRef(false);
+  const resumeInFlightRef = useRef<string | null>(null);
   const kanbanTodoCards = useKanbanTodosForChat(
     activeAgentId,
     activeChatId,
@@ -1112,10 +1212,14 @@ export function IntelligencePanel({
   };
 
   const refreshChats = useCallback(() => {
+    if (isVisitor) {
+      setChats([]);
+      return;
+    }
     fetchAiChats()
       .then(setChats)
       .catch(() => setChats([]));
-  }, []);
+  }, [isVisitor]);
 
   useEffect(() => {
     refreshChats();
@@ -1134,18 +1238,27 @@ export function IntelligencePanel({
       .then((a) => {
         if (cancelled) return;
         setAgentShared(Boolean(a.shared));
-        setAgentName(displayNameForAgent(a.id, a.name));
+        // Persona chat shows the user's first name, not "Digital You".
+        setAgentName(
+          isPersonaAgent(a.id)
+            ? homeLabel
+            : displayNameForAgent(a.id, a.name)
+        );
       })
       .catch(() => {
         if (!cancelled) {
           setAgentShared(false);
-          setAgentName(fallbackAgentLabel(activeAgentId));
+          setAgentName(
+            isPersonaAgent(activeAgentId)
+              ? homeLabel
+              : fallbackAgentLabel(activeAgentId)
+          );
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [activeAgentId]);
+  }, [activeAgentId, homeLabel]);
 
   // Resolve whether the open chat is already a collaborative shared session.
   useEffect(() => {
@@ -1191,7 +1304,7 @@ export function IntelligencePanel({
   }, [seedText, setSeedText]);
 
   const loadChat = useCallback(
-    async (chatId: string) => {
+    async (chatId: string, opts?: { agentId?: string }): Promise<boolean> => {
       try {
         const stored = await fetchAiMessages(chatId);
         setMessages(
@@ -1235,12 +1348,121 @@ export function IntelligencePanel({
           })
         );
         setActiveChatId(chatId);
+        forceNewChatRef.current = false;
+        const agentForHint = opts?.agentId ?? activeAgentId;
+        if (agentForHint) writeLastAgentChatHint(agentForHint, chatId);
+        return true;
       } catch {
         setErrorMsg("Failed to load chat");
         setErrorCode(null);
+        return false;
       }
     },
-    []
+    [activeAgentId]
+  );
+
+  const resumeLatestAgentChat = useCallback(
+    async (agentId: string) => {
+      if (!agentId || isDmMode || isVisitor) return;
+      if (forceNewChatRef.current) return;
+      if (resumeInFlightRef.current === agentId) return;
+      resumeInFlightRef.current = agentId;
+      try {
+        const hint = readLastAgentChatHint(agentId);
+        if (hint) {
+          const ok = await loadChat(hint, { agentId });
+          if (ok) return;
+          writeLastAgentChatHint(agentId, null);
+        }
+        const list = await fetchAiChats({ agentId });
+        const latest = list[0];
+        if (latest?.id) {
+          await loadChat(latest.id, { agentId });
+        }
+      } catch {
+        // leave empty starter; user can still send
+      } finally {
+        if (resumeInFlightRef.current === agentId) {
+          resumeInFlightRef.current = null;
+        }
+      }
+    },
+    [isDmMode, isVisitor, loadChat]
+  );
+
+  const onDirectorySelectAgent = useCallback(
+    (id: string) => {
+      if (isVisitor && id !== VISITOR_AGENT_ID) return;
+      if (isChannelAgentId(id)) {
+        void ensureAgentDm(id)
+          .then((res) => {
+            setChatTarget({
+              kind: "conversation",
+              conversationId: res.conversation.id,
+            });
+            setActiveAgentId(id, { retainChatTarget: true });
+            setPanelTab("chat");
+            void refreshDmConversations();
+            if (directoryAsSheet) setDirectoryOpen(false);
+          })
+          .catch((err) => {
+            toast.error(
+              err instanceof Error
+                ? err.message
+                : "Could not open channel agent DM"
+            );
+          });
+        return;
+      }
+      // Persona / Intelligence: chat with that agent. Calendar / Tasks /
+      // Knowledge stay on Profile tabs for the active agent (same plane).
+      // Close Apps drawer so a second Calendar does not stack over Profile.
+      setChatTarget({ kind: "agent", agentId: id });
+      setActiveAgentId(id);
+      setPanelTab("chat");
+      shellChrome?.closeDrawer();
+      if (directoryAsSheet) setDirectoryOpen(false);
+    },
+    [
+      directoryAsSheet,
+      isVisitor,
+      refreshDmConversations,
+      setActiveAgentId,
+      setChatTarget,
+      setDirectoryOpen,
+      setPanelTab,
+      shellChrome,
+    ]
+  );
+
+  const onDirectorySelectConversation = useCallback(
+    (id: string) => {
+      if (isVisitor) return;
+      setChatTarget({ kind: "conversation", conversationId: id });
+      if (directoryAsSheet) setDirectoryOpen(false);
+    },
+    [directoryAsSheet, isVisitor, setChatTarget, setDirectoryOpen]
+  );
+
+  const onDirectorySelectCloudChannel = useCallback(
+    (slug: string) => {
+      if (isVisitor) return;
+      const cloudRow = cloudChannels.find((c) => c.slug === slug);
+      if (!cloudRow) return;
+      setChatTarget({
+        kind: "conversation",
+        conversationId: cloudRow.id,
+      });
+      if (directoryAsSheet) setDirectoryOpen(false);
+    },
+    [cloudChannels, directoryAsSheet, isVisitor, setChatTarget, setDirectoryOpen]
+  );
+
+  const onOpenPublicResource = useCallback(
+    (resourceId: string) => {
+      shellChrome?.openPublicResourceDrawer(resourceId);
+    },
+    [shellChrome]
   );
 
   const recoverAfterBridgeDrop = useCallback(
@@ -1414,6 +1636,18 @@ export function IntelligencePanel({
         options: detail.options,
       });
     };
+    const onSecureCapture = (ev: Event) => {
+      const detail = (ev as CustomEvent<SecureCaptureCard>).detail;
+      if (!detail?.reason?.trim()) return;
+      setSecureCapture({
+        reason: detail.reason,
+        blockerKind: detail.blockerKind ?? "other",
+        surface: detail.surface,
+        sessionId: detail.sessionId,
+        fields: Array.isArray(detail.fields) ? detail.fields : [],
+        choices: Array.isArray(detail.choices) ? detail.choices : [],
+      });
+    };
     const onCloudDone = () => setHoldTourReply(false);
     const onOfferDone = () => setHoldTourReply(false);
     window.addEventListener(GRAPH_TOUR_LINE_EVENT, onLine);
@@ -1422,6 +1656,7 @@ export function IntelligencePanel({
     window.addEventListener(CLOUD_GUIDE_DONE_EVENT, onCloudDone);
     window.addEventListener(INFERENCE_OFFER_DONE_EVENT, onOfferDone);
     window.addEventListener(GUIDE_CHOICE_EVENT, onChoice);
+    window.addEventListener(SECURE_CAPTURE_EVENT, onSecureCapture);
     return () => {
       window.removeEventListener(GRAPH_TOUR_LINE_EVENT, onLine);
       window.removeEventListener(GRAPH_TOUR_RESET_EVENT, onReset);
@@ -1429,6 +1664,7 @@ export function IntelligencePanel({
       window.removeEventListener(CLOUD_GUIDE_DONE_EVENT, onCloudDone);
       window.removeEventListener(INFERENCE_OFFER_DONE_EVENT, onOfferDone);
       window.removeEventListener(GUIDE_CHOICE_EVENT, onChoice);
+      window.removeEventListener(SECURE_CAPTURE_EVENT, onSecureCapture);
       // Do not cancelGraphTour() here: on phone the tour dismisses Social so
       // the Graph stays visible, which unmounts this panel mid-tour.
     };
@@ -1615,10 +1851,21 @@ export function IntelligencePanel({
     setTourLines([]);
     setHoldTourReply(false);
     setGuideChoice(null);
+    setSecureCapture(null);
     setEmptyOnboardingStep("entry");
     setActiveChatId(null);
     allowanceOutNudgedRef.current = false;
-  }, [chatTarget]);
+    forceNewChatRef.current = false;
+    void resumeLatestAgentChat(chatTarget.agentId);
+  }, [chatTarget, resumeLatestAgentChat]);
+
+  // Continuous thread: resume latest ChatSession for this agent on first open
+  // (activeChatId is not persisted across browsers) (#872).
+  useEffect(() => {
+    if (chatTarget.kind !== "agent" || isDmMode) return;
+    if (activeChatIdRef.current || forceNewChatRef.current) return;
+    void resumeLatestAgentChat(chatTarget.agentId);
+  }, [chatTarget, isDmMode, resumeLatestAgentChat]);
 
   const newChat = () => {
     abortRef.current?.();
@@ -1627,9 +1874,12 @@ export function IntelligencePanel({
     setTourLines([]);
     setHoldTourReply(false);
     setGuideChoice(null);
+    setSecureCapture(null);
     blockCanonicalPlansRef.current = false;
     setEmptyOnboardingStep("entry");
     allowanceOutNudgedRef.current = false;
+    forceNewChatRef.current = true;
+    if (activeAgentId) writeLastAgentChatHint(activeAgentId, null);
     if (isDmMode) {
       setChatTarget({ kind: "agent", agentId: activeAgentId });
     } else {
@@ -1762,9 +2012,16 @@ export function IntelligencePanel({
     // Typing a freeform question leaves Explore buy cards behind so the user
     // bubble is not sandwiched between the intro and Plans.
     setGuideChoice(null);
+    setSecureCapture(null);
     blockCanonicalPlansRef.current = true;
     setErrorMsg(null);
     setErrorCode(null);
+
+    if (isVisitor && isDmMode) {
+      setChatTarget({ kind: "agent", agentId: VISITOR_AGENT_ID });
+      return;
+    }
+    const turnAgentId = isVisitor ? VISITOR_AGENT_ID : activeAgentId;
 
     if (isDmMode && activeConversationId) {
       if (publicChatLocked) {
@@ -1852,7 +2109,7 @@ export function IntelligencePanel({
       const artifactSources = await Promise.all(
         artifactMentions.map(async (a) => {
           try {
-            const r = await fetchAiArtifact(a.id, activeAgentId, true);
+            const r = await fetchAiArtifact(a.id, turnAgentId, true);
             return {
               id: `artifact:${a.id}`,
               label: a.name,
@@ -1895,7 +2152,7 @@ export function IntelligencePanel({
         history,
         platformContext,
         images,
-        agentId: activeAgentId,
+        agentId: turnAgentId,
         contributeMemory: agentShared ? contributeMemory : undefined,
         chatMode,
         toolAutonomy,
@@ -1911,6 +2168,8 @@ export function IntelligencePanel({
         onChatId: (chatId) => {
           activeChatIdRef.current = chatId;
           if (!activeChatId) setActiveChatId(chatId);
+          forceNewChatRef.current = false;
+          if (turnAgentId) writeLastAgentChatHint(turnAgentId, chatId);
         },
         onStatus: ({ message }) => {
           setMessages((prev) =>
@@ -1964,7 +2223,40 @@ export function IntelligencePanel({
             "openBrowserStage" in result &&
             (result as { openBrowserStage?: boolean }).openBrowserStage
           ) {
+            const sessionId =
+              "sessionId" in result &&
+              typeof (result as { sessionId?: unknown }).sessionId === "string"
+                ? (result as { sessionId: string }).sessionId
+                : "id" in result &&
+                    typeof (result as { id?: unknown }).id === "string"
+                  ? (result as { id: string }).id
+                  : null;
+            window.dispatchEvent(
+              new CustomEvent("godmode:open-browser-canvas", {
+                detail: { sessionId },
+              })
+            );
             window.dispatchEvent(new CustomEvent("godmode:open-browser"));
+          }
+          if (
+            !isError &&
+            name === "computer_session_create" &&
+            result &&
+            typeof result === "object"
+          ) {
+            const sessionId =
+              "sessionId" in result &&
+              typeof (result as { sessionId?: unknown }).sessionId === "string"
+                ? (result as { sessionId: string }).sessionId
+                : "id" in result &&
+                    typeof (result as { id?: unknown }).id === "string"
+                  ? (result as { id: string }).id
+                  : null;
+            window.dispatchEvent(
+              new CustomEvent("godmode:open-computer-canvas", {
+                detail: { sessionId },
+              })
+            );
           }
           if (!isError) {
             const uiAction = guideUiActionFromToolResult(result);
@@ -2146,20 +2438,26 @@ export function IntelligencePanel({
     catalogGodModeInference.find((m) => m.active) ??
     catalogGodModeInference[0] ??
     null;
-  const shownModel = authenticated ? activeModel : signedOutModel;
+  const shownModel = isVisitor
+    ? null
+    : authenticated
+      ? activeModel
+      : signedOutModel;
 
-  const modelLabel =
-    shownModel?.label ??
-    (!authenticated
-      ? "Select model"
-      : running
-        ? status?.modelName?.replace(/\.gguf$/i, "") ?? "Model"
-        : status?.state === "starting"
-          ? "Starting…"
-          : "Select model");
+  const modelLabel = isVisitor
+    ? VISITOR_MODEL_LABEL
+    : shownModel?.label ??
+      (!authenticated
+        ? "Select model"
+        : running
+          ? status?.modelName?.replace(/\.gguf$/i, "") ?? "Model"
+          : status?.state === "starting"
+            ? "Starting…"
+            : "Select model");
 
-  const modelDotClass =
-    shownModel?.source === "local"
+  const modelDotClass = isVisitor
+    ? "bg-sky-500"
+    : shownModel?.source === "local"
       ? running
         ? "bg-emerald-500"
         : status?.state === "starting"
@@ -2171,6 +2469,7 @@ export function IntelligencePanel({
 
   const handleCatalogSelect = useCallback(
     async (model: CatalogModel) => {
+      if (isVisitor) return;
       try {
         const res = await selectIntelligenceModel({
           id: model.id,
@@ -2209,7 +2508,7 @@ export function IntelligencePanel({
         );
       }
     },
-    []
+    [isVisitor]
   );
 
   useEffect(() => {
@@ -2530,9 +2829,9 @@ export function IntelligencePanel({
         }
         className={cn(
           "flex min-h-0 flex-1 overflow-hidden",
-          // Desktop with directory: side rail | center column.
+          // Desktop with directory rail (hidden while unified drawer owns a pane).
           showChatDirectory &&
-            !isMobile &&
+            !directoryAsSheet &&
             (isShell || effectiveTab === "chat")
             ? "flex-row"
             : "flex-col",
@@ -2557,64 +2856,42 @@ export function IntelligencePanel({
       >
       {showChatDirectory &&
       (isShell || effectiveTab === "chat") &&
-      isMobile ? (
+      directoryAsSheet ? (
         <Sheet open={directoryOpen} onOpenChange={setDirectoryOpen}>
           <SheetContent side="left" className="w-[min(92vw,18rem)] p-0">
             <SheetHeader className="sr-only">
               <SheetTitle>Directory</SheetTitle>
             </SheetHeader>
             <ChatDirectorySidebar
-              agentId={activeAgentId}
-              agentName={agentName}
-              agentRows={agentDmRows}
+              homeLabel={homeLabel}
+              homeAgentId={homeAgentId}
+              otherAgents={otherAgents}
               chatTarget={chatTarget}
-              conversations={dmConversations.filter(
-                (c) => c.kind === "direct" || c.kind === "group"
-              )}
+              conversations={
+                isVisitor
+                  ? []
+                  : dmConversations.filter(
+                      (c) => c.kind === "direct" || c.kind === "group"
+                    )
+              }
               installChannels={installChannels}
               cloudChannels={cloudChannels}
               cloudLobbyOnline={cloudLobbyOnline}
               entitlement={publicEntitlement}
+              isVisitor={isVisitor}
               className="w-full border-0"
-              onSelectAgent={(id) => {
-                if (isChannelAgentId(id)) {
-                  void ensureAgentDm(id)
-                    .then((res) => {
-                      setChatTarget({
-                        kind: "conversation",
-                        conversationId: res.conversation.id,
-                      });
-                      setActiveAgentId(id, { retainChatTarget: true });
-                      void refreshDmConversations();
-                      setDirectoryOpen(false);
-                    })
-                    .catch((err) => {
-                      toast.error(
-                        err instanceof Error
-                          ? err.message
-                          : "Could not open channel agent DM"
-                      );
-                    });
-                  return;
-                }
-                setChatTarget({ kind: "agent", agentId: id });
-                setActiveAgentId(id);
-                setDirectoryOpen(false);
-              }}
-              onSelectConversation={(id) => {
-                setChatTarget({ kind: "conversation", conversationId: id });
-                setDirectoryOpen(false);
-              }}
-              onSelectCloudChannel={(slug) => {
-                const cloudRow = cloudChannels.find((c) => c.slug === slug);
-                if (!cloudRow) return;
-                setChatTarget({
-                  kind: "conversation",
-                  conversationId: cloudRow.id,
-                });
-                setDirectoryOpen(false);
-              }}
+              onSelectAgent={onDirectorySelectAgent}
+              onSelectConversation={onDirectorySelectConversation}
+              onSelectCloudChannel={onDirectorySelectCloudChannel}
+              onOpenResource={onOpenPublicResource}
               onCreated={() => void refreshDmConversations()}
+              onOpenDocument={(doc) => {
+                collaborationCanvas?.openCanvas({
+                  kind: "document",
+                  title: doc.title,
+                  body: doc.body,
+                });
+              }}
             />
           </SheetContent>
         </Sheet>
@@ -2622,11 +2899,12 @@ export function IntelligencePanel({
 
       {showChatDirectory &&
       (isShell || effectiveTab === "chat") &&
-      !isMobile ? (
+      !directoryAsSheet &&
+      directoryOpen ? (
         <ChatDirectorySidebar
-          agentId={activeAgentId}
-          agentName={agentName}
-          agentRows={agentDmRows}
+          homeLabel={homeLabel}
+          homeAgentId={homeAgentId}
+          otherAgents={otherAgents}
           chatTarget={chatTarget}
           conversations={dmConversations.filter(
             (c) => c.kind === "direct" || c.kind === "group"
@@ -2635,50 +2913,26 @@ export function IntelligencePanel({
           cloudChannels={cloudChannels}
           cloudLobbyOnline={cloudLobbyOnline}
           entitlement={publicEntitlement}
-          onSelectAgent={(id) => {
-            if (isChannelAgentId(id)) {
-              void ensureAgentDm(id)
-                .then((res) => {
-                  setChatTarget({
-                    kind: "conversation",
-                    conversationId: res.conversation.id,
-                  });
-                  setActiveAgentId(id, { retainChatTarget: true });
-                  void refreshDmConversations();
-                  setDirectoryOpen(false);
-                })
-                .catch((err) => {
-                  toast.error(
-                    err instanceof Error
-                      ? err.message
-                      : "Could not open channel agent DM"
-                  );
-                });
-              return;
-            }
-            setChatTarget({ kind: "agent", agentId: id });
-            setActiveAgentId(id);
-            setDirectoryOpen(false);
-          }}
-          onSelectConversation={(id) => {
-            setChatTarget({ kind: "conversation", conversationId: id });
-            setDirectoryOpen(false);
-          }}
-          onSelectCloudChannel={(slug) => {
-            const cloudRow = cloudChannels.find((c) => c.slug === slug);
-            if (!cloudRow) return;
-            setChatTarget({
-              kind: "conversation",
-              conversationId: cloudRow.id,
-            });
-            setDirectoryOpen(false);
-          }}
+          isVisitor={isVisitor}
+          onSelectAgent={onDirectorySelectAgent}
+          onSelectConversation={onDirectorySelectConversation}
+          onSelectCloudChannel={onDirectorySelectCloudChannel}
+          onOpenResource={onOpenPublicResource}
           onCreated={() => void refreshDmConversations()}
+          onOpenDocument={(doc) => {
+            collaborationCanvas?.openCanvas({
+              kind: "document",
+              title: doc.title,
+              body: doc.body,
+            });
+          }}
         />
       ) : null}
 
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <ChatWindowTabs tab={effectiveTab} onTabChange={setPanelTab} />
+        {isVisitor ? null : (
+          <ChatWindowTabs tab={effectiveTab} onTabChange={setPanelTab} />
+        )}
 
       <PanelErrorBoundary resetKey={effectiveTab}>
         {effectiveTab === "chat" && (
@@ -3038,6 +3292,21 @@ export function IntelligencePanel({
               </div>
             );
           })()}
+          {secureCapture && !holdTourReply && (
+            <UserSecureCaptureCard
+              card={secureCapture}
+              disabled={busy}
+              agentId={userTooling ? null : activeAgentId}
+              onDismiss={() => setSecureCapture(null)}
+              onChoice={(choice) => {
+                void send({
+                  text: choice.label,
+                  images: [],
+                  mentionIds: [],
+                });
+              }}
+            />
+          )}
           {guideChoice && !holdTourReply && (
             <GuideChoiceChart
               question={guideChoice.question}
@@ -3150,6 +3419,12 @@ export function IntelligencePanel({
           </div>
         )}
 
+        {effectiveTab === "benchmarks" && (
+          <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
+            <BenchmarksPanel />
+          </div>
+        )}
+
         {effectiveTab === "support" && (
           <div className="h-full min-h-0 flex-1 overflow-y-auto px-3 py-2">
             <SupportContent embedded />
@@ -3233,21 +3508,28 @@ export function IntelligencePanel({
               busy={busy}
               onStop={stop}
               disabled={publicChatLocked}
-              dmMode={isDmMode}
+              dmMode={!isVisitor && isDmMode}
+              visitor={isVisitor}
               onNewChat={newChat}
-              onOpenRules={() =>
-                openPanel({ tab: "knowledge", knowledgeSubTab: "rules" })
+              onOpenRules={
+                isVisitor
+                  ? undefined
+                  : () => openPanel({ tab: "knowledge", knowledgeSubTab: "rules" })
               }
-              onMemoryAdd={async (text) => {
-                await createAiMemory({
-                  text,
-                  agentId: activeAgentId,
-                  scope: "global",
-                });
-                toast("Memory saved");
-              }}
+              onMemoryAdd={
+                isVisitor
+                  ? undefined
+                  : async (text) => {
+                      await createAiMemory({
+                        text,
+                        agentId: activeAgentId,
+                        scope: "global",
+                      });
+                      toast("Memory saved");
+                    }
+              }
               placeholder={
-                isDmMode
+                !isVisitor && isDmMode
                   ? `Message ${dmTitle}…  (Enter to send, Shift+Enter for newline)`
                   : `Ask ${agentName} anything…  (Enter to send, Shift+Enter for newline)`
               }
@@ -3270,22 +3552,35 @@ export function IntelligencePanel({
               <span className="min-w-0 truncate pl-3">{dmMemberSummary}</span>
             )}
             <span className="ml-auto inline-flex shrink-0 items-center">
-              <ChatHistoryMenu
-                chats={chats}
-                conversations={dmConversations}
-                onOpenChat={(id) => {
-                  setChatTarget({ kind: "agent", agentId: activeAgentId });
-                  void loadChat(id);
-                }}
-                onDeleteChat={(id) => void handleDeleteChat(id)}
-                onOpenConversation={(id) =>
-                  setChatTarget({ kind: "conversation", conversationId: id })
-                }
-              />
+              {!isVisitor ? (
+                <ChatHistoryMenu
+                  chats={chats}
+                  conversations={dmConversations}
+                  onOpenChat={(id) => {
+                    setChatTarget({ kind: "agent", agentId: activeAgentId });
+                    void loadChat(id);
+                  }}
+                  onDeleteChat={(id) => void handleDeleteChat(id)}
+                  onOpenConversation={(id) =>
+                    setChatTarget({ kind: "conversation", conversationId: id })
+                  }
+                />
+              ) : null}
             </span>
           </>
         ) : (
           <>
+            {isVisitor ? (
+              <span
+                className="inline-flex max-w-[55%] items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                title={VISITOR_MODEL_LABEL}
+              >
+                <span
+                  className={cn("size-1.5 shrink-0 rounded-full", modelDotClass)}
+                />
+                <span className="truncate">{modelLabel}</span>
+              </span>
+            ) : (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -3398,29 +3693,41 @@ export function IntelligencePanel({
                   </>
                 )}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem disabled className="text-[11px]">
-                  Add cloud keys in Platform Vault · manage in Builder
+                <DropdownMenuItem
+                  className="text-[11px]"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent("godmode:open-platform-vault", {
+                        detail: { vault: "inference", sub: "api-keys" },
+                      })
+                    )
+                  }
+                >
+                  Manage API keys (Platform Vault)
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
+            )}
             <span className="inline-flex shrink-0 items-center gap-1.5">
               {status?.tokensPerSecond != null && running && (
                 <span className="tabular-nums">
                   {status.tokensPerSecond.toFixed(1)} t/s
                 </span>
               )}
-              <ChatHistoryMenu
-                chats={chats}
-                conversations={dmConversations}
-                onOpenChat={(id) => {
-                  setChatTarget({ kind: "agent", agentId: activeAgentId });
-                  void loadChat(id);
-                }}
-                onDeleteChat={(id) => void handleDeleteChat(id)}
-                onOpenConversation={(id) =>
-                  setChatTarget({ kind: "conversation", conversationId: id })
-                }
-              />
+              {!isVisitor ? (
+                <ChatHistoryMenu
+                  chats={chats}
+                  conversations={dmConversations}
+                  onOpenChat={(id) => {
+                    setChatTarget({ kind: "agent", agentId: activeAgentId });
+                    void loadChat(id);
+                  }}
+                  onDeleteChat={(id) => void handleDeleteChat(id)}
+                  onOpenConversation={(id) =>
+                    setChatTarget({ kind: "conversation", conversationId: id })
+                  }
+                />
+              ) : null}
               <span className="relative size-3">
                 <svg viewBox="0 0 36 36" className="size-3 -rotate-90">
                   <circle

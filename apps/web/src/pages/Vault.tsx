@@ -374,13 +374,19 @@ export function InferenceTab({
           <InferenceConnectOverview bucket="subscriptions" />
           <CursorSubscriptionCard vaultAgentId={null} />
           <ZaiCodingPlanCard vaultAgentId={null} />
-          <OpencodeGoCard vaultAgentId={null} />
           <DigitalOceanInferenceCard vaultAgentId={null} />
           <SnowflakeCortexCard vaultAgentId={null} />
           <MinimaxTokenPlanCard vaultAgentId={null} />
           <KimiCodeCard vaultAgentId={null} />
           <PoeCard vaultAgentId={null} />
-          <OpencodeZenCard vaultAgentId={null} />
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-muted-foreground">
+              OpenCode Zen is retired for new Auto surfaces. Prefer OpenCode
+              Console or Go under Free Inference. Existing Zen keys remain
+              readable below for migration.
+            </p>
+            <OpencodeZenCard vaultAgentId={null} />
+          </div>
         </section>
       </TabsContent>
 
@@ -389,22 +395,45 @@ export function InferenceTab({
           <div>
             <h2 className="text-sm font-medium">Advanced API keys</h2>
             <p className="text-sm text-muted-foreground">
-              Unsupported metered BYOK. DeepSeek, Z.AI payg, and Qwen are
-              featured under Supported. Primary chat uses GodMode Inference
-              (welcome allowance, then packs and subscriptions).
+              All API keys GodMode accepts. Free Inference keys feed User
+              Inference · Auto. Platform GodMode Inference · Auto is separate
+              onboarding supply and is never pooled with your Vault keys.
             </p>
           </div>
           <InferenceConnectOverview bucket="api-keys" />
-          <OpenAiPlatformCard vaultAgentId={null} />
-          <AnthropicConsoleCard vaultAgentId={null} />
-          <OpenRouterCard vaultAgentId={null} />
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-sm font-medium">Free Inference</h2>
+            <p className="text-sm text-muted-foreground">
+              Free-tier friendly keys for your User Inference · Auto pool.
+              Includes OpenCode Console and Go. Prefer these when getting
+              started.
+            </p>
+          </div>
           <GroqCard vaultAgentId={null} />
+          <OpenRouterCard vaultAgentId={null} />
+          <GoogleAiStudioCard vaultAgentId={null} />
+          <OpencodeConsoleCard vaultAgentId={null} />
+          <OpencodeGoCard vaultAgentId={null} />
           <TogetherCard vaultAgentId={null} />
           <FireworksCard vaultAgentId={null} />
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-sm font-medium">Paid and other keys</h2>
+            <p className="text-sm text-muted-foreground">
+              Metered BYOK and Supported keys. DeepSeek, Z.AI payg, and Qwen also
+              feed User Inference · Auto. Featured cards also live under
+              Supported.
+            </p>
+          </div>
+          <OpenAiPlatformCard vaultAgentId={null} />
+          <AnthropicConsoleCard vaultAgentId={null} />
           <DeepSeekCard vaultAgentId={null} />
-          <GoogleAiStudioCard vaultAgentId={null} />
           <XaiConsoleCard vaultAgentId={null} />
-          <OpencodeConsoleCard vaultAgentId={null} />
           <ZaiPaygCard vaultAgentId={null} />
           <MinimaxPaygCard vaultAgentId={null} />
           <QwenDashScopeCard vaultAgentId={null} />

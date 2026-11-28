@@ -18,6 +18,28 @@ export type GraphTourStop = {
   say: string;
 };
 
+export type SecureBlockerKind =
+  | "captcha"
+  | "email_verify"
+  | "otp"
+  | "login"
+  | "api_key_paste"
+  | "other";
+
+export type SecureCaptureField = {
+  id: string;
+  label: string;
+  inputType: "password" | "text" | "otp";
+  /**
+   * Where the value is written (never into chat history):
+   * - connect:<provider> → Platform Vault ProviderCredential
+   * - admin:<key> → GodMode Inference Admin supply (typed + registry bag ids, e.g. openrouter|opencode_console)
+   * - vault:<ownerKind>:<name> → VaultSecret (platform|user|agent)
+   */
+  destination: string;
+  placeholder?: string;
+};
+
 export type GuideUiAction =
   | {
       type: "open_surface";
@@ -33,19 +55,44 @@ export type GuideUiAction =
       question: string;
       why: string;
       options: Array<{ id: string; label: string }>;
+    }
+  | {
+      type: "user_secure_capture";
+      reason: string;
+      blockerKind: SecureBlockerKind;
+      surface?: "browser" | "computer";
+      sessionId?: string;
+      fields: SecureCaptureField[];
+      choices: Array<{ id: string; label: string }>;
     };
 
 /** How long the Graph stays on one tour stop before moving. */
 export const GRAPH_TOUR_DWELL_MS = 10_000;
 export const GRAPH_TOUR_MAX_STOPS = 6;
 
-/** Tools allowed when signup-guide mode is active (hard RBAC for the trial turn). */
+/** Tools allowed when signup-guide / first-key guide mode is active. */
 export const SIGNUP_GUIDE_TOOL_ALLOW = [
   "open_guide_surface",
   "focus_graph_node",
   "play_graph_tour",
   "ask_guide_choice",
+  "ask_user_choice",
+  "ask_user_secure",
   "read_wiki_page",
+  "use_skill",
+  "browser_session_create",
+  "browser_session_list",
+  "browser_session_close",
+  "browser_navigate",
+  "browser_click",
+  "browser_type",
+  "browser_select",
+  "browser_screenshot",
+  "browser_snapshot",
+  "browser_session_pause",
+  "browser_session_takeover",
+  "browser_session_resume",
+  "todo_write",
 ] as const;
 
 export type SignupGuideToolName = (typeof SIGNUP_GUIDE_TOOL_ALLOW)[number];
@@ -363,6 +410,160 @@ export function resolveUserChoice(opts: {
     },
     message:
       "Choice buttons are on screen. Wait for the user to pick one. Do not repeat the options as a paragraph.",
+  };
+}
+
+const SECURE_BLOCKER_KINDS = new Set<string>([
+  "captcha",
+  "email_verify",
+  "otp",
+  "login",
+  "api_key_paste",
+  "other",
+]);
+
+const SECURE_INPUT_TYPES = new Set<string>(["password", "text", "otp"]);
+
+const CONNECT_DEST_RE = /^connect:[a-z0-9_:-]+$/i;
+/** Typed Admin keys plus registry bag provider ids (no Zen for new destinations). */
+const ADMIN_DEST_RE =
+  /^admin:(openrouter|groq|google_ai|deepseek|zai|zai_coding|dashscope|opencode_console|opencode_go|cerebras|sambanova|mistral|nvidia_nim|cloudflare|cohere|huggingface|ollama_cloud|together|fireworks|kilo|pollinations|llm7|ovh|routeway|siliconflow)$/i;
+const VAULT_DEST_RE = /^vault:(platform|user|agent):[A-Za-z0-9_./-]{1,120}$/;
+
+export function isValidSecureDestination(destination: string): boolean {
+  const d = destination.trim();
+  return CONNECT_DEST_RE.test(d) || ADMIN_DEST_RE.test(d) || VAULT_DEST_RE.test(d);
+}
+
+/**
+ * Mid-chat secure capture card for Browser/Computer human gates.
+ * Secrets never belong in the model reply; the client posts to Vault/Connect.
+ */
+export function resolveUserSecure(opts: {
+  reason: string;
+  blockerKind?: string;
+  surface?: string;
+  sessionId?: string;
+  fields?: unknown;
+  choices?: unknown;
+}): {
+  ok: true;
+  uiAction: GuideUiAction;
+  message: string;
+  /** When set, executor should pause/takeover this session before returning. */
+  sessionPause?: {
+    surface: "browser" | "computer";
+    sessionId: string;
+    mode: "paused" | "human";
+  };
+} | {
+  ok: false;
+  error: string;
+} {
+  const reason = String(opts.reason ?? "").trim();
+  if (!reason) {
+    return { ok: false, error: "reason is required" };
+  }
+  const kindRaw = String(opts.blockerKind ?? "other").trim().toLowerCase();
+  const blockerKind = (
+    SECURE_BLOCKER_KINDS.has(kindRaw) ? kindRaw : "other"
+  ) as SecureBlockerKind;
+
+  let surface: "browser" | "computer" | undefined;
+  const surfaceRaw = String(opts.surface ?? "").trim().toLowerCase();
+  if (surfaceRaw === "browser" || surfaceRaw === "computer") {
+    surface = surfaceRaw;
+  }
+  const sessionId = String(opts.sessionId ?? "").trim() || undefined;
+  if (sessionId && !surface) {
+    return {
+      ok: false,
+      error: "surface (browser|computer) is required when sessionId is set",
+    };
+  }
+
+  const fields: SecureCaptureField[] = [];
+  if (Array.isArray(opts.fields)) {
+    for (const item of opts.fields) {
+      if (!item || typeof item !== "object") continue;
+      const row = item as Record<string, unknown>;
+      const id = String(row.id ?? "").trim();
+      const label = String(row.label ?? "").trim();
+      const destination = String(row.destination ?? "").trim();
+      const inputRaw = String(row.inputType ?? "password").trim().toLowerCase();
+      const inputType = (
+        SECURE_INPUT_TYPES.has(inputRaw) ? inputRaw : "password"
+      ) as SecureCaptureField["inputType"];
+      if (!id || !label || !destination) continue;
+      if (!isValidSecureDestination(destination)) {
+        return {
+          ok: false,
+          error: `Invalid field destination "${destination}". Use connect:<provider>, admin:<key>, or vault:<ownerKind>:<name>.`,
+        };
+      }
+      const placeholder =
+        typeof row.placeholder === "string" && row.placeholder.trim()
+          ? row.placeholder.trim().slice(0, 80)
+          : undefined;
+      fields.push({ id, label, inputType, destination, placeholder });
+    }
+  }
+
+  const choices: Array<{ id: string; label: string }> = [];
+  if (Array.isArray(opts.choices)) {
+    for (const item of opts.choices) {
+      if (!item || typeof item !== "object") continue;
+      const row = item as Record<string, unknown>;
+      const id = String(row.id ?? "").trim();
+      const label = String(row.label ?? "").trim();
+      if (!id || !label) continue;
+      choices.push({ id, label });
+    }
+  }
+  if (choices.length === 0) {
+    if (blockerKind === "api_key_paste" && fields.length > 0) {
+      choices.push({ id: "secure_saved", label: "Key saved. Continue" });
+    } else if (
+      blockerKind === "captcha" ||
+      blockerKind === "email_verify" ||
+      blockerKind === "otp" ||
+      blockerKind === "login"
+    ) {
+      choices.push({ id: "human_finished", label: "I finished this step" });
+      choices.push({ id: "need_help", label: "I need help" });
+    } else {
+      choices.push({ id: "human_finished", label: "Continue" });
+    }
+  }
+
+  const sessionPause =
+    sessionId && surface
+      ? {
+          surface,
+          sessionId,
+          mode: (blockerKind === "captcha" ||
+          blockerKind === "email_verify" ||
+          blockerKind === "otp" ||
+          blockerKind === "login"
+            ? "human"
+            : "paused") as "paused" | "human",
+        }
+      : undefined;
+
+  return {
+    ok: true,
+    uiAction: {
+      type: "user_secure_capture",
+      reason,
+      blockerKind,
+      surface,
+      sessionId,
+      fields,
+      choices,
+    },
+    message:
+      "A secure capture card is on screen for the user. Wait for them. Do not ask them to paste secrets into chat. Do not invent verify codes.",
+    sessionPause,
   };
 }
 

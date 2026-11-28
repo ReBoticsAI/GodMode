@@ -80,6 +80,18 @@ describe("secret-scrub", () => {
     expect(out).not.toContain("plain-demo-secret-value-999");
     expect(out).toMatch(/\[secret:demo-key\]/);
   });
+
+  it("omits nested dataBase64 image payloads from tool results", () => {
+    const huge = "A".repeat(20_000);
+    const out = budgetAndScrubToolResult({
+      ok: true,
+      url: "https://example.com",
+      screenshot: { mimeType: "image/jpeg", dataBase64: huge },
+    });
+    expect(out).not.toContain(huge);
+    expect(out).toContain("[image omitted]");
+    expect(out).toContain("https://example.com");
+  });
 });
 
 describe("vault fail-closed decrypt", () => {

@@ -29,6 +29,7 @@ import {
   resolveGuideGraphNode,
   resolveGuideSurface,
   resolveUserChoice,
+  resolveUserSecure,
 } from "./guide-ui-tools.js";
 import {
   listSqliteUniverseTool,
@@ -283,6 +284,22 @@ import {
   setBrowserSessionMode,
 } from "./browser/browser-session.js";
 import { browserStageAllowed, browserStageDeniedMessage } from "./browser/browser-access.js";
+import {
+  computerStageAllowed,
+  computerStageDeniedMessage,
+} from "./computer/computer-access.js";
+import {
+  ComputerSessionError,
+  closeComputerSession,
+  computerClick,
+  computerKey,
+  computerScreenshot,
+  computerScroll,
+  computerType,
+  createComputerSession,
+  listComputerSessions,
+  setComputerSessionMode,
+} from "./computer/computer-session.js";
 import { createFinancialServices } from "../routes/financial.js";
 import {
   listAvailablePlugins,
@@ -531,6 +548,15 @@ async function executeStaticKernelAlias(
         },
       };
     }
+    case "request_tools": {
+      // Handled in provider/local loops via expandAdvertisedTools. If we land
+      // here, expansion was not wired for this backend.
+      return {
+        error:
+          "request_tools is only available on Auto turns with mid-turn expand wired.",
+        hint: "Continue in a follow-up message, or use a fuller tool policy.",
+      };
+    }
     case "ask_user_choice": {
       const question =
         String(value(args, "question") ?? "").trim() ||
@@ -563,6 +589,55 @@ async function executeStaticKernelAlias(
           ok: true,
           message: resolved.message,
           uiAction: resolved.uiAction,
+        },
+      };
+    }
+    case "ask_user_secure": {
+      const resolved = resolveUserSecure({
+        reason: String(value(args, "reason") ?? ""),
+        blockerKind: String(value(args, "blockerKind") ?? ""),
+        surface: String(value(args, "surface") ?? ""),
+        sessionId: String(value(args, "sessionId") ?? ""),
+        fields: args.fields,
+        choices: args.choices,
+      });
+      if (!resolved.ok) {
+        return { handled: true, result: resolved };
+      }
+      if (resolved.sessionPause) {
+        const { surface, sessionId, mode } = resolved.sessionPause;
+        try {
+          if (surface === "browser") {
+            if (!browserStageAllowed()) {
+              throw new Error(browserStageDeniedMessage());
+            }
+            setBrowserSessionMode(sessionId, mode);
+          } else {
+            if (!computerStageAllowed()) {
+              throw new Error(computerStageDeniedMessage());
+            }
+            setComputerSessionMode(sessionId, mode);
+          }
+        } catch (err) {
+          return {
+            handled: true,
+            result: {
+              ok: false,
+              error:
+                err instanceof Error
+                  ? err.message
+                  : `Failed to pause ${surface} session`,
+            },
+          };
+        }
+      }
+      return {
+        handled: true,
+        result: {
+          ok: true,
+          message: resolved.message,
+          uiAction: resolved.uiAction,
+          sessionPaused: Boolean(resolved.sessionPause),
         },
       };
     }
@@ -1346,6 +1421,42 @@ function resolveToolWorkspaceId(ctx: ToolExecContext): string | null {
   return null;
 }
 
+/** Persist a Browser JPEG so Chat can show it without stuffing base64 into tool JSON. */
+function persistBrowserFrameArtifact(
+  ctx: ToolExecContext,
+  opts: {
+    sessionId: string;
+    mimeType?: string;
+    dataBase64?: string;
+    url?: string;
+    source: "browser_snapshot" | "browser_screenshot";
+  }
+): { artifactId: string; name: string; mimeType: string } | null {
+  const dataBase64 = String(opts.dataBase64 ?? "").trim();
+  if (!dataBase64) return null;
+  const mimeType = String(opts.mimeType ?? "image/jpeg").trim() || "image/jpeg";
+  const ext = mimeType.includes("png") ? "png" : "jpg";
+  const short = String(opts.sessionId ?? "")
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 12);
+  const name = `browser-frame-${short || "session"}-${Date.now()}.${ext}`;
+  const artifact = saveArtifact(ctx.db, ctx.activeAgentId ?? "intelligence", {
+    name,
+    content: dataBase64,
+    kind: "browser_frame",
+    mimeType,
+    description: opts.url
+      ? `${opts.source} · ${opts.url}`
+      : opts.source,
+    source: opts.source,
+  });
+  return {
+    artifactId: artifact.id,
+    name: artifact.name,
+    mimeType,
+  };
+}
+
 function afterCodingMutation(
   ctx: ToolExecContext,
   eventType: string,
@@ -1834,7 +1945,9 @@ export async function executeTool(
         ok: true,
         session,
         openBrowserStage: true,
-        hint: "Open the Browser stage window to watch or take over this session.",
+        sessionId: session.id,
+        id: session.id,
+        hint: "Canvas → Browser opens so you can watch or take over this session.",
       };
     }
     case "browser_session_list": {
@@ -1915,8 +2028,20 @@ export async function executeTool(
     case "browser_screenshot": {
       if (!browserStageAllowed()) throw new Error(browserStageDeniedMessage());
       try {
-        const screenshot = await browserScreenshot(String(args.sessionId ?? ""));
-        return { ok: true, screenshot };
+        const sessionId = String(args.sessionId ?? "");
+        const frame = await browserScreenshot(sessionId);
+        const screenshot = persistBrowserFrameArtifact(ctx, {
+          sessionId,
+          mimeType: frame.mimeType,
+          dataBase64: frame.dataBase64,
+          url: frame.url,
+          source: "browser_screenshot",
+        });
+        return {
+          ok: true,
+          url: frame.url,
+          ...(screenshot ? { screenshot } : {}),
+        };
       } catch (err) {
         if (err instanceof BrowserSessionError) throw new Error(err.message);
         throw err;
@@ -1925,7 +2050,23 @@ export async function executeTool(
     case "browser_snapshot": {
       if (!browserStageAllowed()) throw new Error(browserStageDeniedMessage());
       try {
-        return { ok: true, ...(await browserSnapshot(String(args.sessionId ?? ""))) };
+        const sessionId = String(args.sessionId ?? "");
+        const snap = await browserSnapshot(sessionId);
+        const screenshot = persistBrowserFrameArtifact(ctx, {
+          sessionId,
+          mimeType: snap.mimeType,
+          dataBase64: snap.dataBase64,
+          url: snap.url,
+          source: "browser_snapshot",
+        });
+        return {
+          ok: true,
+          url: snap.url,
+          title: snap.title,
+          snapshot: snap.snapshot,
+          suggestedSelectors: snap.suggestedSelectors,
+          ...(screenshot ? { screenshot } : {}),
+        };
       } catch (err) {
         if (err instanceof BrowserSessionError) throw new Error(err.message);
         throw err;
@@ -1950,6 +2091,133 @@ export async function executeTool(
       return {
         ok: true,
         session: setBrowserSessionMode(String(args.sessionId ?? ""), "agent"),
+      };
+    }
+    case "computer_session_create": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      const tenantId = resolveToolWorkspaceId(ctx);
+      if (!tenantId) throw new Error("tenant required for computer session");
+      try {
+        const session = await createComputerSession({
+          agentId: ctx.activeAgentId ?? "intelligence",
+          tenantId,
+          title: args.title ? String(args.title) : undefined,
+        });
+        return {
+          ok: true,
+          session,
+          openComputerStage: true,
+          sessionId: session.id,
+          id: session.id,
+          hint: "Canvas → Computer opens with noVNC for watch / take over.",
+        };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_session_list": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      return {
+        sessions: listComputerSessions({
+          tenantId: resolveToolWorkspaceId(ctx) ?? undefined,
+          agentId: ctx.activeAgentId ?? undefined,
+        }),
+      };
+    }
+    case "computer_session_close": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      await closeComputerSession(String(args.sessionId ?? "").trim());
+      return { ok: true };
+    }
+    case "computer_screenshot": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      try {
+        return {
+          ok: true,
+          ...(await computerScreenshot(String(args.sessionId ?? ""))),
+        };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_click": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      try {
+        await computerClick(
+          String(args.sessionId ?? ""),
+          Number(args.x),
+          Number(args.y),
+          args.button === "right" || args.button === "middle"
+            ? args.button
+            : "left"
+        );
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_type": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      try {
+        await computerType(
+          String(args.sessionId ?? ""),
+          String(args.text ?? "")
+        );
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_key": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      try {
+        await computerKey(
+          String(args.sessionId ?? ""),
+          String(args.key ?? "")
+        );
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_scroll": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      try {
+        await computerScroll(
+          String(args.sessionId ?? ""),
+          args.direction === "up" ? "up" : "down",
+          args.amount != null ? Number(args.amount) : undefined
+        );
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_session_pause": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      return {
+        ok: true,
+        session: setComputerSessionMode(String(args.sessionId ?? ""), "paused"),
+      };
+    }
+    case "computer_session_takeover": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      return {
+        ok: true,
+        session: setComputerSessionMode(String(args.sessionId ?? ""), "human"),
+      };
+    }
+    case "computer_session_resume": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      return {
+        ok: true,
+        session: setComputerSessionMode(String(args.sessionId ?? ""), "agent"),
       };
     }
     case "save_artifact": {
@@ -2756,6 +3024,73 @@ export async function executeTool(
         pollHint:
           "Poll with list_ai_workflow_runs({ workflowId }) until a run appears, then get_ai_workflow_run({ runId }). jobId is the queue id, not the durable run id.",
       };
+    }
+    case "bench_run_inference": {
+      const {
+        runPinnedBenchInference,
+      } = await import("./inference-router/bench-runner.js");
+      const userMessage = String(args.userMessage ?? "").trim();
+      if (!userMessage) throw new Error("userMessage required");
+      return runPinnedBenchInference({
+        rosterId:
+          args.rosterId != null ? String(args.rosterId).trim() : undefined,
+        provider:
+          args.provider != null ? String(args.provider).trim() : undefined,
+        model: args.model != null ? String(args.model).trim() : undefined,
+        userMessage,
+        system: args.system != null ? String(args.system) : undefined,
+        maxTokens:
+          args.maxTokens != null ? Number(args.maxTokens) : undefined,
+      });
+    }
+    case "bench_run_suite": {
+      const { runBenchSuite, listBenchSuiteIds } = await import(
+        "./inference-router/bench-runner.js"
+      );
+      const suiteId = String(args.suiteId ?? "").trim();
+      if (!suiteId) throw new Error("suiteId required");
+      if (!listBenchSuiteIds().includes(suiteId as never)) {
+        throw new Error(
+          `Unknown suiteId "${suiteId}". Expected one of: ${listBenchSuiteIds().join(", ")}`
+        );
+      }
+      const rosterIds = Array.isArray(args.rosterIds)
+        ? args.rosterIds.map((id) => String(id))
+        : undefined;
+      return runBenchSuite({
+        suiteId: suiteId as
+          | "bench-router-trivial"
+          | "bench-router-browser-light"
+          | "bench-router-coding-light",
+        rosterIds,
+      });
+    }
+    case "record_bench_score": {
+      const { recordBenchScore } = await import(
+        "./inference-router/bench-scores.js"
+      );
+      const rosterId = String(args.rosterId ?? "").trim();
+      const provider = String(args.provider ?? "").trim();
+      const model = String(args.model ?? "").trim();
+      const suiteId = String(args.suiteId ?? "").trim();
+      if (!rosterId || !provider || !model || !suiteId) {
+        throw new Error("rosterId, provider, model, suiteId required");
+      }
+      return recordBenchScore({
+        rosterId,
+        provider,
+        model,
+        suiteId,
+        score: Number(args.score),
+        ok: args.ok === true,
+        latencyMs:
+          args.latencyMs != null ? Number(args.latencyMs) : undefined,
+        gates:
+          args.gates && typeof args.gates === "object"
+            ? (args.gates as Record<string, boolean | string | number>)
+            : undefined,
+        error: args.error != null ? String(args.error) : undefined,
+      });
     }
     case "update_workflow": {
       const id = String(args.id ?? "");

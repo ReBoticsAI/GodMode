@@ -1,25 +1,92 @@
 # Chat-first shell (Graph UI retired)
 
-Signed-in home is a Discord/Slack-style chat app, not The Graph.
+The signed-in shell is a Discord/Slack-style chat app, not The Graph.
 
 ## Layout
 
-- Full-width brand header (GodMode + Apps)
-- Below header (matched sidebars: `bg-sidebar`, `w-72`, titled Directory / Context):
-  - Left / Directory: channels, DMs, agents
-  - Center: conversation + simplified composer (`IntelligencePanel` `layout="shell"`)
-  - Collaboration canvas (optional): docs, code, media, browser/computer use
-  - Right / Context: Members, Knowledge, Approvals
-- Narrow viewports (`< lg`): Directory and Context open as sheets from title-bar
-  PanelLeft / PanelRight buttons (no bottom Context strip, no Conversations bar)
-- Apps menu: Wiki, Tasks, Calendar, Vault, Settings, Structure, Marketplace, Admin
+- Full-width brand header (GodMode + Apps + Directory / Context toggles)
+- Chat is always the primary pane (`IntelligencePanel` `layout="shell"`)
+- **One** secondary drawer is shared by Context, Canvas, and Apps (mutual
+  exclusion; never stacked sidebars or an Apps sheet over Canvas/Context)
+- Aspect-aware split (`useShellPortrait`):
+  - Portrait (taller than wide): drawer on top, chat on bottom
+  - Landscape (wider than tall): chat left / drawer right (25% / 50% / 75%,
+    cycled from the drawer header; Directory is a sheet while open)
+- Directory (PanelLeft) and the right drawer (Context / Canvas / Apps) are
+  independent: each header button only toggles its own pane. Desktop Directory
+  is a docked rail; mobile still uses a Directory sheet. Directory footer has
+  the workspace switcher. Light/dark toggle sits in the shell header left of Apps.
+- Directory planes: **Home** (public GodMode resources above You: Overview,
+  Features, Marketplace, Pricing, Downloads, Security, Contact, Terms,
+  Refunds, Privacy, GitHub; feature details under Features, seller
+  storefronts under Marketplace), **You** (first name = persona twin chat;
+  Calendar / Tasks / Knowledge stay on that agent’s Profile tabs; owned
+  **Documents** nest under the persona as the agent saves artifacts),
+  **Platform** (Intelligence), **Cloud** / **This install** (channels with
+  tree-nested agent children: same slug + robot icon, plus channel-owned
+  Documents), **People**, then **Agents** (specialized agents only).
+  Directory grows as owned work accumulates.
+- **Apps → Canvas** lists open collaboration tabs (Browser, Computer,
+  Document, …) plus New / Browser / Computer shortcuts.
+- **Canvas → Browser** embeds Browser stage (Playwright). **Canvas →
+  Computer** embeds Computer Use (agent desktop + noVNC when Docker is up).
+- Wiki in the drawer opens articles in-panel (not a full route). Expand opens a
+  closable fullscreen modal.
+
+- Apps menu / `godmode:open-*` events open into the same drawer via
+  `ChatShellSurfaceHost` (Platform Vault included). Apps lists platform
+  surfaces (Wiki, Structure, Vaults, Settings, Admin). Calendar and Tasks
+  are not in Apps; they live on You → Profile (user SoR via the persona).
+
+## Visitor shell
+
+Unauthenticated `/` is a read-only public shell. It shows public Home
+resources, one active Intelligence chat, read-only Cloud and This install
+channel listings, and read-only Wiki and Marketplace. The only chat agent is
+Intelligence, pinned to GodMode Inference - Auto. Channel rows do not open
+conversations or channel agents. Visitors have no model picker and no chat
+history surface.
+
+Visitors do not get the `You` plane, the Digital You persona, coding agents,
+channel-agent chat, model switching, chat history, People, private DMs,
+Canvas, Structure, Vaults, Settings, Admin, seller flows, or general write
+controls. Onboarding uses a dedicated host-restricted Browser stage and
+secure key capture, not the general Canvas or Vault apps. Wiki and Marketplace
+use existing shell renderers when they can be read-only. Otherwise they use
+the migrated public resource renderers. Durable onboarding state lives in
+kernel objects, not in visitor-visible transcript history.
+
+Public visibility is enforced by Bridge as well as the UI. The visitor
+capability resolver drives Directory rows, Apps entries, surface dispatch,
+chat target selection, and route guards.
 
 ## Composer
 
 - `+` opens attach / context / Open canvas
 - Tool autonomy sits beside Send
-- Model picker lives in the chat footer
+- Model picker lives in the chat footer for signed-in sessions
+  - Visitors do not see it and stay on GodMode Inference - Auto
 - Agent / Plan / Ask is removed; Auto router chooses the path
+- Chat-first still posts `chatMode: agent` by default, but Auto does **not**
+  treat that as tool intent. Short chat / profile questions get
+  `toolPolicy: none` (no native tool schemas). Explicit browse/shell/MCP
+  language raises tools. See `isToolishUserText` + `planLlmKnobs`.
+
+## Agent threads
+
+- Default: one continuous ChatSession per (user, agent). Opening Intelligence
+  resumes the latest thread. Compaction (`session-compaction.ts`) prunes old
+  tool outputs, then near the usable window (capped working context, not raw
+  262k llama `ctxSize`) summarizes older turns and keeps ~15k recent tokens
+  beside the summary. Full history stays in `ai_messages`; the model-view
+  boundary is on `ai_chats.compaction_json`.
+- History remains an archive of older threads. New conversation is an explicit
+  fresh start, not the default.
+- Visitor chat has no history surface. Only the active thread is visible. No
+  previous threads are listed, restored, reopened, or imported into a new
+  account.
+- Tracking: #872 (under epic #867). OpenCode-parity compaction + lean Auto
+  tools extend the same epic.
 
 ## Entry
 

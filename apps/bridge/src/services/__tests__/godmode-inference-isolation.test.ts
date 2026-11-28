@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import Database from "better-sqlite3";
 import { ensureTrialInferenceTables } from "../trial-inference-schema.js";
 import {
@@ -8,6 +8,8 @@ import {
   resolveGodModeInferenceSupplyForManagedChat,
   topUpGodModeInferenceGrant,
 } from "../godmode-inference-grants.js";
+import { getGodModeInferenceUserStatus } from "../godmode-inference-billing.js";
+import * as supply from "../godmode-inference-supply.js";
 import { resolveSecretRefForAgent } from "../agents/agents-db.js";
 import type { AppDatabase } from "../../db.js";
 import type { CoreDatabase } from "../../core-db.js";
@@ -94,6 +96,40 @@ describe("godmode-inference isolation", () => {
         db: cloud,
       })
     ).toBeNull();
+
+    // Platform Admin also skips the grant gate (unlimited), but still needs a key.
+    expect(
+      resolveGodModeInferenceSupplyForManagedChat("deepseek-api-key", {
+        agentId: "intelligence",
+        userId: "u1",
+        isAdmin: true,
+        db: cloud,
+      })
+    ).toBeNull();
+  });
+
+  it("reports unlimited status for platform Admin when supply is ready", () => {
+    const ready = vi
+      .spyOn(supply, "isGodModeInferenceSupplyReady")
+      .mockReturnValue(true);
+    try {
+      const status = getGodModeInferenceUserStatus("u1", {
+        email: "admin@example.com",
+        isAdmin: true,
+      });
+      expect(status.grant).toEqual({
+        kind: "admin",
+        status: "active",
+        remainingUsd: null,
+        budgetUsd: null,
+        spentUsd: 0,
+        promptCount: 0,
+      });
+      expect(status.canCheckout).toBe(false);
+      expect(status.supplyReady).toBe(true);
+    } finally {
+      ready.mockRestore();
+    }
   });
 
   it("tops up packs and meters spend until budget exhausts", () => {

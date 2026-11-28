@@ -54,12 +54,17 @@ export function InferenceComposerChip() {
 
   const grant = status?.grant;
   const label =
-    grant?.remainingUsd != null
-      ? `$${grant.remainingUsd.toFixed(2)} left`
-      : "Inference";
-  const detail = grant
-    ? `${grant.promptCount} turns, $${grant.spentUsd.toFixed(3)} spent`
-    : "Open GodMode Inference usage";
+    grant?.kind === "admin"
+      ? "Unlimited"
+      : grant?.remainingUsd != null
+        ? `$${grant.remainingUsd.toFixed(2)} left`
+        : "Inference";
+  const detail =
+    grant?.kind === "admin"
+      ? "Platform Admin · unlimited GodMode Inference"
+      : grant
+        ? `${grant.promptCount} turns, $${grant.spentUsd.toFixed(3)} spent`
+        : "Open GodMode Inference usage";
 
   return (
     <button

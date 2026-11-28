@@ -17,6 +17,10 @@ summary: "Org chart: Intelligence (nervous system), Digital You (twin) and speci
 | **Specialized agents** | Muscles: own a job, attach to a region and execute |
 | **Custom agents** | Workflow or domain specific |
 
+## CLI harness agents
+
+OpenCode, Claude Code, Cursor, Codex, and Gemini can appear as Directory Agents backed by their CLIs (Local Bridge). Multi-turn chats resume the CLI session. See [[cli-harness-agents]].
+
 ## Route
 
 `/agents`

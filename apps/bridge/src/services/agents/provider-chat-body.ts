@@ -38,8 +38,14 @@ export function buildProviderChatBody(opts: {
     body.top_p = opts.topP;
   }
   const extras = opts.extras;
-  const thinking = Boolean(extras?.thinkingEnabled || extras?.reasoningEffort);
-  if (thinking) {
+  // Z.AI / GLM OpenAI-compatible only. Groq, OpenRouter, and most hosts reject
+  // a top-level `thinking` field (`property 'thinking' is unsupported`).
+  const zaiThinkingBody =
+    extras?.clearThinking != null || extras?.reasoningEffort != null;
+  const thinkingOn = Boolean(
+    extras?.thinkingEnabled || extras?.reasoningEffort
+  );
+  if (zaiThinkingBody && thinkingOn) {
     body.thinking = {
       type: "enabled",
       clear_thinking: extras?.clearThinking !== false,

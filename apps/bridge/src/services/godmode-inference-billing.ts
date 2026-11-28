@@ -148,7 +148,7 @@ function accountCanCheckout(email: string, temporary: boolean): boolean {
 
 export function getGodModeInferenceUserStatus(
   userId: string,
-  account?: { email?: string | null; temporary?: boolean }
+  account?: { email?: string | null; temporary?: boolean; isAdmin?: boolean }
 ): {
   supplyReady: boolean;
   canCheckout: boolean;
@@ -163,10 +163,30 @@ export function getGodModeInferenceUserStatus(
   plans: GodModeInferencePlanPublic[];
   paymentsConfigured: boolean;
 } {
+  const supplyReady = isGodModeInferenceSupplyReady();
+  // Platform Admin: unlimited GodMode Inference when Admin supply keys exist.
+  if (account?.isAdmin && supplyReady) {
+    return {
+      supplyReady: true,
+      canCheckout: false,
+      grant: {
+        kind: "admin",
+        status: "active",
+        remainingUsd: null,
+        budgetUsd: null,
+        spentUsd: 0,
+        promptCount: 0,
+      },
+      plans: listGodModeInferencePlans(),
+      paymentsConfigured:
+        Boolean(resolveStripeSecretKey()) ||
+        inferenceCheckoutDelegatesToCloud(),
+    };
+  }
   const grant = findActiveGodModeInferenceGrant({ userId });
   const remaining = grant ? remainingBudgetUsd(grant) : null;
   return {
-    supplyReady: isGodModeInferenceSupplyReady(),
+    supplyReady,
     canCheckout:
       inferenceCheckoutDelegatesToCloud() ||
       accountCanCheckout(account?.email ?? "", Boolean(account?.temporary)),

@@ -1,6 +1,8 @@
 export {
   type GodmodePluginManifest,
   type PluginManifestCapabilities,
+  type PluginManifestContributes,
+  type PluginContributedAgent,
   type PluginRecordSeed,
   manifestPath,
   parseGodmodePluginManifest,

@@ -2,11 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   filterSchemasForSignupGuide,
   GRAPH_TOUR_DWELL_MS,
+  isValidSecureDestination,
   resolveGraphTour,
   resolveGuideChoice,
   resolveGuideGraphNode,
   resolveGuideSurface,
   resolveUserChoice,
+  resolveUserSecure,
   SIGNUP_GUIDE_TOOL_ALLOW,
   SUPPORT_JOB1_OPTIONS,
 } from "../guide-ui-tools.js";
@@ -86,15 +88,89 @@ describe("guide-ui-tools", () => {
       { function: { name: "play_graph_tour" } },
       { function: { name: "ask_guide_choice" } },
       { function: { name: "ask_user_choice" } },
+      { function: { name: "ask_user_secure" } },
       { function: { name: "read_wiki_page" } },
+      { function: { name: "browser_session_create" } },
       { function: { name: "run_terminal" } },
       { function: { name: "create_page" } },
     ];
     const filtered = filterSchemasForSignupGuide(schemas);
-    expect(filtered.map((s) => s.function.name).sort()).toEqual(
-      [...SIGNUP_GUIDE_TOOL_ALLOW].sort()
+    const names = filtered.map((s) => s.function.name).sort();
+    expect(names).toEqual(
+      [
+        "ask_guide_choice",
+        "ask_user_choice",
+        "ask_user_secure",
+        "browser_session_create",
+        "focus_graph_node",
+        "open_guide_surface",
+        "play_graph_tour",
+        "read_wiki_page",
+      ].sort()
     );
-    expect(filtered.map((s) => s.function.name)).not.toContain("ask_user_choice");
+    expect(names).not.toContain("run_terminal");
+    expect(names).not.toContain("create_page");
+    expect(SIGNUP_GUIDE_TOOL_ALLOW).toContain("browser_session_create");
+    expect(SIGNUP_GUIDE_TOOL_ALLOW).toContain("ask_user_secure");
+  });
+
+  it("resolveUserSecure builds capture uiAction and session pause", () => {
+    expect(resolveUserSecure({ reason: "  " }).ok).toBe(false);
+    expect(isValidSecureDestination("connect:openrouter")).toBe(true);
+    expect(isValidSecureDestination("admin:groq")).toBe(true);
+    expect(isValidSecureDestination("vault:platform:my-key")).toBe(true);
+    expect(isValidSecureDestination("evil:x")).toBe(false);
+
+    const blocked = resolveUserSecure({
+      reason: "Finish email verify on OpenRouter",
+      blockerKind: "email_verify",
+      surface: "browser",
+      sessionId: "sess-1",
+    });
+    expect(blocked.ok).toBe(true);
+    if (!blocked.ok || blocked.uiAction.type !== "user_secure_capture") return;
+    expect(blocked.uiAction.blockerKind).toBe("email_verify");
+    expect(blocked.uiAction.sessionId).toBe("sess-1");
+    expect(blocked.sessionPause).toEqual({
+      surface: "browser",
+      sessionId: "sess-1",
+      mode: "human",
+    });
+    expect(blocked.uiAction.choices.map((c) => c.id)).toContain(
+      "human_finished"
+    );
+
+    const keyPaste = resolveUserSecure({
+      reason: "Paste the OpenRouter API key",
+      blockerKind: "api_key_paste",
+      fields: [
+        {
+          id: "key",
+          label: "OpenRouter API key",
+          inputType: "password",
+          destination: "admin:openrouter",
+        },
+      ],
+    });
+    expect(keyPaste.ok).toBe(true);
+    if (!keyPaste.ok || keyPaste.uiAction.type !== "user_secure_capture") return;
+    expect(keyPaste.uiAction.fields[0]?.destination).toBe("admin:openrouter");
+    expect(keyPaste.sessionPause).toBeUndefined();
+
+    const badDest = resolveUserSecure({
+      reason: "bad",
+      fields: [
+        { id: "k", label: "K", destination: "not-a-dest" },
+      ],
+    });
+    expect(badDest.ok).toBe(false);
+
+    expect(
+      resolveUserSecure({
+        reason: "Need session",
+        sessionId: "x",
+      }).ok
+    ).toBe(false);
   });
 
   it("resolveUserChoice defaults to Support job 1 Log vs Handoff", () => {

@@ -562,8 +562,16 @@ export function WorkflowFlow({
     if (!workflow) return;
     setSaving(true);
     try {
+      let bench: unknown;
+      try {
+        const prev = JSON.parse(workflow.config_json) as { bench?: unknown };
+        bench = prev.bench;
+      } catch {
+        bench = undefined;
+      }
+      const graph = toExecGraph(nodes, edges);
       const updated = await updateAiWorkflow(workflow.id, {
-        config: toExecGraph(nodes, edges),
+        config: bench ? { ...graph, bench } : graph,
       });
       setWorkflows((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
       toast.success("Workflow saved");
@@ -573,6 +581,19 @@ export function WorkflowFlow({
       setSaving(false);
     }
   };
+
+  const benchSummary = useMemo(() => {
+    if (!workflow) return null;
+    try {
+      const cfg = JSON.parse(workflow.config_json) as {
+        bench?: { skillId?: string; label?: string; toolSet?: string };
+      };
+      if (!cfg.bench?.skillId) return null;
+      return cfg.bench;
+    } catch {
+      return null;
+    }
+  }, [workflow]);
 
   const selectWorkflow = (id: string) => {
     const wf = workflows.find((w) => w.id === id);
@@ -827,6 +848,13 @@ export function WorkflowFlow({
           ) : null}
         </div>
       </div>
+      {benchSummary ? (
+        <div className="shrink-0 border-b px-3 py-1.5 text-[11px] text-muted-foreground">
+          Mission bench: {benchSummary.label ?? benchSummary.skillId}
+          {benchSummary.toolSet ? ` · toolSet ${benchSummary.toolSet}` : ""}.
+          Run from Profile → Benchmarks (graph save keeps this contract).
+        </div>
+      ) : null}
       {workflow && showComments ? (
         <div className="shrink-0 border-b px-3 py-2">
           <div className="grid gap-1.5 rounded-md border p-2">

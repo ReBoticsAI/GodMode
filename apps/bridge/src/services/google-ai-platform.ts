@@ -23,6 +23,9 @@ export const GOOGLE_AI_API_BASE_URL =
  * https://ai.google.dev/gemini-api/docs/models
  */
 export const GOOGLE_AI_CHAT_CATALOG = [
+  { id: "gemma-4-26b-a4b-it", label: "Gemma 4 26B A4B IT" },
+  { id: "gemma-4-31b-it", label: "Gemma 4 31B IT" },
+  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash" },
   { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
   { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" },
   { id: "gemini-2.0-flash", label: "Gemini 2.0 Flash" },

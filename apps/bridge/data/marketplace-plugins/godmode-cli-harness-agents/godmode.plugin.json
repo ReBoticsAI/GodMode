@@ -1,0 +1,106 @@
+{
+  "id": "godmode-cli-harness-agents",
+  "version": "0.1.0",
+  "name": "CLI harness agents",
+  "description": "Directory Agents for OpenCode, Claude Code, Cursor, Codex, and Gemini CLI. Install the CLI binary, Connect Vault or CLI login, then chat. Turns resume the CLI session. Runs on Local Bridge.",
+  "engine": "^0.1.0",
+  "bridge": {
+    "entry": "src/bridge/index.js"
+  },
+  "contributes": {
+    "agents": [
+      {
+        "id": "cli-opencode",
+        "name": "OpenCode",
+        "description": "OpenCode CLI coding harness. Free-tier models (e.g. big-pickle) run via the CLI, not HTTP Console.",
+        "icon": "terminal",
+        "backend": "cli",
+        "systemPrompt": "You are OpenCode, a GodMode Agent backed by the OpenCode CLI harness. GodMode owns this chat thread; the CLI owns tools and model subscription. Follow-up messages resume the same CLI session when possible.",
+        "toolAllow": [],
+        "parentId": "intelligence",
+        "team": "cli-harness",
+        "config": {
+          "cliHarnessId": "opencode",
+          "command": "opencode",
+          "args": ["run", "--format", "json", "-m", "{{model}}", "--auto", "{{prompt}}"],
+          "model": "opencode/big-pickle",
+          "knowsUser": false,
+          "codeAccess": true
+        }
+      },
+      {
+        "id": "cli-claude",
+        "name": "Claude Code",
+        "description": "Anthropic Claude Code via ACP (preferred) or CLI.",
+        "icon": "bot",
+        "backend": "acp",
+        "systemPrompt": "You are Claude Code, a GodMode Agent backed by the Claude Code ACP harness. GodMode owns this chat thread; the CLI owns tools and model subscription. Follow-up messages resume the same CLI session when possible.",
+        "toolAllow": [],
+        "parentId": "intelligence",
+        "team": "cli-harness",
+        "config": {
+          "cliHarnessId": "claude_code",
+          "command": "npx",
+          "args": ["-y", "@anthropic-ai/claude-code", "--acp"],
+          "knowsUser": false,
+          "codeAccess": true
+        }
+      },
+      {
+        "id": "cli-cursor",
+        "name": "Cursor",
+        "description": "Cursor CLI contractor (cursor-agent) with session resume.",
+        "icon": "sparkles",
+        "backend": "cursor",
+        "systemPrompt": "You are Cursor, a GodMode Agent backed by cursor-agent. GodMode owns this chat thread; the CLI owns tools and model subscription. Follow-up messages resume the same CLI session when possible.",
+        "toolAllow": [],
+        "parentId": "intelligence",
+        "team": "cli-harness",
+        "config": {
+          "cliHarnessId": "cursor",
+          "command": "cursor-agent",
+          "args": ["-p", "--output-format", "json", "--trust", "{{prompt}}"],
+          "model": "auto",
+          "knowsUser": false,
+          "codeAccess": true
+        }
+      },
+      {
+        "id": "cli-codex",
+        "name": "Codex",
+        "description": "OpenAI Codex CLI coding harness.",
+        "icon": "code",
+        "backend": "cli",
+        "systemPrompt": "You are Codex, a GodMode Agent backed by the Codex CLI harness. GodMode owns this chat thread; the CLI owns tools and model subscription. Follow-up messages resume the same CLI session when possible.",
+        "toolAllow": [],
+        "parentId": "intelligence",
+        "team": "cli-harness",
+        "config": {
+          "cliHarnessId": "codex",
+          "command": "codex",
+          "args": ["exec", "{{prompt}}"],
+          "knowsUser": false,
+          "codeAccess": true
+        }
+      },
+      {
+        "id": "cli-gemini",
+        "name": "Gemini",
+        "description": "Google Gemini CLI coding harness.",
+        "icon": "sparkle",
+        "backend": "cli",
+        "systemPrompt": "You are Gemini, a GodMode Agent backed by the Gemini CLI harness. GodMode owns this chat thread; the CLI owns tools and model subscription. Follow-up messages resume the same CLI session when possible.",
+        "toolAllow": [],
+        "parentId": "intelligence",
+        "team": "cli-harness",
+        "config": {
+          "cliHarnessId": "gemini_cli",
+          "command": "gemini",
+          "args": ["-p", "{{prompt}}"],
+          "knowsUser": false,
+          "codeAccess": true
+        }
+      }
+    ]
+  }
+}

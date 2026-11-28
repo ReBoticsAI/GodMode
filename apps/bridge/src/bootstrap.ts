@@ -43,6 +43,7 @@ import { shareChatSession } from "./services/share-service.js";
 import { createDmRouter } from "./routes/dm.js";
 import { getHostUsersDb } from "./host-users-db.js";
 import { seedChannelAgents } from "./services/agents/channel-agents.js";
+import { seedCliHarnessAgents } from "./services/agents/cli-harness-agents.js";
 import {
   bindChannelAgentsToPublicConversations,
   ensurePublicChannelMemberRoles,
@@ -148,6 +149,14 @@ removeLegacyLifeDepartmentFromPersonalTenants(coreDb);
 const db: AppDatabase = getTenantDb(operatorTenantId);
 pinTenantDb(operatorTenantId);
 seedChannelAgents(db);
+try {
+  seedCliHarnessAgents(db);
+} catch (err) {
+  console.warn(
+    "[bootstrap] CLI harness agents seed failed:",
+    err instanceof Error ? err.message : err
+  );
+}
 try {
   ensureSupportReportHooks(db as unknown as CoreDatabase, {
     ownerKind: "agent",

@@ -256,7 +256,7 @@ export const PROVIDER_CONNECT_MATRIX: ProviderConnectEntry[] = [
         id: "api-key",
         label: "API key",
         status: "available",
-        note: "Advanced BYOK. Personal OpenRouter OAuth is not a GodMode Connect card.",
+        note: "Free Inference. Feeds User Inference · Auto. Personal OpenRouter OAuth is not a GodMode Connect card.",
       },
     ],
   },
@@ -265,7 +265,14 @@ export const PROVIDER_CONNECT_MATRIX: ProviderConnectEntry[] = [
     name: "Groq",
     bucket: "api-keys",
     cardShipped: true,
-    methods: [{ id: "api-key", label: "API key", status: "available" }],
+    methods: [
+      {
+        id: "api-key",
+        label: "API key",
+        status: "available",
+        note: "Free Inference. Feeds User Inference · Auto.",
+      },
+    ],
   },
   {
     id: "together",
@@ -300,7 +307,14 @@ export const PROVIDER_CONNECT_MATRIX: ProviderConnectEntry[] = [
     name: "Google AI Studio",
     bucket: "api-keys",
     cardShipped: true,
-    methods: [{ id: "api-key", label: "API key", status: "available" }],
+    methods: [
+      {
+        id: "api-key",
+        label: "API key",
+        status: "available",
+        note: "Free Inference. Feeds User Inference · Auto.",
+      },
+    ],
   },
   {
     id: "xai",
@@ -326,7 +340,7 @@ export const PROVIDER_CONNECT_MATRIX: ProviderConnectEntry[] = [
         id: "api-key",
         label: "API key (credits)",
         status: "available",
-        note: "Metered payg. OpenCode Go subscription keys are a separate card.",
+        note: "Console key. Prefer Big Pickle (free) when listed. OpenCode Go subscription is a separate card.",
       },
     ],
   },

@@ -10,6 +10,7 @@ import { getCloudDb, getPlatformMeta, setPlatformMeta } from "../core-db.js";
 import { ensureTrialInferenceTables } from "./trial-inference-schema.js";
 import {
   isGodModeInferenceSupplySecretId,
+  LOCAL_LLM_SECRET_ID,
   resolveGodModeInferenceSupplyBySecretId,
 } from "./godmode-inference-supply.js";
 import { getUserDb } from "../user-registry.js";
@@ -723,13 +724,18 @@ export type ManagedSupplyResolveCtx = {
   subjectKey?: string | null;
   /** When true, skip grant check (Admin attach / ensureTrial only). */
   provisionAttach?: boolean;
+  /**
+   * Platform Admin: GodMode Inference supply is unlimited (no grant burn).
+   * Still requires a configured Admin / env supply key.
+   */
+  isAdmin?: boolean;
   db?: CoreDatabase;
 };
 
 /**
  * Resolve Admin / env GodMode Inference supply for managed chat (Intelligence
  * or any agent using GodMode Inference Auto / supply secret ids).
- * Returns null when no spendable grant exists (unless provisionAttach).
+ * Returns null when no spendable grant exists (unless provisionAttach or Admin).
  */
 export function resolveGodModeInferenceSupplyForManagedChat(
   secretId: string,
@@ -737,7 +743,17 @@ export function resolveGodModeInferenceSupplyForManagedChat(
 ): string | null {
   if (!isGodModeInferenceSupplySecretId(secretId)) return null;
 
-  if (!ctx.provisionAttach) {
+  const base = secretId.includes("__agent__")
+    ? secretId.split("__agent__")[0]!
+    : secretId;
+  // Attached local llama (LLAMA_EXTERNAL) is free compute; do not require a
+  // spendable GodMode Inference grant.
+  if (base === LOCAL_LLM_SECRET_ID) {
+    return resolveGodModeInferenceSupplyBySecretId(secretId);
+  }
+
+  // Platform Admin dogfood / ops: unlimited platform supply (keys still required).
+  if (!ctx.provisionAttach && !ctx.isAdmin) {
     const grant = findActiveGodModeInferenceGrant({
       userId: ctx.userId,
       visitorKey: ctx.visitorKey,

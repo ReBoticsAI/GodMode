@@ -13,12 +13,15 @@ import { assembleUserContextSection } from "./agents/user-context-prompt.js";
 import {
   getHarnessEarlyBlock,
   getHarnessLateBlockForAgent,
+  getHarnessLightEarlyBlock,
+  getHarnessLightLateBlock,
   HARNESS_VERSION,
 } from "./harness-prompt.js";
 import type { IntelligenceChatMode } from "./chat-mode.js";
 import { agentCodeAccess } from "./agents/agents-db.js";
 import { config } from "../config.js";
 import { grammarToolsIndexText } from "./tool-grammar.js";
+import type { ToolPolicy } from "./inference-router/types.js";
 
 export type PromptSectionId =
   | "profile"
@@ -36,6 +39,20 @@ export type PromptSectionId =
   | "chatHistory"
   | "userMessage"
   | "final";
+
+/** Sections dropped on Auto toolPolicy light/none to fit free Groq ~8k TPM. */
+const COMPACT_SKIP_SECTIONS = new Set<PromptSectionId>([
+  "skills",
+  "wiki",
+  "capabilities",
+  "mcp",
+  "rules",
+  "memory",
+  "tools",
+  "platform",
+  "profile",
+  "user",
+]);
 
 export interface PromptFlowSectionConfig {
   id: PromptSectionId;
@@ -432,6 +449,11 @@ export function assemblePrompt(
     chatMode?: IntelligenceChatMode;
     /** Model harness profile delta appended after the late harness. */
     harnessDelta?: string;
+    /**
+     * Auto router tool policy. `light` / `none` compact the system prompt
+     * (skip RAG/skills/rules + heavy late harness) so free Groq ~8k TPM fits.
+     */
+    toolPolicy?: ToolPolicy;
   }
 ): AssembleResult {
   const flow = migratePromptFlowConfig(
@@ -439,6 +461,8 @@ export function assemblePrompt(
   );
   const ordered = [...flow.sections].sort((a, b) => a.order - b.order);
   const enabledById = new Map(flow.sections.map((s) => [s.id, s.enabled]));
+  const compact =
+    opts.toolPolicy === "light" || opts.toolPolicy === "none";
   const nativeTools = opts.nativeTools ?? false;
   const agentId = opts.agentId ?? DEFAULT_AGENT_ID;
   const agent = opts.agent !== undefined ? opts.agent : getAgent(db, agentId);
@@ -448,13 +472,19 @@ export function assemblePrompt(
   const omitted: string[] = [];
 
   for (const sec of ordered) {
-    if (!sec.enabled) {
+    if (!sec.enabled || (compact && COMPACT_SKIP_SECTIONS.has(sec.id))) {
+      if (compact && COMPACT_SKIP_SECTIONS.has(sec.id) && sec.enabled) {
+        omitted.push(sec.id);
+      }
       sections.push({
         id: sec.id,
         label: SECTION_LABELS[sec.id],
         enabled: false,
         included: false,
-        preview: "(disabled)",
+        preview:
+          compact && COMPACT_SKIP_SECTIONS.has(sec.id)
+            ? "(compact: skipped for toolPolicy)"
+            : "(disabled)",
         charCount: 0,
         inSystemPrompt: SYSTEM_SECTION_IDS.has(sec.id),
       });
@@ -525,12 +555,18 @@ export function assemblePrompt(
 
   const insertEarly = () => {
     if (earlyInserted) return;
-    systemParts.push(getHarnessEarlyBlock("GodMode"));
+    systemParts.push(
+      compact
+        ? getHarnessLightEarlyBlock("GodMode")
+        : getHarnessEarlyBlock("GodMode")
+    );
     earlyInserted = true;
   };
 
   for (const id of CURSOR_SYSTEM_ORDER) {
-    const enabled = enabledById.get(id) ?? true;
+    const enabled =
+      (enabledById.get(id) ?? true) &&
+      !(compact && COMPACT_SKIP_SECTIONS.has(id));
     if (!enabled) {
       // Still place early harness before environment/rules even if identity sections off.
       if (id === "platform" || id === "rules") insertEarly();
@@ -563,7 +599,9 @@ export function assemblePrompt(
   insertEarly();
 
   const codeAccess = agent ? agentCodeAccess(agent) : false;
-  let late = getHarnessLateBlockForAgent(codeAccess, opts.chatMode);
+  let late = compact
+    ? getHarnessLightLateBlock(opts.chatMode)
+    : getHarnessLateBlockForAgent(codeAccess, opts.chatMode);
   const harnessDelta = opts.harnessDelta?.trim();
   if (harnessDelta) late = `${late}\n\n${harnessDelta}`;
   systemParts.push(late);

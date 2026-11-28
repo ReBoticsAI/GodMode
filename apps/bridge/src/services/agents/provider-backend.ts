@@ -1,6 +1,13 @@
-import { getToolSchemasForLlm } from "../ai-tools-registry.js";
+import {
+  AI_TOOL_REGISTRY,
+  getToolSchemasForLlm,
+} from "../ai-tools-registry.js";
 import { executeTool, type ToolExecContext } from "../ai-tool-executor.js";
 import { shouldAutoApproveTool } from "../confirm-policy.js";
+import {
+  isVisitorChatToolAllowed,
+  visitorBrowserAllowHosts,
+} from "../public-channels.js";
 import type { AgentMessage } from "../ai-agent.js";
 import { budgetToolResult, TOOL_OUTPUT_MAX_CHARS } from "../ai-agent.js";
 import { PROVIDER_AGENT_ITERATIONS } from "../agent-loop.js";
@@ -11,13 +18,23 @@ import {
   isGodModeAutoModelId,
   isGodModeAutoSecretId,
   isGodModeInferenceSupplySecretId,
+  resolveGodModeInferenceSupplyBySecretId,
+  type GodModeInferenceProvider,
 } from "../godmode-inference-supply.js";
 import {
   resolveGodModeInferenceSupplyForManagedChat,
 } from "../godmode-inference-grants.js";
 import {
+  isUserAutoModelId,
+  isUserAutoSecretId,
+  isUserAutoTransport,
+  resolveUserVaultSupplyKey,
+} from "../user-inference-supply.js";
+import {
   filterToolsByPolicy,
+  initialAdvertisedToolNames,
   recordQuotaAttempt,
+  REQUEST_TOOLS_NAME,
   resolveAutoRoute,
   resolveAutoRouteFailover,
   type AutoRouteResult,
@@ -49,6 +66,7 @@ function applyAutoRouteToAgent(
   cfg: AgentProviderConfig,
   route: AutoRouteResult
 ): { agent: AiAgent; cfg: AgentProviderConfig } {
+  const userPlane = route.plane === "user" || route.userVaultSupply === true;
   const nextCfg: AgentProviderConfig = {
     ...cfg,
     provider: "openai_compatible",
@@ -56,18 +74,38 @@ function applyAutoRouteToAgent(
     transport: route.transport,
     baseUrl: route.baseUrl,
     apiKeyRef: route.apiKeyRef,
-    godmodeAuto: true,
+    godmodeAuto: !userPlane,
+    userAuto: userPlane,
+    userVaultSupply: userPlane,
     godmodeAutoBand: route.band,
     godmodeAutoRosterId: route.rosterId,
     openrouter: route.transport === "openrouter" ? true : undefined,
     groq: route.transport === "groq" ? true : undefined,
   };
   let toolAllow = agent.toolAllow;
-  if (route.toolPolicy === "none") {
+  const toolSet =
+    route.toolSet ??
+    (route.toolPolicy === "none"
+      ? "none"
+      : route.toolPolicy === "full"
+        ? "full"
+        : "light");
+  if (toolSet === "none" || route.toolPolicy === "none") {
     toolAllow = [];
-  } else if (route.toolPolicy === "light" && Array.isArray(agent.toolAllow)) {
-    const filtered = filterToolsByPolicy(agent.toolAllow, "light");
-    toolAllow = filtered ?? [];
+  } else if (toolSet !== "full") {
+    const packNames = initialAdvertisedToolNames(toolSet);
+    if (packNames) {
+      if (agent.toolAllow == null) {
+        toolAllow = packNames;
+      } else {
+        const allow = new Set(agent.toolAllow);
+        toolAllow = packNames.filter(
+          (n) => allow.has(n) || n === REQUEST_TOOLS_NAME
+        );
+      }
+    } else if (route.toolPolicy === "light") {
+      toolAllow = filterToolsByPolicy(agent.toolAllow, "light") ?? [];
+    }
   }
   return {
     cfg: nextCfg,
@@ -377,59 +415,109 @@ async function anthropicCompletion(
   return { content: text, toolCalls };
 }
 
+function isRegisteredToolName(name: string): boolean {
+  if (AI_TOOL_REGISTRY.some((t) => t.name === name)) return true;
+  if (isBridgeMcpToolName(name)) return true;
+  return false;
+}
+
 async function executeOneTool(
   tc: NonNullable<AgentMessage["tool_calls"]>[number],
   req: AgentRunRequest,
-  toolCtx: ToolExecContext
+  toolCtx: ToolExecContext,
+  advertisedNames?: Set<string>
 ): Promise<AgentMessage> {
   const fnName = tc.function.name;
-  const args = parseToolArgs(tc.function.arguments);
+  const visitorReadOnly = req.agent.config?.visitorReadOnly === true;
+  let args = parseToolArgs(tc.function.arguments);
+  if (visitorReadOnly && fnName === "browser_session_create") {
+    args = { ...args, allowHosts: visitorBrowserAllowHosts() };
+  }
   const safeArgs = scrubSensitiveToolArgs(args);
   req.onToolCall?.(fnName, safeArgs, tc.id);
 
-  const approved = await shouldAutoApproveTool(
-    req.agent,
-    fnName,
-    req.onConfirmRequired,
-    { toolCallId: tc.id, name: fnName, args: safeArgs },
-    toolCtx.sessionAutonomy
-  );
-
   let result: unknown;
-  if (!approved) {
-    result = { error: "User declined tool execution" };
+
+  // Visitor turns cannot reach write tools even when a catalog or plugin adds
+  // them mid-turn. This is the execution-side boundary behind schema filtering.
+  if (visitorReadOnly && !isVisitorChatToolAllowed(fnName)) {
+    result = { error: "Tool unavailable in visitor mode." };
+  } else if (fnName === REQUEST_TOOLS_NAME && req.expandAdvertisedTools) {
+    // Systems‑1: request_tools expands advertised schemas for later iterations.
+    const packs = Array.isArray(args.packs)
+      ? args.packs.filter((p): p is string => typeof p === "string")
+      : [];
+    const names = Array.isArray(args.names)
+      ? args.names.filter((n): n is string => typeof n === "string")
+      : [];
+    result = req.expandAdvertisedTools({ packs, names });
+  } else if (
+    req.expandAdvertisedTools &&
+    advertisedNames &&
+    !advertisedNames.has(fnName) &&
+    isRegisteredToolName(fnName)
+  ) {
+    // Known registry/MCP name omitted from this turn's pack: expand, do not run yet.
+    const expanded = req.expandAdvertisedTools({ names: [fnName] });
+    if (expanded.added.includes(fnName)) {
+      result = {
+        expanded: true,
+        added: expanded.added,
+        available: expanded.available,
+        remainingExpansions: expanded.remainingExpansions,
+        message: `Tool "${fnName}" is now advertised. Call it again on the next step.`,
+      };
+    } else {
+      result = {
+        error: `Tool "${fnName}" is registered but cannot be added this turn (cap or outside agent ceiling).`,
+        available: expanded.available,
+        remainingExpansions: expanded.remainingExpansions,
+      };
+    }
   } else {
-    try {
-      result = await executeTool(fnName, args, {
-        ...toolCtx,
-        confirmationApproved: true,
-        activeToolCallId: tc.id,
-        abortSignal: req.abortSignal ?? toolCtx.abortSignal,
-        onTerminalOutput: req.onTerminalOutput
-          ? (chunk) =>
-              req.onTerminalOutput!(tc.id, {
-                ...chunk,
-                text: budgetAndScrubToolResult(chunk.text, {
-                  db: toolCtx.db,
-                  agentId: toolCtx.activeAgentId ?? req.agent.id,
-                  maxChars: 50_000,
-                }),
-              })
-          : toolCtx.onTerminalOutput,
-        onTerminalMonitor: req.onTerminalMonitor
-          ? (chunk) =>
-              req.onTerminalMonitor!(tc.id, {
-                ...chunk,
-                text: budgetAndScrubToolResult(chunk.text, {
-                  db: toolCtx.db,
-                  agentId: toolCtx.activeAgentId ?? req.agent.id,
-                  maxChars: 50_000,
-                }),
-              })
-          : toolCtx.onTerminalMonitor,
-      });
-    } catch (err) {
-      result = { error: err instanceof Error ? err.message : String(err) };
+    const approved = await shouldAutoApproveTool(
+      req.agent,
+      fnName,
+      req.onConfirmRequired,
+      { toolCallId: tc.id, name: fnName, args: safeArgs },
+      toolCtx.sessionAutonomy
+    );
+
+    if (!approved) {
+      result = { error: "User declined tool execution" };
+    } else {
+      try {
+        result = await executeTool(fnName, args, {
+          ...toolCtx,
+          confirmationApproved: true,
+          activeToolCallId: tc.id,
+          abortSignal: req.abortSignal ?? toolCtx.abortSignal,
+          onTerminalOutput: req.onTerminalOutput
+            ? (chunk) =>
+                req.onTerminalOutput!(tc.id, {
+                  ...chunk,
+                  text: budgetAndScrubToolResult(chunk.text, {
+                    db: toolCtx.db,
+                    agentId: toolCtx.activeAgentId ?? req.agent.id,
+                    maxChars: 50_000,
+                  }),
+                })
+            : toolCtx.onTerminalOutput,
+          onTerminalMonitor: req.onTerminalMonitor
+            ? (chunk) =>
+                req.onTerminalMonitor!(tc.id, {
+                  ...chunk,
+                  text: budgetAndScrubToolResult(chunk.text, {
+                    db: toolCtx.db,
+                    agentId: toolCtx.activeAgentId ?? req.agent.id,
+                    maxChars: 50_000,
+                  }),
+                })
+            : toolCtx.onTerminalMonitor,
+        });
+      } catch (err) {
+        result = { error: err instanceof Error ? err.message : String(err) };
+      }
     }
   }
   const isError =
@@ -459,11 +547,18 @@ export class ProviderBackend implements AgentBackend {
   async run(req: AgentRunRequest): Promise<string> {
     let cfg = { ...(req.agent.config as AgentProviderConfig) };
     let agent = req.agent;
-    const wantsAuto =
+    // Only real Auto identity enters the router. A leftover godmodeAuto /
+    // userAuto flag on a pinned model must not re-run classify/select.
+    const wantsPlatformAuto =
       isGodModeAutoSecretId(cfg.apiKeyRef ?? "") ||
       isGodModeAutoModelId(cfg.model) ||
-      cfg.transport === GODMODE_AUTO_TRANSPORT ||
-      cfg.godmodeAuto === true;
+      cfg.transport === GODMODE_AUTO_TRANSPORT;
+    const wantsUserAuto =
+      isUserAutoSecretId(cfg.apiKeyRef ?? "") ||
+      isUserAutoModelId(cfg.model) ||
+      isUserAutoTransport(cfg.transport);
+    const wantsAuto = wantsPlatformAuto || wantsUserAuto;
+    const autoPlane = wantsUserAuto ? "user" : "platform";
     const lastUser = [...req.messages]
       .reverse()
       .find((m) => m.role === "user");
@@ -477,6 +572,9 @@ export class ProviderBackend implements AgentBackend {
         (n, m) => n + (typeof m.content === "string" ? m.content.length : 0),
         0
       ),
+      userId: req.toolCtx.userId ?? null,
+      plane: autoPlane as "platform" | "user",
+      agentId: req.toolCtx.activeAgentId ?? req.agent.id ?? null,
     };
     let excludeIds: string[] = [];
     let lastRosterId =
@@ -488,8 +586,10 @@ export class ProviderBackend implements AgentBackend {
     const needsInitialResolve =
       wantsAuto &&
       (isGodModeAutoModelId(cfg.model) ||
+        isUserAutoModelId(cfg.model) ||
         !cfg.apiKeyRef ||
-        isGodModeAutoSecretId(cfg.apiKeyRef));
+        isGodModeAutoSecretId(cfg.apiKeyRef ?? "") ||
+        isUserAutoSecretId(cfg.apiKeyRef ?? ""));
     if (needsInitialResolve) {
       const route = await resolveAutoRoute({
         ...autoReqBase,
@@ -497,7 +597,9 @@ export class ProviderBackend implements AgentBackend {
       });
       if (!route) {
         throw new Error(
-          "GodMode Inference Auto has no healthy free supply. Connect Supported BYOK or wait for Admin quota reset."
+          autoPlane === "user"
+            ? "User Inference · Auto has no healthy keys. Add Free Inference or paid keys in Vault, or attach a local GGUF (LLAMA_EXTERNAL)."
+            : "GodMode Inference · Auto has no healthy platform supply. Wait for onboarding supply, or switch to User Inference · Auto after you add your own keys."
         );
       }
       recordQuotaAttempt(route.provider);
@@ -508,7 +610,8 @@ export class ProviderBackend implements AgentBackend {
       lastProvider = route.provider;
     }
 
-    const maxAttempts = wantsAuto || cfg.godmodeAuto ? 4 : 1;
+    const maxAttempts =
+      wantsAuto || cfg.godmodeAuto || cfg.userAuto ? 4 : 1;
     let lastError: unknown;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       try {
@@ -517,9 +620,15 @@ export class ProviderBackend implements AgentBackend {
         lastError = err;
         const status =
           err instanceof ProviderHttpError ? err.status : 0;
+        const retriable =
+          status === 429 ||
+          status === 503 ||
+          status === 401 ||
+          status === 403 ||
+          status === 402;
         if (
-          !(wantsAuto || cfg.godmodeAuto) ||
-          (status !== 429 && status !== 503) ||
+          !(wantsAuto || cfg.godmodeAuto || cfg.userAuto) ||
+          !retriable ||
           !lastRosterId
         ) {
           throw err;
@@ -544,7 +653,11 @@ export class ProviderBackend implements AgentBackend {
     }
     throw lastError instanceof Error
       ? lastError
-      : new Error("GodMode Inference Auto failover exhausted");
+      : new Error(
+          autoPlane === "user"
+            ? "User Inference · Auto failover exhausted"
+            : "GodMode Inference · Auto failover exhausted"
+        );
   }
 
   private async runWithConfig(
@@ -554,19 +667,54 @@ export class ProviderBackend implements AgentBackend {
   ): Promise<string> {
     const keyRef = cfg.apiKeyRef;
     const provider = cfg.provider ?? "openai";
-    const resolvedKey =
-      resolveAgentCredential(this.db, agent.id, {
-        provider,
-        secretId: keyRef ?? undefined,
-      }) ??
-      (keyRef ? resolveSecretRefForAgent(this.db, keyRef, agent.id) : null) ??
-      (keyRef && isGodModeInferenceSupplySecretId(keyRef)
-        ? resolveGodModeInferenceSupplyForManagedChat(keyRef, {
+    const userPlane = Boolean(cfg.userAuto || cfg.userVaultSupply);
+    const transportProvider = String(cfg.transport ?? "").trim() as
+      | GodModeInferenceProvider
+      | "";
+    // Platform GodMode Inference pins (dogfood / Auto / Admin supply) must
+    // prefer the Admin supply bag over a stale Platform Vault
+    // ProviderCredential that shares the same secret id (e.g. OpenCode).
+    const platformSupplyFirst =
+      !userPlane &&
+      Boolean(keyRef) &&
+      isGodModeInferenceSupplySecretId(keyRef!) &&
+      !cfg.userVaultSupply;
+    const resolvedKey = userPlane
+      ? resolveUserVaultSupplyKey(
+          transportProvider || "local",
+          req.toolCtx.userId ?? null
+        ) ??
+        (keyRef ? resolveSecretRefForAgent(this.db, keyRef, agent.id) : null)
+      : platformSupplyFirst
+        ? resolveGodModeInferenceSupplyBySecretId(keyRef!) ??
+          resolveGodModeInferenceSupplyForManagedChat(keyRef!, {
             agentId: agent.id,
             userId: req.toolCtx.userId ?? null,
-          })
-        : null);
+            isAdmin: Boolean(req.toolCtx.isAdmin),
+          }) ??
+          resolveAgentCredential(this.db, agent.id, {
+            provider,
+            secretId: keyRef ?? undefined,
+          }) ??
+          (keyRef ? resolveSecretRefForAgent(this.db, keyRef, agent.id) : null)
+        : resolveAgentCredential(this.db, agent.id, {
+            provider,
+            secretId: keyRef ?? undefined,
+          }) ??
+          (keyRef ? resolveSecretRefForAgent(this.db, keyRef, agent.id) : null) ??
+          (keyRef && isGodModeInferenceSupplySecretId(keyRef)
+            ? resolveGodModeInferenceSupplyForManagedChat(keyRef, {
+                agentId: agent.id,
+                userId: req.toolCtx.userId ?? null,
+                isAdmin: Boolean(req.toolCtx.isAdmin),
+              })
+            : null);
     if (!resolvedKey) {
+      if (userPlane) {
+        throw new Error(
+          "User Inference · Auto key missing. Add Free Inference or paid keys in Vault."
+        );
+      }
       if (keyRef && isGodModeInferenceSupplySecretId(keyRef)) {
         throw new Error(
           "GodMode Inference allowance exhausted or unavailable. Buy more GodMode Inference or connect a supported key in Vault."
@@ -600,7 +748,10 @@ export class ProviderBackend implements AgentBackend {
         "install_plugin",
         "scaffold_plugin",
         "build_plugin",
+        REQUEST_TOOLS_NAME,
       ]);
+      const advertisedNames = () =>
+        new Set(tools.map((t) => t.function.name));
 
       const usageTotals = emptyProviderUsage();
       const emitUsage = () => {
@@ -636,12 +787,24 @@ export class ProviderBackend implements AgentBackend {
           const temperature =
             overlay?.temperature ?? agent.sampling.temperature;
           const topP = overlay?.topP ?? agent.sampling.topP;
-          const extras = {
+          const rawExtras = {
             ...(req.providerExtras ?? {}),
             ...(agent.thinking.enableThinking
               ? { thinkingEnabled: true }
               : { thinkingEnabled: false }),
           };
+          // Z.AI GLM only. Groq/OpenRouter/Google reject top-level `thinking`
+          // (`property 'thinking' is unsupported`) and break GodMode Auto.
+          const transport = (cfg.transport ?? "").toLowerCase();
+          const zaiHost =
+            transport === "zai" ||
+            (typeof baseUrl === "string" &&
+              baseUrl.toLowerCase().includes("z.ai"));
+          const extras = zaiHost
+            ? rawExtras
+            : {
+                thinkingEnabled: rawExtras.thinkingEnabled,
+              };
           const includeTools =
             !isLast &&
             agent.thinking.nativeTools &&
@@ -657,17 +820,15 @@ export class ProviderBackend implements AgentBackend {
             includeTools,
           });
           const streamed = body.stream === true;
-          // OpenCode Go routes and prompt-caches per conversation; it requires a
-          // stable x-opencode-session header (docs/console/go).
-          const goBase = baseUrl.toLowerCase();
-          const extraHeaders =
-            goBase.includes("opencode.ai/inference/go") ||
-            goBase.includes("opencode.ai/zen/go")
-              ? {
-                  "x-opencode-session":
-                    req.toolCtx.chatId ?? agent.id,
-                }
-              : undefined;
+          // OpenCode Go / Console / Zen: stable session for routing + cache
+          // (docs/console/go). Identify as GodMode, not a generic HTTP library.
+          const ocBase = baseUrl.toLowerCase();
+          const extraHeaders = ocBase.includes("opencode.ai/inference")
+            ? {
+                "x-opencode-session": req.toolCtx.chatId ?? agent.id,
+                "user-agent": "GodMode/1.0",
+              }
+            : undefined;
           const out = await openAiCompletion(baseUrl, apiKey, model, body, {
             signal: req.abortSignal,
             onToken: streamed ? req.onToken : undefined,
@@ -691,13 +852,21 @@ export class ProviderBackend implements AgentBackend {
             ...(preserveReasoning ? { reasoning_content: out.reasoning } : {}),
             tool_calls: sanitizedToolCalls,
           });
+          const namesSnap = advertisedNames();
           const toolMessages = await Promise.all(
-            sanitizedToolCalls.map((tc) => executeOneTool(tc, req, toolCtx))
+            sanitizedToolCalls.map((tc) =>
+              executeOneTool(tc, req, toolCtx, namesSnap)
+            )
           );
           messages.push(...toolMessages);
           if (
             sanitizedToolCalls.some((tc) =>
               catalogChangingTools.has(tc.function?.name ?? "")
+            ) ||
+            sanitizedToolCalls.some(
+              (tc) =>
+                req.expandAdvertisedTools &&
+                !namesSnap.has(tc.function?.name ?? "")
             )
           ) {
             if (req.refreshToolSchemas) {
@@ -728,14 +897,22 @@ export class ProviderBackend implements AgentBackend {
           tool_calls: sanitizedToolCalls,
         });
 
+        const namesSnap = advertisedNames();
         const toolMessages = await Promise.all(
-          sanitizedToolCalls.map((tc) => executeOneTool(tc, req, toolCtx))
+          sanitizedToolCalls.map((tc) =>
+            executeOneTool(tc, req, toolCtx, namesSnap)
+          )
         );
         messages.push(...toolMessages);
 
         if (
           sanitizedToolCalls.some((tc) =>
             catalogChangingTools.has(tc.function?.name ?? "")
+          ) ||
+          sanitizedToolCalls.some(
+            (tc) =>
+              req.expandAdvertisedTools &&
+              !namesSnap.has(tc.function?.name ?? "")
           )
         ) {
           if (req.refreshToolSchemas) {

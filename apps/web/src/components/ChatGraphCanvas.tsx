@@ -686,12 +686,22 @@ export function ChatGraphCanvas({
   }, [closeInformationPanel, openInformationPanel, projection?.nodes]);
 
   useEffect(() => {
-    const onChat = () => {
+    const onChat = (ev: Event) => {
       // Open Intelligence chat chrome only. Do not steal the Information panel
       // away from Platform Vault / buy screen after open_guide_surface.
       // setChatTarget is stable for the same agentId, so reopening after a
       // phone Graph tour keeps the existing Explore / agent thread.
-      openPanel({ agentId: "intelligence", tab: "chat" });
+      // Optional detail.chatId loads a specific session (dogfood bench traces).
+      const detail = (ev as CustomEvent<{ chatId?: string }>).detail;
+      const chatId =
+        detail && typeof detail.chatId === "string" && detail.chatId.trim()
+          ? detail.chatId.trim()
+          : undefined;
+      openPanel({
+        agentId: "intelligence",
+        tab: "chat",
+        ...(chatId ? { chatId } : {}),
+      });
     };
     window.addEventListener("godmode:open-intelligence-chat", onChat);
     return () =>

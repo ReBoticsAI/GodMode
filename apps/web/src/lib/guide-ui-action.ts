@@ -4,7 +4,12 @@
  */
 
 import { toast } from "sonner";
-import { GUIDE_CHOICE_EVENT } from "@/lib/guide-next-choice";
+import {
+  GUIDE_CHOICE_EVENT,
+  SECURE_CAPTURE_EVENT,
+  type SecureBlockerKind,
+  type SecureCaptureField,
+} from "@/lib/guide-next-choice";
 import { isPhoneViewport } from "@/lib/graph-phone-shell";
 import {
   PHONE_OPEN_SURFACE_REQUEST_EVENT,
@@ -38,6 +43,15 @@ export type GuideUiAction =
       question: string;
       why: string;
       options: Array<{ id: string; label: string }>;
+    }
+  | {
+      type: "user_secure_capture";
+      reason: string;
+      blockerKind: SecureBlockerKind;
+      surface?: "browser" | "computer";
+      sessionId?: string;
+      fields: SecureCaptureField[];
+      choices: Array<{ id: string; label: string }>;
     };
 
 let cancelActiveTour: (() => void) | null = null;
@@ -170,6 +184,91 @@ export function guideUiActionFromToolResult(
       options,
     };
   }
+  if (type === "user_secure_capture") {
+    const reason =
+      typeof raw.reason === "string" && raw.reason.trim()
+        ? raw.reason.trim()
+        : "";
+    if (!reason) return null;
+    const kindRaw =
+      typeof raw.blockerKind === "string"
+        ? raw.blockerKind.trim().toLowerCase()
+        : "other";
+    const blockerKinds: SecureBlockerKind[] = [
+      "captcha",
+      "email_verify",
+      "otp",
+      "login",
+      "api_key_paste",
+      "other",
+    ];
+    const blockerKind = (
+      blockerKinds.includes(kindRaw as SecureBlockerKind)
+        ? kindRaw
+        : "other"
+    ) as SecureBlockerKind;
+    const surfaceRaw =
+      typeof raw.surface === "string" ? raw.surface.trim().toLowerCase() : "";
+    const surface =
+      surfaceRaw === "browser" || surfaceRaw === "computer"
+        ? surfaceRaw
+        : undefined;
+    const sessionId =
+      typeof raw.sessionId === "string" && raw.sessionId.trim()
+        ? raw.sessionId.trim()
+        : undefined;
+    const fields: SecureCaptureField[] = [];
+    if (Array.isArray(raw.fields)) {
+      for (const item of raw.fields) {
+        if (!isRecord(item)) continue;
+        const id = typeof item.id === "string" ? item.id.trim() : "";
+        const label = typeof item.label === "string" ? item.label.trim() : "";
+        const destination =
+          typeof item.destination === "string" ? item.destination.trim() : "";
+        if (!id || !label || !destination) continue;
+        const inputRaw =
+          typeof item.inputType === "string"
+            ? item.inputType.trim().toLowerCase()
+            : "password";
+        const inputType =
+          inputRaw === "text" || inputRaw === "otp" || inputRaw === "password"
+            ? inputRaw
+            : "password";
+        fields.push({
+          id,
+          label,
+          inputType,
+          destination,
+          placeholder:
+            typeof item.placeholder === "string" && item.placeholder.trim()
+              ? item.placeholder.trim()
+              : undefined,
+        });
+      }
+    }
+    const choices: Array<{ id: string; label: string }> = [];
+    if (Array.isArray(raw.choices)) {
+      for (const item of raw.choices) {
+        if (!isRecord(item)) continue;
+        const id = typeof item.id === "string" ? item.id.trim() : "";
+        const label = typeof item.label === "string" ? item.label.trim() : "";
+        if (!id || !label) continue;
+        choices.push({ id, label });
+      }
+    }
+    if (choices.length === 0) {
+      choices.push({ id: "human_finished", label: "Continue" });
+    }
+    return {
+      type: "user_secure_capture",
+      reason,
+      blockerKind,
+      surface,
+      sessionId,
+      fields,
+      choices,
+    };
+  }
   return null;
 }
 
@@ -215,6 +314,38 @@ export function applyGuideUiAction(action: GuideUiAction): void {
     window.dispatchEvent(
       new CustomEvent(GUIDE_CHOICE_EVENT, { detail: action })
     );
+    return;
+  }
+
+  if (action.type === "user_secure_capture") {
+    window.dispatchEvent(
+      new CustomEvent(SECURE_CAPTURE_EVENT, {
+        detail: {
+          reason: action.reason,
+          blockerKind: action.blockerKind,
+          surface: action.surface,
+          sessionId: action.sessionId,
+          fields: action.fields,
+          choices: action.choices,
+        },
+      })
+    );
+    if (action.surface === "browser") {
+      window.dispatchEvent(
+        new CustomEvent("godmode:open-browser-canvas", { detail: {} })
+      );
+      if (action.sessionId) {
+        window.dispatchEvent(
+          new CustomEvent("godmode:open-browser", {
+            detail: { sessionId: action.sessionId },
+          })
+        );
+      }
+    } else if (action.surface === "computer") {
+      window.dispatchEvent(
+        new CustomEvent("godmode:open-computer-canvas", { detail: {} })
+      );
+    }
     return;
   }
 

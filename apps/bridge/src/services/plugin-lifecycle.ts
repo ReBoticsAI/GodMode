@@ -41,6 +41,11 @@ import {
   toPluginLoopError,
 } from "./plugin-loop-error.js";
 import { config } from "../config.js";
+import {
+  ensureAgentFromTemplate,
+  type AgentTemplateInput,
+} from "./agents/cli-harness-agents.js";
+import type { AgentBackendKind } from "./agents/types.js";
 
 const hostRequire = createRequire(import.meta.url);
 const HOST_LINKED_PACKAGES = ["plugin-api", "plugin-host"] as const;
@@ -220,6 +225,59 @@ function syncPluginKnowledgeForTenant(
   }
 }
 
+const AGENT_BACKEND_KINDS = new Set<AgentBackendKind>([
+  "local",
+  "provider",
+  "cli",
+  "acp",
+  "remote",
+  "cursor",
+  "cursor_cloud",
+]);
+
+/** Host-applied `contributes.agents` from the plugin manifest (Directory seed). */
+export function applyPluginContributedAgents(
+  tenantId: string,
+  agents: Array<{
+    id: string;
+    name: string;
+    description?: string;
+    icon?: string;
+    backend: string;
+    systemPrompt?: string;
+    toolAllow?: string[] | null;
+    config?: Record<string, unknown>;
+    parentId?: string | null;
+    team?: string | null;
+  }> | undefined
+): { created: string[]; updated: string[] } {
+  const created: string[] = [];
+  const updated: string[] = [];
+  if (!agents?.length) return { created, updated };
+  const db = getTenantDb(tenantId);
+  for (const a of agents) {
+    const backend = AGENT_BACKEND_KINDS.has(a.backend as AgentBackendKind)
+      ? (a.backend as AgentBackendKind)
+      : "cli";
+    const template: AgentTemplateInput = {
+      id: a.id,
+      name: a.name,
+      description: a.description,
+      icon: a.icon,
+      backend,
+      systemPrompt: a.systemPrompt,
+      toolAllow: a.toolAllow,
+      config: a.config,
+      parentId: a.parentId,
+      team: a.team,
+    };
+    const result = ensureAgentFromTemplate(db, template);
+    if (result.created) created.push(result.agentId);
+    else updated.push(result.agentId);
+  }
+  return { created, updated };
+}
+
 export async function installPluginForTenant(
   core: CoreDatabase,
   tenantId: string,
@@ -246,6 +304,7 @@ export async function installPluginForTenant(
   try {
     applyPluginObjectTypeSeeds(getTenantDb(tenantId), loaded.manifest);
     await pluginRuntime.installPluginForTenant(pluginId, tenantId);
+    applyPluginContributedAgents(tenantId, loaded.manifest.contributes?.agents);
     syncPluginKnowledgeForTenant(tenantId, pluginId, root);
     core
       .prepare(

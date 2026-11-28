@@ -5,6 +5,12 @@ import type { AgentBackend, AgentRunRequest } from "./backend.js";
 import type { AgentCursorConfig } from "./types.js";
 import { config } from "../../config.js";
 import { buildContractorContextBundle } from "../contractor-context.js";
+import { getCliHarness } from "./cli-harness-catalog.js";
+import { buildHarnessSpawnEnv, probeCliHarness } from "./cli-harness-auth.js";
+import {
+  getCliHarnessSessionId,
+  setCliHarnessSessionId,
+} from "./cli-session-store.js";
 
 /**
  * Resolve the `cursor-agent` executable. The Windows installer drops a
@@ -91,7 +97,7 @@ function parseResult(stdout: string): CursorRunResult | null {
  * bridge env). `--trust` is always passed since there is no interactive prompt.
  */
 export async function runCursorAgent(
-  opts: CursorRunOptions
+  opts: CursorRunOptions & { env?: NodeJS.ProcessEnv }
 ): Promise<CursorRunResult> {
   const prompt = opts.prompt.trim();
   if (!prompt) throw new Error("cursor-agent requires a prompt");
@@ -122,7 +128,7 @@ export async function runCursorAgent(
     const proc = spawn(command, args, {
       cwd: opts.workspace ?? process.cwd(),
       shell: process.platform === "win32",
-      env: { ...process.env },
+      env: opts.env ?? { ...process.env },
     });
     const timer = setTimeout(() => {
       proc.kill("SIGTERM");
@@ -162,29 +168,64 @@ export async function runCursorAgent(
 export class CursorBackend implements AgentBackend {
   async run(req: AgentRunRequest): Promise<string> {
     const cfg = (req.agent.config ?? {}) as AgentCursorConfig;
+    const db = req.toolCtx.db;
+    const chatId = req.toolCtx.chatId ?? null;
+    const harness = getCliHarness("cursor");
+
+    const probe = await probeCliHarness(db, "cursor", req.agent.id);
+    if (probe.status === "not_installed") {
+      throw new Error(`CLI not installed: cursor-agent. ${probe.detail}`);
+    }
+    if (probe.status === "needs_vault") {
+      throw new Error(
+        `Not logged in and no Vault key for Cursor. ${probe.detail}`
+      );
+    }
+
     const userMsg =
       req.messages.filter((m) => m.role === "user").pop()?.content ??
       req.messages.filter((m) => m.role === "system").pop()?.content ??
       "";
-    const bundled = buildContractorContextBundle(req.toolCtx.db, userMsg);
-    const res = await runCursorAgent({
-      prompt: bundled,
-      model: cfg.model,
-      workspace: cfg.workspace ?? config.repoRoot,
-      // Default to an isolated git worktree so a dispatched agent never mutates
-      // the live working tree unless explicitly configured otherwise.
-      worktree: cfg.worktree ?? true,
-      worktreeBase: cfg.worktreeBase,
-      sandbox: cfg.sandbox,
-      force: cfg.force,
-      mode: cfg.mode,
-      timeoutMs: cfg.timeoutMs,
-      command: cfg.command,
-      extraArgs: cfg.args,
-      onToken: req.onToken,
-    });
+    const bundled = buildContractorContextBundle(db, userMsg);
+    let resume = getCliHarnessSessionId(db, req.agent.id, chatId);
+    const env = harness
+      ? buildHarnessSpawnEnv({ db, entry: harness, agentId: req.agent.id })
+      : { ...process.env };
+
+    const invoke = (resumeId: string | undefined) =>
+      runCursorAgent({
+        prompt: bundled,
+        model: cfg.model,
+        workspace: cfg.workspace ?? config.repoRoot,
+        // Default to an isolated git worktree so a dispatched agent never mutates
+        // the live working tree unless explicitly configured otherwise.
+        worktree: cfg.worktree ?? true,
+        worktreeBase: cfg.worktreeBase,
+        sandbox: cfg.sandbox,
+        force: cfg.force,
+        mode: cfg.mode,
+        resume: resumeId,
+        timeoutMs: cfg.timeoutMs,
+        command: cfg.command,
+        extraArgs: cfg.args,
+        onToken: req.onToken,
+        env,
+      });
+
+    let res = await invoke(resume ?? undefined);
+    if (
+      res.isError &&
+      resume &&
+      /session|resume|expired|not found|invalid/i.test(res.text)
+    ) {
+      resume = null;
+      res = await invoke(undefined);
+    }
     if (res.isError) {
       throw new Error(res.text || "cursor-agent reported an error");
+    }
+    if (res.sessionId) {
+      setCliHarnessSessionId(db, req.agent.id, chatId, res.sessionId);
     }
     return res.text;
   }

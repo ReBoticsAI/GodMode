@@ -52,6 +52,7 @@ export interface PlatformConfigAdapterServices {
     openrouterApiKey?: string;
     groqApiKey?: string;
     googleAiApiKey?: string;
+    freeProviderKeys?: Record<string, string | undefined>;
   }): GodModeInferenceSupplyStatus;
   defaultTrialBudgetUsd(): number;
   setDefaultTrialBudgetUsd(usd: number): number;
@@ -171,6 +172,10 @@ function inferenceProviderData(status: {
 
 function godModeInferenceRecord(def: ObjectTypeDef): RecordRow {
   const status = services.getGodModeInferenceSupply();
+  const bag: Record<string, ReturnType<typeof inferenceProviderData>> = {};
+  for (const [id, st] of Object.entries(status.bag ?? {})) {
+    bag[id] = inferenceProviderData(st);
+  }
   return record(def, "godmode-inference", {
     configured: status.configured,
     deepseek: inferenceProviderData(status.deepseek),
@@ -180,6 +185,13 @@ function godModeInferenceRecord(def: ObjectTypeDef): RecordRow {
     openrouter: inferenceProviderData(status.openrouter),
     groq: inferenceProviderData(status.groq),
     google_ai: inferenceProviderData(status.googleAi),
+    bag,
+    local: {
+      connected: status.local?.connected ?? false,
+      ready: status.local?.ready ?? false,
+      source: status.local?.source ?? "none",
+      masked: status.local?.masked ?? null,
+    },
     default_trial_budget_usd: services.defaultTrialBudgetUsd(),
   });
 }
@@ -201,6 +213,37 @@ export const godModeInferenceConfigAdapter: RecordAdapter = {
   actions: {
     configure(_core, def, _id, input, ctx) {
       requireAdmin(ctx);
+      const freeProviderKeys: Record<string, string | undefined> = {};
+      if (
+        input.free_provider_keys &&
+        typeof input.free_provider_keys === "object" &&
+        !Array.isArray(input.free_provider_keys)
+      ) {
+        for (const [k, v] of Object.entries(
+          input.free_provider_keys as Record<string, unknown>
+        )) {
+          if (typeof v === "string") freeProviderKeys[k] = v;
+        }
+      }
+      // Also accept admin:<id>_api_key flat fields for bag providers.
+      for (const [k, v] of Object.entries(input)) {
+        if (typeof v !== "string") continue;
+        const m = /^(.+)_api_key$/.exec(k);
+        if (!m) continue;
+        const id = m[1]!;
+        if (
+          id === "deepseek" ||
+          id === "zai" ||
+          id === "zai_coding" ||
+          id === "dashscope" ||
+          id === "openrouter" ||
+          id === "groq" ||
+          id === "google_ai"
+        ) {
+          continue;
+        }
+        freeProviderKeys[id] = v;
+      }
       services.setGodModeInferenceSupply({
         deepseekApiKey:
           typeof input.deepseek_api_key === "string"
@@ -227,6 +270,10 @@ export const godModeInferenceConfigAdapter: RecordAdapter = {
         googleAiApiKey:
           typeof input.google_ai_api_key === "string"
             ? input.google_ai_api_key
+            : undefined,
+        freeProviderKeys:
+          Object.keys(freeProviderKeys).length > 0
+            ? freeProviderKeys
             : undefined,
       });
       if (
@@ -359,12 +406,21 @@ export const PLATFORM_CONFIG_ACTIONS: Record<string, ActionDef[]> = {
         "zai_api_key",
         "zai_coding_api_key",
         "dashscope_api_key",
+        "openrouter_api_key",
+        "groq_api_key",
+        "google_ai_api_key",
+        "free_provider_keys",
       ],
       inputSchema: schema({
         deepseek_api_key: { type: "string" },
         zai_api_key: { type: "string" },
         zai_coding_api_key: { type: "string" },
         dashscope_api_key: { type: "string" },
+        openrouter_api_key: { type: "string" },
+        groq_api_key: { type: "string" },
+        google_ai_api_key: { type: "string" },
+        free_provider_keys: { type: "object" },
+        default_trial_budget_usd: { type: "number" },
       }),
     }),
   ],

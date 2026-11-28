@@ -118,6 +118,7 @@ describe("Intelligence toolAllow registry sync (#442)", () => {
     expect(merged).toContain("github_pr_create");
     expect(merged).toContain("github_fork_repo");
     expect(merged).toContain("ask_user_choice");
+    expect(merged).toContain("ask_user_secure");
     expect(merged).toContain("github_release_create");
     expect(merged).toContain("promote_support_to_card");
     expect(merged).toContain("report_platform_issue");

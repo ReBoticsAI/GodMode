@@ -33,6 +33,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { MfaEnrollForm } from "@/components/auth/MfaEnrollForm";
 
 type Mode =
@@ -529,15 +530,19 @@ export default function AuthGate({
       <Card
         className={
           embedded
-            ? `w-full border-0 bg-transparent shadow-none ${showSaasPlan ? "max-w-md" : "max-w-sm"}`
+            ? "w-full gap-0 border-0 bg-transparent p-0 shadow-none ring-0"
             : `w-full ${showSaasPlan ? "max-w-md" : "max-w-sm"}`
         }
       >
-        <CardHeader className="text-center">
+        <CardHeader className={embedded ? "gap-1 px-0 pt-0 text-left" : "text-center"}>
           {!embedded ? (
             <div className="mb-1 text-3xl font-bold tracking-tight">{APP_NAME}</div>
           ) : null}
-          <CardTitle>{title}</CardTitle>
+          <CardTitle
+            className={embedded ? "font-heading text-base font-medium" : undefined}
+          >
+            {title}
+          </CardTitle>
           <CardDescription>
             {mode === "forgot"
               ? "We will email a reset link if an account exists."
@@ -564,7 +569,12 @@ export default function AuthGate({
                             : "Create your account. The first signup becomes platform admin."}
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent
+          className={cn(
+            "flex flex-col gap-4",
+            embedded && "px-0 pb-0"
+          )}
+        >
           {awaitingSignupSurface && (
             <p className="text-center text-sm text-muted-foreground">
               Loading plans…

@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Request, type Response } from "express";
 import multer from "multer";
 import type { MarketplaceListingKind, ShareGrantRole } from "../core-db.js";
 import { getHostUsersDb } from "../host-users-db.js";
@@ -48,6 +48,12 @@ function withViewerRoles(
     ...c,
     viewerRole: getPublicChannelRole(hub, c.id, userId),
   }));
+}
+
+function denyVisitor(req: Request, res: Response): boolean {
+  if (req.user?.temporary !== true) return false;
+  res.status(403).json({ error: "Visitors have read-only access to chats." });
+  return true;
 }
 import {
   blobHref,
@@ -185,6 +191,7 @@ export function createDmRouter(deps: DmRouterDeps): Router {
   router.use(attachAuthContext, requireAuth);
 
   router.get("/contacts", (req, res) => {
+    if (denyVisitor(req, res)) return;
     const email =
       typeof req.query.email === "string" ? req.query.email : undefined;
     const contacts = listDmContacts(getHostUsersDb(), req.user!.id, email);
@@ -192,6 +199,7 @@ export function createDmRouter(deps: DmRouterDeps): Router {
   });
 
   router.get("/unread", (req, res) => {
+    if (denyVisitor(req, res)) return;
     res.json({ unread: totalUnreadForUser(getHostUsersDb(), req.user!.id) });
   });
 
@@ -219,7 +227,8 @@ export function createDmRouter(deps: DmRouterDeps): Router {
         }));
     const entitlement = getPublicChatEntitlement(userId);
     res.json({
-      conversations,
+      /** Visitors see channel listings only, never private threads. */
+      conversations: req.user?.temporary === true ? [] : conversations,
       installChannels: installPublic,
       cloudChannels: cloudPublic,
       cloudLobbyOnline: cloudLobbyIsLocal() || cloudPublic.length > 0,
@@ -234,6 +243,12 @@ export function createDmRouter(deps: DmRouterDeps): Router {
       typeof req.body?.agentId === "string" ? req.body.agentId.trim() : "";
     if (!agentId) {
       res.status(400).json({ error: "agentId required" });
+      return;
+    }
+    if (req.user?.temporary === true && agentId !== "intelligence") {
+      res
+        .status(403)
+        .json({ error: "Visitors can chat only with the Intelligence agent." });
       return;
     }
     const tenantId = req.tenantId;
@@ -260,11 +275,13 @@ export function createDmRouter(deps: DmRouterDeps): Router {
   });
 
   router.get("/conversations", (req, res) => {
+    if (denyVisitor(req, res)) return;
     const conversations = listConversationsForUser(getHostUsersDb(), req.user!.id);
     res.json({ conversations });
   });
 
   router.get("/cloud-lobby/:slug/messages", async (req, res) => {
+    if (denyVisitor(req, res)) return;
     const slug = paramId(req.params.slug).replace(/^#/, "");
     const before =
       typeof req.query.before === "string" ? req.query.before : undefined;
@@ -310,6 +327,7 @@ export function createDmRouter(deps: DmRouterDeps): Router {
   });
 
   router.get("/conversations/:id", (req, res) => {
+    if (denyVisitor(req, res)) return;
     try {
       const conversation = getConversationForUser(
         getHostUsersDb(),
@@ -331,6 +349,7 @@ export function createDmRouter(deps: DmRouterDeps): Router {
       typeof req.query.before === "string" ? req.query.before : undefined;
     const limit =
       typeof req.query.limit === "string" ? Number(req.query.limit) : undefined;
+    if (denyVisitor(req, res)) return;
     try {
       const messages = listMessages(getHostUsersDb(), paramId(req.params.id), req.user!.id, {
         before,
@@ -347,6 +366,7 @@ export function createDmRouter(deps: DmRouterDeps): Router {
   });
 
   router.delete("/conversations/:id/messages/:messageId", (req, res) => {
+    if (denyVisitor(req, res)) return;
     try {
       const message = softDeleteMessage(getHostUsersDb(), {
         conversationId: paramId(req.params.id),
@@ -364,6 +384,7 @@ export function createDmRouter(deps: DmRouterDeps): Router {
   });
 
   router.patch("/conversations/:id/members/:userId/role", (req, res) => {
+    if (denyVisitor(req, res)) return;
     const roleRaw =
       typeof req.body?.role === "string" ? req.body.role.trim() : "";
     const allowed: PublicChannelRole[] = [
@@ -401,6 +422,7 @@ export function createDmRouter(deps: DmRouterDeps): Router {
   });
 
   router.post("/conversations/:id/typing", (req, res) => {
+    if (denyVisitor(req, res)) return;
     const core = getHostUsersDb();
     const conversationId = paramId(req.params.id);
     const userId = req.user!.id;
@@ -428,6 +450,7 @@ export function createDmRouter(deps: DmRouterDeps): Router {
   });
 
   router.post("/uploads", upload.single("file"), async (req, res) => {
+    if (denyVisitor(req, res)) return;
     const file = req.file;
     if (!file) {
       res.status(400).json({ error: "file required" });
@@ -478,6 +501,7 @@ export function createDmRouter(deps: DmRouterDeps): Router {
   });
 
   router.get("/blobs/:id", (req, res) => {
+    if (denyVisitor(req, res)) return;
     const core = getHostUsersDb();
     const blob = getDmBlob(core, paramId(req.params.id));
     if (!blob) {

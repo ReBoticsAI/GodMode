@@ -79,6 +79,16 @@ import {
   resolveGodModeInferenceSupplyKey,
 } from "./godmode-inference-supply.js";
 import {
+  isUserAutoModelId,
+  isUserAutoSecretId,
+  isUserAutoTransport,
+  isUserInferenceAutoReady,
+  shouldOfferGodModeInferenceAuto,
+  USER_AUTO_MODEL_ID,
+  USER_AUTO_SECRET_ID,
+  USER_AUTO_TRANSPORT,
+} from "./user-inference-supply.js";
+import {
   isGoogleAiAgentConfig,
   isGoogleAiPlatformReady,
   isGoogleAiVaultSecretId,
@@ -472,6 +482,17 @@ function callerIsTemporaryVisitor(
   return Number(row?.is_temporary) === 1;
 }
 
+function callerIsAdmin(
+  core: CoreDatabase | undefined,
+  userId: string | undefined
+): boolean {
+  if (!core || !userId || userId === "system-local") return false;
+  const row = core
+    .prepare("SELECT is_admin FROM users WHERE id=?")
+    .get(userId) as { is_admin?: number } | undefined;
+  return Number(row?.is_admin) === 1;
+}
+
 export async function listModelCatalog(
   db: AppDatabase,
   llm: LlmManager,
@@ -708,29 +729,69 @@ export async function listModelCatalog(
       });
     }
   }
-  if (isGodModeInferenceSupplyReady()) {
-    const agentIsAuto =
+  {
+    const agentIsPlatformAuto =
       agent?.backend === "provider" &&
       (isGodModeAutoModelId(agent.config?.model) ||
         agent.config?.transport === GODMODE_AUTO_TRANSPORT ||
-        agent.config?.apiKeyRef === GODMODE_AUTO_SECRET_ID);
-    const harness = resolveHarnessProfile({
-      source: "provider",
-      model: GODMODE_AUTO_MODEL_ID,
-      provider: "openai_compatible",
-      transport: GODMODE_AUTO_TRANSPORT,
-    });
-    models.push({
-      id: `provider:openai_compatible:${GODMODE_AUTO_TRANSPORT}:${GODMODE_AUTO_MODEL_ID}`,
-      source: "provider",
-      label: "GodMode Inference · Auto",
-      model: GODMODE_AUTO_MODEL_ID,
-      provider: "openai_compatible",
-      transport: GODMODE_AUTO_TRANSPORT,
-      active: Boolean(agentIsAuto),
-      harnessProfileId: harness.id,
-      managedGodModeInference: true,
-    });
+        agent.config?.apiKeyRef === GODMODE_AUTO_SECRET_ID ||
+        agent.config?.godmodeAuto === true) &&
+      !isUserAutoModelId(agent.config?.model) &&
+      !isUserAutoTransport(agent.config?.transport) &&
+      !isUserAutoSecretId(String(agent.config?.apiKeyRef ?? "")) &&
+      agent.config?.userAuto !== true;
+    const agentIsUserAuto =
+      agent?.backend === "provider" &&
+      (isUserAutoModelId(agent.config?.model) ||
+        isUserAutoTransport(agent.config?.transport) ||
+        isUserAutoSecretId(String(agent.config?.apiKeyRef ?? "")) ||
+        agent.config?.userAuto === true);
+    // Platform onboarding Auto (Admin/env keys). Never pooled with user Vault.
+    // Handoff: hide for non-admins once they have their own Vault Inference keys.
+    const offerGodModeAuto =
+      shouldOfferGodModeInferenceAuto({
+        userId,
+        isAdmin: callerIsAdmin(core, userId),
+      }) && isGodModeInferenceSupplyReady();
+    if (offerGodModeAuto || (agentIsPlatformAuto && callerIsAdmin(core, userId))) {
+      const harness = resolveHarnessProfile({
+        source: "provider",
+        model: GODMODE_AUTO_MODEL_ID,
+        provider: "openai_compatible",
+        transport: GODMODE_AUTO_TRANSPORT,
+      });
+      models.push({
+        id: `provider:openai_compatible:${GODMODE_AUTO_TRANSPORT}:${GODMODE_AUTO_MODEL_ID}`,
+        source: "provider",
+        label: "GodMode Inference · Auto",
+        model: GODMODE_AUTO_MODEL_ID,
+        provider: "openai_compatible",
+        transport: GODMODE_AUTO_TRANSPORT,
+        active: Boolean(agentIsPlatformAuto),
+        harnessProfileId: harness.id,
+        managedGodModeInference: true,
+      });
+    }
+    // User Inference · Auto from the caller's Vault (free + paid keys).
+    if (isUserInferenceAutoReady(userId) || agentIsUserAuto) {
+      const harness = resolveHarnessProfile({
+        source: "provider",
+        model: USER_AUTO_MODEL_ID,
+        provider: "openai_compatible",
+        transport: USER_AUTO_TRANSPORT,
+      });
+      models.push({
+        id: `provider:openai_compatible:${USER_AUTO_TRANSPORT}:${USER_AUTO_MODEL_ID}`,
+        source: "provider",
+        label: "User Inference · Auto",
+        model: USER_AUTO_MODEL_ID,
+        provider: "openai_compatible",
+        transport: USER_AUTO_TRANSPORT,
+        active: Boolean(agentIsUserAuto),
+        harnessProfileId: harness.id,
+        managedGodModeInference: false,
+      });
+    }
   }
   if (hasOpenRouter) {
     const agentIsOpenRouter =
@@ -1106,6 +1167,19 @@ export async function listModelCatalog(
     const provider =
       (agent.config.provider as "openai" | "anthropic" | "openai_compatible") ?? "openai";
     const model = String(agent.config.model);
+    // Auto is listed above; never reconstruct it as OpenRouter from a stale baseUrl.
+    if (
+      isGodModeAutoModelId(model) ||
+      isUserAutoModelId(model) ||
+      agent.config.transport === GODMODE_AUTO_TRANSPORT ||
+      isUserAutoTransport(agent.config.transport) ||
+      agent.config.apiKeyRef === GODMODE_AUTO_SECRET_ID ||
+      isUserAutoSecretId(String(agent.config.apiKeyRef ?? "")) ||
+      agent.config.godmodeAuto === true ||
+      agent.config.userAuto === true
+    ) {
+      // Already handled (or supply empty). Skip orphan reconstruct.
+    } else {
     const isOr = isOpenRouterAgentConfig(agent.config);
     const isGq = isGroqAgentConfig(agent.config);
     const isTg = isTogetherAgentConfig(agent.config);
@@ -1278,6 +1352,7 @@ export async function listModelCatalog(
       active: true,
       harnessProfileId: harness.id,
     });
+    }
   }
 
   if (core && userId) {
@@ -1381,6 +1456,8 @@ export interface SelectModelInput {
    * Inference supply without a personal Vault key (trial / paid attach only).
    */
   managedGodModeInference?: boolean;
+  /** Caller user id so Auto can unlock from Platform Vault supply. */
+  userId?: string | null;
 }
 
 /** Clear provider / managed-Inference flags when leaving the provider backend. */
@@ -1411,6 +1488,10 @@ const CLEAR_PROVIDER_CONFIG_FLAGS: Record<string, undefined> = {
   kimiCode: undefined,
   poe: undefined,
   opencodeZen: undefined,
+  /** Must clear when leaving GodMode Inference Auto or pinned models keep Auto. */
+  godmodeAuto: undefined,
+  godmodeAutoBand: undefined,
+  godmodeAutoRosterId: undefined,
 };
 
 function applyProfileToAgentPatch(
@@ -1514,12 +1595,87 @@ export async function selectIntelligenceModel(
     const model = input.model?.trim();
     if (!model) throw new Error("Provider model id required");
     if (
+      isUserAutoModelId(model) ||
+      input.transport === USER_AUTO_TRANSPORT ||
+      input.apiKeyRef === USER_AUTO_SECRET_ID
+    ) {
+      if (!isUserInferenceAutoReady(input.userId)) {
+        throw new Error(
+          "User Inference · Auto requires Free Inference or paid keys in your Vault, or an attached local GGUF (LLAMA_EXTERNAL)"
+        );
+      }
+      const profile = resolveHarnessProfile({
+        source: "provider",
+        model: USER_AUTO_MODEL_ID,
+        provider: "openai_compatible",
+        transport: USER_AUTO_TRANSPORT,
+      });
+      const patch = applyProfileToAgentPatch(
+        agent,
+        profile,
+        {
+          provider: "openai_compatible",
+          model: USER_AUTO_MODEL_ID,
+          transport: USER_AUTO_TRANSPORT,
+          apiKeyRef: USER_AUTO_SECRET_ID,
+          baseUrl: undefined,
+          openrouter: undefined,
+          groq: undefined,
+          godmodeAuto: false,
+          userAuto: true,
+        },
+        { clearProviderConfig: true }
+      );
+      updateAgent(db, "intelligence", {
+        backend: "provider",
+        ...patch,
+      });
+      markLlmReady(db);
+      return {
+        ok: true,
+        active: {
+          id: `provider:openai_compatible:${USER_AUTO_TRANSPORT}:${USER_AUTO_MODEL_ID}`,
+          source: "provider",
+          label: "User Inference · Auto",
+          model: USER_AUTO_MODEL_ID,
+          provider: "openai_compatible",
+          transport: USER_AUTO_TRANSPORT,
+          active: true,
+          harnessProfileId: profile.id,
+          managedGodModeInference: false,
+        },
+      };
+    }
+    if (
       isGodModeAutoModelId(model) ||
       input.transport === GODMODE_AUTO_TRANSPORT ||
       input.apiKeyRef === GODMODE_AUTO_SECRET_ID
     ) {
       if (!isGodModeInferenceSupplyReady() && !input.managedGodModeInference) {
-        throw new Error("GodMode Inference Auto requires Admin supply keys");
+        throw new Error(
+          "GodMode Inference · Auto requires platform onboarding supply (Admin / env) or an attached local GGUF (LLAMA_EXTERNAL)"
+        );
+      }
+      // Handoff: non-admins with Vault Inference keys cannot select GodMode Auto.
+      {
+        let admin = false;
+        try {
+          // Lazy import avoids circular init with core-db in unit tests.
+          const coreDb = (await import("../core-db.js")).getCloudDb();
+          admin = callerIsAdmin(coreDb, input.userId ?? undefined);
+        } catch {
+          admin = false;
+        }
+        if (
+          !shouldOfferGodModeInferenceAuto({
+            userId: input.userId,
+            isAdmin: admin,
+          })
+        ) {
+          throw new Error(
+            "GodMode Inference · Auto is disabled for your account. Use User Inference · Auto with your Vault keys."
+          );
+        }
       }
       const profile = resolveHarnessProfile({
         source: "provider",
@@ -1535,10 +1691,14 @@ export async function selectIntelligenceModel(
           model: GODMODE_AUTO_MODEL_ID,
           transport: GODMODE_AUTO_TRANSPORT,
           apiKeyRef: GODMODE_AUTO_SECRET_ID,
-          baseUrl: OPENROUTER_API_BASE_URL,
+          // Do not pin OpenRouter (or any upstream) base URL here. Auto resolves
+          // a concrete upstream per turn; a leftover openrouter.ai URL made the
+          // footer label "OpenRouter · godmode/auto".
+          baseUrl: undefined,
           openrouter: undefined,
           groq: undefined,
           godmodeAuto: true,
+          userAuto: false,
         },
         { clearProviderConfig: true }
       );
@@ -2070,6 +2230,9 @@ export async function selectIntelligenceModel(
       kimiCode: undefined,
       poe: undefined,
       opencodeZen: undefined,
+      godmodeAuto: undefined,
+      godmodeAutoBand: undefined,
+      godmodeAutoRosterId: undefined,
     };
     const patch = applyProfileToAgentPatch(agent, profile, {
       provider,

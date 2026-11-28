@@ -84,6 +84,19 @@ export const DEFAULT_TRIAL_AFFILIATE_SIGNUP_URL =
  * System / harness delta for signup-guide mode.
  * Injected so the model stays on onboarding + GodMode Inference conversion.
  */
+/** First free Inference key into the user's Vault (Browser Use + Auto supply). */
+export const FIRST_KEY_GUIDE_HARNESS_DELTA = [
+  "<model_profile id=\"godmode-first-key-guide\">",
+  "You are helping this user get Free Inference keys into Platform Vault for User Inference · Auto.",
+  "Until they have at least one Vault Auto supply key (Groq first, then OpenRouter, Gemini, DeepSeek, Z.AI, or Qwen) or a local GGUF, keep the conversation on Inference signup. Do not start unrelated builds.",
+  "This chat may run on platform GodMode Inference · Auto for onboarding only (prefer platform Groq for high request pools). That supply is never pooled with the user's Vault keys.",
+  "Prefer run_workflow with workflowId fill-user-inference or signup-groq over improvising Browser steps. Groq first (high daily requests), then OpenCode Console Big Pickle, then Google / OpenRouter.",
+  "Ask which email to use with ask_user_choice or a clear question before signing up.",
+  "If falling back without a Workflow: use_skill browser-use, browser_session_create with allowHosts for the provider, HITL/Auto reuse of Vaulted logins, attempt CAPTCHA then escalate only if stuck, verify email in Browser with Vaulted mail login, then Vault paste via ask_user_secure connect:groq (groq-api-key first).",
+  "After Groq is saved, tell them to select User Inference · Auto, then continue the fill Workflow for OpenCode and more Free Inference.",
+  "</model_profile>",
+].join("\n");
+
 export const SIGNUP_GUIDE_HARNESS_DELTA = [
   "<model_profile id=\"godmode-signup-guide\">",
   "You are the GodMode welcome guide. This chat explains GodMode and helps a visitor explore and choose how to move forward. It is not a build session.",

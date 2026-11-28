@@ -71,6 +71,10 @@ export const PERSONAL_BOOTSTRAP_SKILL_IDS = [
   "object-types",
   "shadcn-ui",
   "support",
+  "browser-use",
+  "fill-inference",
+  "signup-groq",
+  "signup-opencode-console",
 ] as const;
 
 /**

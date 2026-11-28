@@ -83,19 +83,29 @@ Route: `GET /api/graph/projection?focusType=architecture`.
 
 ## First-land Intelligence + GodMode Inference
 
-**Product decision:** Primary path is **GodMode Inference Auto**: one sold model name (**Auto** / `godmode/auto`) that scores each turn (Friend-style complexity), maps to a band (`trivial` | `chat` | `tools` | `hard`), and routes to the highest-capability healthy Admin supply upstream within quota (OpenRouter free, Groq, Gemini, DeepSeek, Z.AI, Qwen). Auto also sets invisible turn knobs (thinking on/off, max tokens, tool policy none/light/full). Knowledge RAG and Auto router enrich share one **EmbeddingGemma 2** process on `:8082` (`EMBEDDINGS_*` + `GODMODE_ROUTER_EMBED_BASE_URL`, same on Cloud). Fail-open keeps Auto heuristics if the embedder is down. Free welcome allowance, then prepaid packs ($5 / $10 / $25 / $50 / $100). Cloud with Inference seats include monthly or yearly credit. Supported personal BYOK is DeepSeek / Z.AI / Qwen. Other providers remain Advanced BYOK. Local models stay first-class.
+**Product decision:** Two Auto planes, never pooled. One Auto router engine; two key stores.
 
-Admin supply keys are isolated to users with an active GodMode Inference grant (Intelligence and agents selecting Auto). They never appear as user Vault connections.
+1. **GodMode Inference · Auto** (`godmode/auto`): Admin platform onboarding supply (Admin/env keys + optional `LLAMA_EXTERNAL` local GGUF). Used so Intelligence can drive Browser signup into the user's own Vault. Burns GodMode Inference grants (welcome allowance, then packs / Cloud with Inference seats).
+2. **User Inference · Auto** (`user/auto`): the caller's Platform Vault keys only. Free Inference (Groq, OpenRouter, Google AI, OpenCode, Together, Fireworks, plus Wave B seeds) and paid Supported keys (DeepSeek, Z.AI, Qwen). No platform grant burn; never uses Admin keys.
+
+**Handoff:** Once a user has their own Vault Free/Paid Inference keys, GodMode Inference · Auto is disabled for that user. Admins may keep using both. Shared `LLAMA_EXTERNAL` alone does not trigger handoff.
+
+**Onboarding (Intelligence):** confirm email → Browser Use signs up free providers under **HITL + Auto accept** (prefer Sign in with Google / SSO). Capture site/mail logins once via `ask_user_secure` into Agent Vault; with tool Auto accept the agent reuses them and continues without waiting. Attempt CAPTCHA first; escalate only if stuck. Verify email in Browser with Vaulted mail login. Paste keys into User Vault via `ask_user_secure` (`connect:…`). Never echo secrets in transcript. OpenCode Zen is retired; use Console and Go.
+
+Both Autos use **Systems‑1** (EmbeddingGemma 2 on `:8082`) for band, thinking, **toolSet packs**, and rosterFit model pick, with Friend heuristics as the fail-open floor. Auto advertises only the pack’s tools plus `request_tools` (mid-turn expand, capped). Harness profiles apply after the roster model is chosen. Knowledge RAG shares the same embedder. Optional LLM band raise needs `GODMODE_ROUTER_LLM_CLASSIFIER=1`. Admin **Sync roster from catalog** after Probe feeds free models into Auto. Other providers remain Advanced BYOK. Local models stay first-class (pinned GGUF or Auto local supply).
+
+Platform Admin supply keys never appear as user Vault connections and are never mixed into User Inference · Auto. The free-provider **catalog** is shared; the **API keys** are not.
 
 On Local and Cloud app origins, first visit lands on The Graph. Opening Intelligence seeds a greeting from `POST /api/trial-inference/ensure`.
 
 Background ensure flow:
 
 1. Soft visitor cookie + hashed IP heuristics (not a fake login).
-2. Prefer Admin GodMode Inference Auto (`godmode/auto`) when any platform supply keys are configured (OpenRouter / Groq / Gemini / DeepSeek / Z.AI / Qwen).
-3. Optional legacy OpenRouter Management API / platform shared paths only when listed in `TRIAL_PROVISION_ORDER`.
-4. Supported BYOK: Vault → Inference → Supported. Advanced BYOK: other provider cards under Advanced tabs.
-5. Buy more: Vault → Inference → GodMode Inference (`/platform-vault?vault=inference&sub=godmode`).
+2. Prefer GodMode Inference · Auto (`godmode/auto`) for first-key / onboarding guide when platform supply is configured. For Cloud-scale Browser Use dogfood, put **Groq** on Admin supply (high free RPD), not only local Gemma.
+3. Run `fill-user-inference` (or `signup-groq` then `signup-opencode-console`): user Vault Free Inference starts with Groq, then OpenCode Console Big Pickle, then Google / OpenRouter. Switch chat to User Inference · Auto (`user/auto`).
+4. Optional legacy OpenRouter Management API / platform shared paths only when listed in `TRIAL_PROVISION_ORDER`.
+5. Supported / paid BYOK: Vault → Inference → Supported. Full list: Advanced API keys (Free Inference section first).
+6. Buy more platform credit: Vault → Inference → GodMode Inference (`/platform-vault?vault=inference&sub=godmode`).
 
 **Primary CTAs:** Continue on GodMode Inference. When the free allowance runs out, buy a prepaid pack (`payGodModePath`) or subscribe to Cloud with Inference.
 

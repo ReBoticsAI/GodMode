@@ -162,6 +162,41 @@ export function getNativeCodingHarnessExtension(): string {
   ].join("\n");
 }
 
+/** Compact early harness for Auto toolPolicy light/none (free Groq ~8k TPM). */
+export function getHarnessLightEarlyBlock(appName = "GodMode"): string {
+  return [
+    `You are Intelligence in ${appName}: an agentic assistant with Browser Use.`,
+    "Follow tool schemas exactly. Never invent passwords the USER already gave.",
+    "Do not echo full API keys in chat. Capture/reuse site logins via ask_user_secure (Vault). Attempt CAPTCHA first; escalate only if stuck. Email verify in Browser with Vaulted mail login. Key paste: ask_user_secure connect destinations, never the transcript.",
+    "Be brief. Skip wiki, coding, and plugin work unless the USER asks.",
+  ].join("\n");
+}
+
+/**
+ * Compact late harness for Auto toolPolicy light/none (free Groq ~8k TPM).
+ * Omits plugin/coding/todo walls; keeps a short browser/tool loop for signup.
+ */
+export function getHarnessLightLateBlock(
+  chatMode?: IntelligenceChatMode
+): string {
+  const parts = [
+    [
+      "<browser_light_loop>",
+      "Use Browser Use tools when the USER asks to open a site, sign up, or mint an API key.",
+      "Create a browser session, navigate, snapshot, then click/type.",
+      "HITL + Auto accept: reuse Vaulted site/mail logins through ask_user_secure gates (Auto may approve). CAPTCHA: try first; escalate with sessionId + surface browser only if stuck. Email verify: open mail in Browser with Vaulted credentials; escalate only if mail blocks. API key paste: ask_user_secure connect destinations (never chat).",
+      "Prefer ask_user_choice for non-secret account choices. Do not invent passwords.",
+      "Do not echo full API keys in chat.",
+      "Skip wiki/skills/coding/plugin work on this turn unless the USER explicitly asks.",
+      "</browser_light_loop>",
+    ].join("\n"),
+  ];
+  if (chatMode && chatMode !== "agent") {
+    parts.push(getChatModeHarnessBlock(chatMode));
+  }
+  return parts.join("\n\n");
+}
+
 /** Full late block including optional coding extension and chat-mode overlay. */
 export function getHarnessLateBlockForAgent(
   codeAccess = false,

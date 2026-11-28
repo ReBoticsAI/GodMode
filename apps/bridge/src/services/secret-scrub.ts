@@ -164,6 +164,36 @@ export function scrubToolCallArgumentsJson(argumentsJson: string): string {
   return scrubSecretsInText(argumentsJson);
 }
 
+const IMAGE_OMITTED = "[image omitted]";
+
+/** Drop large base64 image payloads before model/chat JSON budgeting. */
+export function omitImagePayloads(value: unknown): unknown {
+  if (value == null || typeof value !== "object") return value;
+  if (Array.isArray(value)) return value.map(omitImagePayloads);
+  const out: Record<string, unknown> = {};
+  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
+    if (
+      key === "dataBase64" ||
+      key === "data_base64" ||
+      key === "imageBase64" ||
+      key === "screenshotDataUrl"
+    ) {
+      out[key] = IMAGE_OMITTED;
+      continue;
+    }
+    if (
+      (key === "dataUrl" || key === "data_url") &&
+      typeof child === "string" &&
+      child.startsWith("data:image")
+    ) {
+      out[key] = IMAGE_OMITTED;
+      continue;
+    }
+    out[key] = omitImagePayloads(child);
+  }
+  return out;
+}
+
 /**
  * Serialize a tool result for the model: known-value scrub, pattern scrub, then
  * length budget.
@@ -178,7 +208,10 @@ export function budgetAndScrubToolResult(
   }
 ): string {
   const maxChars = opts?.maxChars ?? 12_000;
-  let content = typeof result === "string" ? result : JSON.stringify(result);
+  const cleaned =
+    typeof result === "string" ? result : omitImagePayloads(result);
+  let content =
+    typeof cleaned === "string" ? cleaned : JSON.stringify(cleaned);
   const known =
     opts?.known ??
     (opts?.db

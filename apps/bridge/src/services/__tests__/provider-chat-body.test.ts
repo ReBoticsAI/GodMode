@@ -89,4 +89,17 @@ const plain = buildProviderChatBody({
 assert.equal(plain.stream, undefined);
 assert.equal(plain.thinking, undefined);
 
+// GodMode Auto → Groq: thinkingEnabled alone must not emit Z.AI `thinking`.
+const groqish = buildProviderChatBody({
+  messages: [{ role: "user", content: "hello" }],
+  temperature: 0.2,
+  extras: { thinkingEnabled: true },
+  tools,
+  includeTools: true,
+});
+assert.equal(groqish.thinking, undefined);
+assert.equal(groqish.reasoning_effort, undefined);
+assert.equal(groqish.stream, undefined);
+assert.ok(Array.isArray(groqish.tools));
+
 console.log("provider-chat-body.test.ts ok");
