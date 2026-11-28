@@ -9,6 +9,7 @@ import {
 } from "react";
 import { MOBILE_BREAKPOINT } from "@/hooks/use-mobile";
 import type { GraphFloatingSurface } from "@/lib/graph-floating-surfaces";
+import { DEFAULT_PUBLIC_RESOURCE_ID } from "@/lib/public-resources";
 
 export type ShellDrawerApp = {
   surface: GraphFloatingSurface;
@@ -72,7 +73,11 @@ function initialDirectoryOpen(): boolean {
 export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
   // Desktop: rail visible by default. Mobile: sheet starts closed.
   const [directoryOpen, setDirectoryOpen] = useState(initialDirectoryOpen);
-  const [drawer, setDrawer] = useState<ShellDrawerOccupant | null>(null);
+  // Landing state is Directory | chat | public overview in the right drawer.
+  const [drawer, setDrawer] = useState<ShellDrawerOccupant | null>({
+    kind: "public-resource",
+    resourceId: DEFAULT_PUBLIC_RESOURCE_ID,
+  });
   const [drawerWidthPercent, setDrawerWidthPercentState] =
     useState<ShellDrawerWidthPercent>(50);
 

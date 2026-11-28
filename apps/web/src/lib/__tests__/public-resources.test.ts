@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import { FEATURE_DOCS } from "@/lib/feature-docs";
 import { MARKETING_BASE } from "@/pages/marketing/marketingBase";
 import {
+  DEFAULT_PUBLIC_RESOURCE_ID,
   PUBLIC_HOME_RESOURCES,
   isPublicResourceId,
+  publicResourceAncestorIds,
   publicResourceTree,
   resourceIdForLegacyPath,
   resourceLabelForId,
@@ -28,6 +30,7 @@ describe("public resource catalog", () => {
       "site:github",
     ]);
     expect(publicResourceTree()).toBe(PUBLIC_HOME_RESOURCES);
+    expect(DEFAULT_PUBLIC_RESOURCE_ID).toBe("site:overview");
   });
 
   it("builds feature children from FEATURE_DOCS without _index", () => {
@@ -42,6 +45,14 @@ describe("public resource catalog", () => {
     expect(
       features?.children?.some((child) => child.id === "site:features:wiki")
     ).toBe(true);
+  });
+
+  it("reports ancestors for nested resource selection", () => {
+    expect(publicResourceAncestorIds("site:features:digital-you")).toEqual([
+      "site:features",
+    ]);
+    expect(publicResourceAncestorIds("site:overview")).toEqual([]);
+    expect(publicResourceAncestorIds("site:not-real")).toEqual([]);
   });
 
   it("maps legacy paths with and without /www or a trailing slash", () => {

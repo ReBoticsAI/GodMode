@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   BotIcon,
+  BoxesIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
   CloudIcon,
   CornerDownRightIcon,
-  ExternalLinkIcon,
   FileTextIcon,
   HashIcon,
   HomeIcon,
@@ -12,7 +14,6 @@ import {
   PlusIcon,
   SearchIcon,
   ServerIcon,
-  SparklesIcon,
   UserIcon,
   UsersIcon,
 } from "lucide-react";
@@ -42,8 +43,10 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { WorkspaceSwitcher } from "@/components/WorkspaceSwitcher";
 import type { ChatTarget } from "@/lib/intelligence-context";
+import { publicResourceIcon } from "@/lib/public-resource-icons";
 import {
   PUBLIC_HOME_RESOURCES,
+  publicResourceAncestorIds,
   type PublicResourceNode,
 } from "@/lib/public-resources";
 import { cn } from "@/lib/utils";
@@ -102,6 +105,7 @@ export function ChatDirectorySidebar({
   cloudLobbyOnline,
   entitlement,
   isVisitor,
+  selectedResourceId,
   className,
   onSelectAgent,
   onSelectConversation,
@@ -124,6 +128,8 @@ export function ChatDirectorySidebar({
   entitlement: PublicChatEntitlement | null;
   /** Visitors get public resources and read-only channel listings only. */
   isVisitor: boolean;
+  /** Public resource open in the shell drawer, if any. */
+  selectedResourceId?: string | null;
   className?: string;
   onSelectAgent: (agentId: string) => void;
   onSelectConversation: (conversationId: string) => void;
@@ -141,6 +147,19 @@ export function ChatDirectorySidebar({
   const [docsByAgent, setDocsByAgent] = useState<
     Record<string, AiArtifact[]>
   >({});
+  const [expandedResources, setExpandedResources] = useState<Set<string>>(
+    () => new Set()
+  );
+
+  useEffect(() => {
+    if (!selectedResourceId) return;
+    const ancestors = publicResourceAncestorIds(selectedResourceId);
+    if (ancestors.length === 0) return;
+    setExpandedResources((prev) => {
+      if (ancestors.every((id) => prev.has(id))) return prev;
+      return new Set([...prev, ...ancestors]);
+    });
+  }, [selectedResourceId]);
 
   useEffect(() => {
     if (isVisitor) {
@@ -252,26 +271,56 @@ export function ChatDirectorySidebar({
     [q]
   );
 
-  const renderResourceNode = (node: PublicResourceNode, treeChild = false) => (
-    <div key={node.id} className="flex flex-col gap-0.5">
-      <DirectoryRow
-        label={node.label}
-        icon={
-          node.id === "site:github" ? (
-            <ExternalLinkIcon data-icon="inline-start" />
-          ) : treeChild ? (
-            <FileTextIcon data-icon="inline-start" />
-          ) : (
-            <HomeIcon data-icon="inline-start" />
-          )
-        }
-        treeChild={treeChild}
-        selected={false}
-        onClick={() => onOpenResource(node.id)}
-      />
-      {node.children?.map((child) => renderResourceNode(child, true))}
-    </div>
-  );
+  const renderResourceNode = (node: PublicResourceNode, treeChild = false) => {
+    const ResourceIcon = publicResourceIcon(node.id);
+    const hasChildren = Boolean(node.children?.length);
+    const expanded = hasChildren && (Boolean(q) || expandedResources.has(node.id));
+
+    return (
+      <div key={node.id} className="flex flex-col gap-0.5">
+        <div className="relative">
+          <DirectoryRow
+            label={node.label}
+            icon={<ResourceIcon data-icon="inline-start" />}
+            treeChild={treeChild}
+            selected={selectedResourceId === node.id}
+            className={hasChildren ? "pr-8" : undefined}
+            onClick={() => {
+              onOpenResource(node.id);
+              if (hasChildren) {
+                setExpandedResources((prev) => new Set(prev).add(node.id));
+              }
+            }}
+          />
+          {hasChildren ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="absolute right-1 top-1/2 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              aria-label={`${expanded ? "Collapse" : "Expand"} ${node.label}`}
+              aria-expanded={expanded}
+              onClick={() =>
+                setExpandedResources((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(node.id)) next.delete(node.id);
+                  else next.add(node.id);
+                  return next;
+                })
+              }
+            >
+              {expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}
+            </Button>
+          ) : null}
+        </div>
+        {hasChildren && expanded ? (
+          <div className="flex flex-col gap-0.5 ps-2">
+            {node.children?.map((child) => renderResourceNode(child, true))}
+          </div>
+        ) : null}
+      </div>
+    );
+  };
 
   const privateDirects = useMemo(
     () =>
@@ -588,10 +637,10 @@ export function ChatDirectorySidebar({
 
           {showIntelligence ? (
             <>
-              <DirectorySection title="Platform" icon={<SparklesIcon />}>
+              <DirectorySection title="Platform" icon={<BoxesIcon />}>
                 <DirectoryRow
                   label="Intelligence"
-                  icon={<SparklesIcon data-icon="inline-start" />}
+                  icon={<BotIcon data-icon="inline-start" />}
                   selected={isAgentRowSelected("intelligence")}
                   onClick={() => onSelectAgent("intelligence")}
                 />
@@ -753,6 +802,7 @@ function DirectoryRow({
   disabled = false,
   /** Nest under a parent channel like a file-tree child. */
   treeChild = false,
+  className,
   onClick,
 }: {
   label: string;
@@ -761,6 +811,7 @@ function DirectoryRow({
   selected?: boolean;
   disabled?: boolean;
   treeChild?: boolean;
+  className?: string;
   onClick: () => void;
 }) {
   return (
@@ -772,7 +823,9 @@ function DirectoryRow({
       aria-current={selected ? "true" : undefined}
       className={cn(
         "h-8 w-full justify-start px-2 font-normal",
-        treeChild && "ml-3 w-[calc(100%-0.75rem)] pl-2 text-muted-foreground"
+        selected && "font-medium",
+        treeChild && "ml-3 w-[calc(100%-0.75rem)] pl-2 text-muted-foreground",
+        className
       )}
       onClick={onClick}
     >

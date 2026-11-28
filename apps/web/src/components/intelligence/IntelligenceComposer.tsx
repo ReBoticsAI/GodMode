@@ -482,16 +482,18 @@ export function IntelligenceComposer({
           "shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)]"
         )}
       >
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => setPanelOpen(true)}
-          className="size-5 shrink-0 rounded-full text-muted-foreground hover:text-foreground [&_svg]:size-3"
-          aria-label="Open Intelligence"
-        >
-          <PlusIcon />
-        </Button>
+        {visitor ? null : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => setPanelOpen(true)}
+            className="size-5 shrink-0 rounded-full text-muted-foreground hover:text-foreground [&_svg]:size-3"
+            aria-label="Open Intelligence"
+          >
+            <PlusIcon />
+          </Button>
+        )}
 
         <span
           className="inline-flex shrink-0 items-center gap-1 rounded-full border border-border/60 bg-background/60 px-1.5 py-0.5 text-[11px] font-medium text-foreground"
@@ -718,73 +720,73 @@ export function IntelligenceComposer({
 
         {!visitor ? (
           <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                aria-label="Add to chat"
-                title="Add to chat"
-              >
-                <PlusIcon />
-              </Button>
-            }
-          />
-          <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
-            <DropdownMenuLabel>Add</DropdownMenuLabel>
-            <DropdownMenuItem onClick={() => fileRef.current?.click()}>
-              <ImageIcon className="size-3.5" />
-              Attach image
-            </DropdownMenuItem>
-            {!dmMode && (
-              <DropdownMenuItem onClick={() => void handleScreenshot()}>
-                <CameraIcon className="size-3.5" />
-                Screenshot
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label="Add to chat"
+                  title="Add to chat"
+                >
+                  <PlusIcon />
+                </Button>
+              }
+            />
+            <DropdownMenuContent align="start" className="max-h-80 w-64 overflow-y-auto">
+              <DropdownMenuLabel>Add</DropdownMenuLabel>
+              <DropdownMenuItem onClick={() => fileRef.current?.click()}>
+                <ImageIcon className="size-3.5" />
+                Attach image
               </DropdownMenuItem>
-            )}
-            {collaboration && (
-              <DropdownMenuItem onClick={() => collaboration.openCanvas()}>
-                <AppWindowIcon className="size-3.5" />
-                Open canvas
-              </DropdownMenuItem>
-            )}
-            {!dmMode && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuLabel>Context</DropdownMenuLabel>
-                {mentionSources.length === 0 && (
-                  <DropdownMenuItem disabled>Loading agent context…</DropdownMenuItem>
-                )}
-                {MENTION_CATEGORIES.map((cat) => {
-                  const items = groupedSources.get(cat);
-                  if (!items?.length) return null;
-                  return (
-                    <div key={cat}>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
-                        {cat}
-                      </DropdownMenuLabel>
-                      {items.map((src) => (
-                        <DropdownMenuItem
-                          key={src.id}
-                          onClick={() => toggleMention(src.id)}
-                        >
-                          <AtSignIcon className="size-3.5 shrink-0" />
-                          <span className="truncate">{src.label}</span>
-                          {mentionIds.includes(src.id) && (
-                            <span className="ml-auto text-xs text-primary">added</span>
-                          )}
-                        </DropdownMenuItem>
-                      ))}
-                    </div>
-                  );
-                })}
-              </>
-            )}
-          </DropdownMenuContent>
+              {!dmMode && (
+                <DropdownMenuItem onClick={() => void handleScreenshot()}>
+                  <CameraIcon className="size-3.5" />
+                  Screenshot
+                </DropdownMenuItem>
+              )}
+              {collaboration && (
+                <DropdownMenuItem onClick={() => collaboration.openCanvas()}>
+                  <AppWindowIcon className="size-3.5" />
+                  Open canvas
+                </DropdownMenuItem>
+              )}
+              {!dmMode && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuLabel>Context</DropdownMenuLabel>
+                  {mentionSources.length === 0 && (
+                    <DropdownMenuItem disabled>Loading agent context…</DropdownMenuItem>
+                  )}
+                  {MENTION_CATEGORIES.map((cat) => {
+                    const items = groupedSources.get(cat);
+                    if (!items?.length) return null;
+                    return (
+                      <div key={cat}>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                          {cat}
+                        </DropdownMenuLabel>
+                        {items.map((src) => (
+                          <DropdownMenuItem
+                            key={src.id}
+                            onClick={() => toggleMention(src.id)}
+                          >
+                            <AtSignIcon className="size-3.5 shrink-0" />
+                            <span className="truncate">{src.label}</span>
+                            {mentionIds.includes(src.id) && (
+                              <span className="ml-auto text-xs text-primary">added</span>
+                            )}
+                          </DropdownMenuItem>
+                        ))}
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+            </DropdownMenuContent>
           </DropdownMenu>
-          ) : null}
+        ) : null}
 
         <div className="ml-auto flex items-center gap-1">
           {!dmMode && !visitor && (

@@ -63,8 +63,7 @@ import {
   INTELLIGENCE_ALLOWANCE_OUT_MESSAGE,
   INTELLIGENCE_ENTRY_ACTIONS,
   INTELLIGENCE_ENTRY_QUESTION,
-  INTELLIGENCE_EXPLORE_MESSAGE,
-  INTELLIGENCE_GREETING_HELLO,
+  INTELLIGENCE_ENTRY_TITLE,
   INTELLIGENCE_VISITOR_SIGNUP_MESSAGE,
   type IntelligenceEntryActionId,
 } from "@/lib/intelligence-interests";
@@ -852,6 +851,10 @@ export function IntelligencePanel({
   }, [messages, tourLines.length]);
   const [chats, setChats] = useState<AiChat[]>([]);
   const shellChrome = useOptionalChatShellChrome();
+  const selectedResourceId =
+    shellChrome?.drawer?.kind === "public-resource"
+      ? shellChrome.drawer.resourceId
+      : null;
   const collaborationCanvas = useOptionalCollaborationCanvas();
   const [localDirectoryOpen, setLocalDirectoryOpen] = useState(false);
   const directoryOpen = shellChrome?.directoryOpen ?? localDirectoryOpen;
@@ -1942,24 +1945,9 @@ export function IntelligencePanel({
     setGuideChoice(canonicalGuideChoice());
   }, []);
 
-  const handleEntryAction = (actionId: IntelligenceEntryActionId) => {
+  const handleEntryAction = (_actionId: IntelligenceEntryActionId) => {
     if (busy) return;
-    if (actionId === "login") {
-      setEmptyOnboardingStep("login");
-      return;
-    }
-    setEmptyOnboardingStep("entry");
-    setErrorMsg(null);
-    setErrorCode(null);
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `a-explore-${Date.now()}`,
-        role: "assistant",
-        text: INTELLIGENCE_EXPLORE_MESSAGE,
-      },
-    ]);
-    setGuideChoice(canonicalGuideChoice());
+    setEmptyOnboardingStep("login");
   };
 
   const handleVisitorSignup = () => {
@@ -2879,6 +2867,7 @@ export function IntelligencePanel({
               cloudLobbyOnline={cloudLobbyOnline}
               entitlement={publicEntitlement}
               isVisitor={isVisitor}
+              selectedResourceId={selectedResourceId}
               className="w-full border-0"
               onSelectAgent={onDirectorySelectAgent}
               onSelectConversation={onDirectorySelectConversation}
@@ -2914,6 +2903,7 @@ export function IntelligencePanel({
           cloudLobbyOnline={cloudLobbyOnline}
           entitlement={publicEntitlement}
           isVisitor={isVisitor}
+          selectedResourceId={selectedResourceId}
           onSelectAgent={onDirectorySelectAgent}
           onSelectConversation={onDirectorySelectConversation}
           onSelectCloudChannel={onDirectorySelectCloudChannel}
@@ -2980,7 +2970,7 @@ export function IntelligencePanel({
             </Button>
           </div>
         )}
-        {effectiveTab === "chat" && !isDmMode && (
+        {effectiveTab === "chat" && !isDmMode && !isVisitor && (
           <ActiveWorkPanel
             agentId={activeAgentId}
             chatId={activeChatId}
@@ -3019,11 +3009,13 @@ export function IntelligencePanel({
                       <BotIcon />
                     </EmptyMedia>
                     <EmptyTitle className="text-[clamp(1.25rem,min(3.4cqi,4.8cqb),1.625rem)]">
-                      {INTELLIGENCE_GREETING_HELLO}
+                      {INTELLIGENCE_ENTRY_TITLE}
                     </EmptyTitle>
-                    <EmptyDescription className="text-[clamp(1.05rem,min(3cqi,4.2cqb),1.35rem)] text-foreground">
-                      {INTELLIGENCE_ENTRY_QUESTION}
-                    </EmptyDescription>
+                    {INTELLIGENCE_ENTRY_QUESTION ? (
+                      <EmptyDescription className="text-[clamp(1.05rem,min(3cqi,4.2cqb),1.35rem)] text-foreground">
+                        {INTELLIGENCE_ENTRY_QUESTION}
+                      </EmptyDescription>
+                    ) : null}
                   </EmptyHeader>
                   <EmptyContent className="max-w-2xl">
                     <div className="flex w-full flex-col gap-2.5 @min-[28rem]/intel-greeting:flex-row @min-[28rem]/intel-greeting:gap-3">

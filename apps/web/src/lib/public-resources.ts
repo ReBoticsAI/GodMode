@@ -14,6 +14,9 @@ export type PublicResourceNode = {
 
 const GITHUB_PATH = "https://github.com/ReBoticsAI/GodMode";
 
+/** Landing resource opened beside chat when the shell starts. */
+export const DEFAULT_PUBLIC_RESOURCE_ID = "site:overview";
+
 function marketingPath(suffix: string): string {
   const base = MARKETING_BASE.replace(/\/+$/, "");
   if (!suffix || suffix === "/") return MARKETING_HOME;
@@ -54,7 +57,11 @@ const featureChildren: readonly PublicResourceNode[] = FEATURE_DOCS.filter(
 }));
 
 export const PUBLIC_HOME_RESOURCES: readonly PublicResourceNode[] = [
-  { id: "site:overview", label: "Overview", path: MARKETING_HOME },
+  {
+    id: DEFAULT_PUBLIC_RESOURCE_ID,
+    label: "Overview",
+    path: MARKETING_HOME,
+  },
   {
     id: "site:features",
     label: "Features",
@@ -90,6 +97,24 @@ indexNodes(PUBLIC_HOME_RESOURCES);
 
 export function publicResourceTree(): readonly PublicResourceNode[] {
   return PUBLIC_HOME_RESOURCES;
+}
+
+/** Parent ids that must be expanded to reveal the selected resource. */
+export function publicResourceAncestorIds(resourceId: string): string[] {
+  function find(
+    nodes: readonly PublicResourceNode[],
+    trail: string[]
+  ): string[] | null {
+    for (const node of nodes) {
+      if (node.id === resourceId) return trail;
+      if (!node.children) continue;
+      const nested = find(node.children, [...trail, node.id]);
+      if (nested) return nested;
+    }
+    return null;
+  }
+
+  return find(PUBLIC_HOME_RESOURCES, []) ?? [];
 }
 
 export function resourceIdForLegacyPath(pathname: string): string | undefined {
