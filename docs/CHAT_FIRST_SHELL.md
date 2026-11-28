@@ -19,13 +19,15 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
 - Directory planes: **Home** (public GodMode resources above You: Overview,
   Features, Marketplace, Pricing, Downloads, Security, Contact, Terms,
   Refunds, Privacy, GitHub; feature details under Features, seller
-  storefronts under Marketplace), **You** (first name = persona twin chat;
-  Calendar / Tasks / Knowledge stay on that agent’s Profile tabs; owned
-  **Documents** nest under the persona as the agent saves artifacts),
-  **Platform** (Intelligence), **Cloud** / **This install** (channels with
-  tree-nested agent children: same slug + robot icon, plus channel-owned
-  Documents), **People**, then **Agents** (specialized agents only).
-  Directory grows as owned work accumulates.
+  storefronts under Marketplace), **You** (first name = persona twin chat,
+  Dashboard, Profile, Bank, Notifications, and Contacts), **Agents**
+  (specialized and coding agents), **Platform** (Intelligence, Wiki,
+  Marketplace, Structure, and platform pages), **People** (workspace people,
+  with people search and email invite), **Cloud** / **This install** (channels
+  with tree-nested agent children: same slug + robot icon, plus channel-owned
+  Documents). Profile groups Tasks, Calendar, Personal Vault, Coding, and
+  Browser, and opens the chat Profile tab. Category titles carry no owner
+  descriptors. Directory grows as owned work accumulates.
 - **Apps → Canvas** lists open collaboration tabs (Browser, Computer,
   Document, …) plus New / Browser / Computer shortcuts.
 - **Canvas → Browser** embeds Browser stage (Playwright). **Canvas →

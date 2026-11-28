@@ -131,6 +131,7 @@ export function ChatDirectorySidebar({
   onSelectConversation,
   onSelectCloudChannel,
   onOpenResource,
+  onOpenProfile,
   onCreated,
   onOpenDocument,
 }: {
@@ -155,12 +156,14 @@ export function ChatDirectorySidebar({
   onSelectConversation: (conversationId: string) => void;
   onSelectCloudChannel: (slug: string) => void;
   onOpenResource: (resourceId: string) => void;
+  /** Open the chat Profile tab for the active agent. */
+  onOpenProfile?: () => void;
   onCreated: () => void;
   onOpenDocument?: (doc: DirectoryDocumentOpen) => void;
 }) {
-  const [query, setQuery] = useState("");
+  const [peopleQuery, setPeopleQuery] = useState("");
   const [contacts, setContacts] = useState<DmContact[]>([]);
-  const [showNew, setShowNew] = useState(false);
+  const [showInvite, setShowInvite] = useState(false);
   const [email, setEmail] = useState("");
   const [groupTitle, setGroupTitle] = useState("");
   const [busy, setBusy] = useState(false);
@@ -191,7 +194,8 @@ export function ChatDirectorySidebar({
   useEffect(() => {
     if (isVisitor) {
       setContacts([]);
-      setQuery("");
+      setPeopleQuery("");
+      setShowInvite(false);
       return;
     }
     void fetchDmContacts()
@@ -247,10 +251,7 @@ export function ChatDirectorySidebar({
   };
 
   const renderDocuments = (agentId: string) => {
-    const docs = (docsByAgent[agentId] ?? []).filter((d) => {
-      if (!q) return true;
-      return (d.name ?? "").toLowerCase().includes(q);
-    });
+    const docs = docsByAgent[agentId] ?? [];
     if (docs.length === 0) return null;
     return (
       <div className="flex flex-col gap-0.5">
@@ -277,7 +278,7 @@ export function ChatDirectorySidebar({
     );
   };
 
-  const q = query.trim().toLowerCase();
+  const peopleQ = peopleQuery.trim().toLowerCase();
 
   const toggleSection = (key: string) => {
     setCollapsedSections((prev) => {
@@ -331,6 +332,10 @@ export function ChatDirectorySidebar({
       onSelectAgent(target.agentId);
       return;
     }
+    if (target.kind === "profile") {
+      onOpenProfile?.();
+      return;
+    }
     if (!shellChrome) return;
     if (target.kind === "dashboard") shellChrome.openDashboardDrawer();
     if (target.kind === "surface") {
@@ -341,30 +346,10 @@ export function ChatDirectorySidebar({
     }
   };
 
-  const filterResourceNode = (
-    node: PublicResourceNode
-  ): PublicResourceNode | null => {
-    if (!q) return node;
-    const children = node.children
-      ?.map(filterResourceNode)
-      .filter((child): child is PublicResourceNode => child !== null);
-    if (node.label.toLowerCase().includes(q)) return node;
-    if (children?.length) return { ...node, children };
-    return null;
-  };
-
-  const filteredPublicResources = useMemo(
-    () =>
-      PUBLIC_HOME_RESOURCES.map(filterResourceNode).filter(
-        (node): node is PublicResourceNode => node !== null
-      ),
-    [q]
-  );
-
   const renderResourceNode = (node: PublicResourceNode, treeChild = false) => {
     const ResourceIcon = publicResourceIcon(node.id);
     const hasChildren = Boolean(node.children?.length);
-    const expanded = hasChildren && (Boolean(q) || expandedResources.has(node.id));
+    const expanded = hasChildren && expandedResources.has(node.id);
 
     return (
       <div key={node.id} className="flex flex-col gap-0.5">
@@ -412,20 +397,10 @@ export function ChatDirectorySidebar({
     );
   };
 
-  const filterShellNode = (node: StructureNode): StructureNode | null => {
-    if (!q) return node;
-    const children = node.children
-      .map(filterShellNode)
-      .filter((child): child is StructureNode => child !== null);
-    if (node.label.toLowerCase().includes(q)) return node;
-    if (children.length > 0) return { ...node, children };
-    return null;
-  };
-
   const renderShellNode = (node: StructureNode, treeChild = false) => {
     const NodeIcon = iconByName(node.icon);
     const hasChildren = node.children.length > 0;
-    const expanded = hasChildren && (Boolean(q) || expandedResources.has(node.id));
+    const expanded = hasChildren && expandedResources.has(node.id);
 
     return (
       <div key={node.id} className="flex flex-col gap-0.5">
@@ -477,117 +452,156 @@ export function ChatDirectorySidebar({
     () =>
       conversations.filter((c) => {
         if (isVisitor || c.kind !== "direct") return false;
-        // Agent 1:1s live under Home / Intelligence / channel nests, not People.
+        // Agent 1:1s live with their agent, not in People.
         if (c.members.some((m) => m.memberKind === "agent")) return false;
-        if (!q) return true;
-        return (c.displayTitle || c.title || "").toLowerCase().includes(q);
+        if (!peopleQ) return true;
+        return (c.displayTitle || c.title || "")
+          .toLowerCase()
+          .includes(peopleQ);
       }),
-    [conversations, isVisitor, q]
+    [conversations, isVisitor, peopleQ]
   );
 
   const privateGroups = useMemo(
     () =>
       conversations.filter((c) => {
         if (isVisitor || c.kind !== "group") return false;
-        if (!q) return true;
-        return (c.displayTitle || c.title || "").toLowerCase().includes(q);
+        if (!peopleQ) return true;
+        return (c.displayTitle || c.title || "")
+          .toLowerCase()
+          .includes(peopleQ);
       }),
-    [conversations, isVisitor, q]
-  );
-
-  const filteredInstall = useMemo(
-    () =>
-      installChannels.filter((c) =>
-        !q
-          ? true
-          : c.displayTitle.toLowerCase().includes(q) ||
-            c.slug.includes(q) ||
-            (c.agentId?.toLowerCase().includes(q) ?? false)
-      ),
-    [installChannels, q]
-  );
-
-  const filteredCloud = useMemo(
-    () =>
-      cloudChannels.filter((c) =>
-        !q
-          ? true
-          : c.displayTitle.toLowerCase().includes(q) ||
-            c.slug.includes(q) ||
-            (c.agentId?.toLowerCase().includes(q) ?? false)
-      ),
-    [cloudChannels, q]
+    [conversations, isVisitor, peopleQ]
   );
 
   const filteredContacts = useMemo(() => {
-    if (isVisitor || !q) return [];
+    if (isVisitor) return [];
+    if (!peopleQ) return contacts;
     return contacts.filter(
       (c) =>
-        c.displayName.toLowerCase().includes(q) ||
-        (c.username?.toLowerCase().includes(q) ?? false) ||
-        c.email.toLowerCase().includes(q)
+        c.displayName.toLowerCase().includes(peopleQ) ||
+        (c.username?.toLowerCase().includes(peopleQ) ?? false) ||
+        c.email.toLowerCase().includes(peopleQ)
     );
-  }, [contacts, isVisitor, q]);
+  }, [contacts, isVisitor, peopleQ]);
 
-  const showHome =
-    !isVisitor &&
-    Boolean(homeAgentId) &&
-    (!q ||
-      homeLabel.toLowerCase().includes(q) ||
-      "digital you".includes(q) ||
-      "you".includes(q));
-
-  const filteredOtherAgents = useMemo(
-    () =>
-      otherAgents.filter((a) =>
-        !q ? true : a.label.toLowerCase().includes(q) || a.agentId.toLowerCase().includes(q)
-      ),
-    [otherAgents, q]
-  );
+  const showHome = !isVisitor && Boolean(homeAgentId);
 
   const renderOwnerGroup = (group: ShellResourceGroup) => {
     if (group.key === "cloud") {
-      if (filteredCloud.length === 0) {
+      if (cloudChannels.length === 0) {
         return (
           <p className="px-2 py-1 text-xs text-muted-foreground">
             {cloudLobbyOnline ? "No channels" : "Cloud lobby offline"}
           </p>
         );
       }
-      return filteredCloud.map((c) => renderChannel(c, { plane: "cloud" }));
+      return cloudChannels.map((c) => renderChannel(c, { plane: "cloud" }));
     }
 
     if (group.key === "install") {
-      if (filteredInstall.length === 0) {
+      if (installChannels.length === 0) {
         return (
           <p className="px-2 py-1 text-xs text-muted-foreground">
             No channels
           </p>
         );
       }
-      return filteredInstall.map((c) => renderChannel(c, { plane: "install" }));
+      return installChannels.map((c) => renderChannel(c, { plane: "install" }));
     }
 
-    const ownedNodes = group.nodes
-      .map(filterShellNode)
-      .filter((node): node is StructureNode => node !== null);
+    if (group.key === "agents" || group.key === "agent") {
+      if (otherAgents.length === 0) {
+        return (
+          <p className="px-2 py-1 text-xs text-muted-foreground">No agents</p>
+        );
+      }
+      return otherAgents.map((a) => (
+        <DirectoryRow
+          key={`agent-${a.agentId}`}
+          label={a.label}
+          icon={<BotIcon data-icon="inline-start" />}
+          selected={isAgentRowSelected(a.agentId)}
+          onClick={() => onSelectAgent(a.agentId)}
+        />
+      ));
+    }
 
-    const personaRows =
-      group.key === "person" && homeAgentId && showHome ? (
+    if (group.key === "people") {
+      const hasPeople =
+        privateDirects.length > 0 ||
+        privateGroups.length > 0 ||
+        filteredContacts.length > 0;
+      return (
         <>
-          <DirectoryRow
-            label={homeLabel}
-            icon={<UserIcon data-icon="inline-start" />}
-            selected={isAgentRowSelected(homeAgentId)}
-            onClick={() => onSelectAgent(homeAgentId)}
-          />
-          {renderDocuments(homeAgentId)}
-        </>
-      ) : null;
-
-    const peopleRows =
-      group.key === "person" ? (
-        <>
+          <div className="flex items-center gap-1 px-2 py-1">
+            <InputGroup className="min-w-0 flex-1">
+              <InputGroupAddon align="inline-start">
+                <SearchIcon />
+              </InputGroupAddon>
+              <InputGroupInput
+                value={peopleQuery}
+                onChange={(e) => setPeopleQuery(e.target.value)}
+                placeholder="Search people"
+                aria-label="Search people"
+              />
+            </InputGroup>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Invite by email"
+              aria-expanded={showInvite}
+              onClick={() => setShowInvite((open) => !open)}
+            >
+              <PlusIcon />
+            </Button>
+          </div>
+          {showInvite ? (
+            <form
+              className="px-2 py-1"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void startWithEmail();
+              }}
+            >
+              <FieldGroup className="gap-2">
+                <Field>
+                  <FieldLabel htmlFor="chat-directory-people-email">
+                    Email
+                  </FieldLabel>
+                  <Input
+                    id="chat-directory-people-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="name@example.com"
+                    autoComplete="off"
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="chat-directory-people-group">
+                    Private group name
+                  </FieldLabel>
+                  <Input
+                    id="chat-directory-people-group"
+                    value={groupTitle}
+                    onChange={(e) => setGroupTitle(e.target.value)}
+                    placeholder="Optional"
+                    autoComplete="off"
+                  />
+                </Field>
+                <Button
+                  type="submit"
+                  size="sm"
+                  className="w-full"
+                  disabled={busy || !email.trim()}
+                >
+                  Start chat
+                </Button>
+              </FieldGroup>
+            </form>
+          ) : null}
           {privateDirects.map((c) => (
             <DirectoryRow
               key={c.id}
@@ -623,48 +637,33 @@ export function ChatDirectorySidebar({
               onClick={() => void startWithContact(c)}
             />
           ))}
-          {!q &&
-          privateDirects.length === 0 &&
-          privateGroups.length === 0 &&
-          filteredContacts.length === 0 ? (
+          {!hasPeople ? (
             <p className="px-2 py-1 text-xs text-muted-foreground">
-              No people yet
+              {peopleQ ? "No matching people" : "No people yet"}
             </p>
           ) : null}
         </>
-      ) : null;
+      );
+    }
 
-    const agentRows =
-      group.key === "platform" || group.key === "agent" ? (
+    const ownedNodes = group.nodes;
+
+    const personaRows =
+      group.key === "person" && homeAgentId && showHome ? (
         <>
-          {filteredOtherAgents.map((a) => (
-            <DirectoryRow
-              key={`agent-${a.agentId}`}
-              label={a.label}
-              icon={<BotIcon data-icon="inline-start" />}
-              selected={isAgentRowSelected(a.agentId)}
-              onClick={() => onSelectAgent(a.agentId)}
-            />
-          ))}
-          {q && filteredOtherAgents.length === 0 ? (
-            <p className="px-2 py-1 text-xs text-muted-foreground">
-              No matching agents
-            </p>
-          ) : null}
+          <DirectoryRow
+            label={homeLabel}
+            icon={<UserIcon data-icon="inline-start" />}
+            selected={isAgentRowSelected(homeAgentId)}
+            onClick={() => onSelectAgent(homeAgentId)}
+          />
+          {renderDocuments(homeAgentId)}
         </>
       ) : null;
 
-    const hasRows =
-      ownedNodes.length > 0 ||
-      personaRows != null ||
-      peopleRows != null ||
-      agentRows != null;
-
-    if (!hasRows) {
+    if (ownedNodes.length === 0 && personaRows == null) {
       return (
-        <p className="px-2 py-1 text-xs text-muted-foreground">
-          {q ? "No matching resources" : "No resources"}
-        </p>
+        <p className="px-2 py-1 text-xs text-muted-foreground">No resources</p>
       );
     }
 
@@ -672,8 +671,6 @@ export function ChatDirectorySidebar({
       <>
         {personaRows}
         {ownedNodes.map((node) => renderShellNode(node))}
-        {peopleRows}
-        {agentRows}
       </>
     );
   };
@@ -699,7 +696,7 @@ export function ChatDirectorySidebar({
       });
       onCreated();
       onSelectConversation(res.conversation.id);
-      setShowNew(false);
+      setShowInvite(false);
       setEmail("");
       setGroupTitle("");
     } catch (err) {
@@ -718,7 +715,7 @@ export function ChatDirectorySidebar({
       });
       onCreated();
       onSelectConversation(res.conversation.id);
-      setQuery("");
+      setPeopleQuery("");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not start chat");
     } finally {
@@ -757,12 +754,7 @@ export function ChatDirectorySidebar({
         : chatTarget.kind === "conversation" &&
           chatTarget.conversationId === c.id;
     const agentId = c.agentId?.trim() || null;
-    const showAgent =
-      Boolean(agentId) &&
-      (!q ||
-        lobbySelected ||
-        (agentId?.toLowerCase().includes(q) ?? false) ||
-        "agent".includes(q));
+    const showAgent = Boolean(agentId);
 
     return (
       <div
@@ -802,76 +794,6 @@ export function ChatDirectorySidebar({
         className
       )}
     >
-      {!isVisitor ? (
-        <div className="flex items-center gap-1 border-b px-3 py-2">
-          <InputGroup className="min-w-0 flex-1">
-            <InputGroupAddon align="inline-start">
-              <SearchIcon />
-            </InputGroupAddon>
-            <InputGroupInput
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search"
-              aria-label="Search channels, people, and contacts"
-            />
-          </InputGroup>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label="New conversation"
-            aria-expanded={showNew}
-            onClick={() => setShowNew((open) => !open)}
-          >
-            <PlusIcon />
-          </Button>
-        </div>
-      ) : null}
-
-      {!isVisitor && showNew ? (
-        <form
-          className="border-b px-3 py-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void startWithEmail();
-          }}
-        >
-          <FieldGroup className="gap-2">
-            <Field>
-              <FieldLabel htmlFor="chat-directory-email">Email</FieldLabel>
-              <Input
-                id="chat-directory-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="name@example.com"
-                autoComplete="off"
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="chat-directory-channel">
-                Private group name
-              </FieldLabel>
-              <Input
-                id="chat-directory-channel"
-                value={groupTitle}
-                onChange={(e) => setGroupTitle(e.target.value)}
-                placeholder="Optional"
-                autoComplete="off"
-              />
-            </Field>
-            <Button
-              type="submit"
-              size="sm"
-              className="w-full"
-              disabled={busy || !email.trim()}
-            >
-              Start chat
-            </Button>
-          </FieldGroup>
-        </form>
-      ) : null}
-
       {!entitlement?.ok ? (
         <div className="border-b px-3 py-2">
           <Alert className="py-1.5 text-xs">
@@ -893,18 +815,10 @@ export function ChatDirectorySidebar({
                 title="Home"
                 icon={<HomeIcon />}
                 sectionKey="public-home"
-                collapsed={!q && collapsedSections.has("public-home")}
+                collapsed={collapsedSections.has("public-home")}
                 onToggle={() => toggleSection("public-home")}
               >
-                {filteredPublicResources.length === 0 ? (
-                  <p className="px-2 py-1 text-xs text-muted-foreground">
-                    No matching pages
-                  </p>
-                ) : (
-                  filteredPublicResources.map((node) =>
-                    renderResourceNode(node)
-                  )
-                )}
+                {PUBLIC_HOME_RESOURCES.map((node) => renderResourceNode(node))}
               </DirectorySection>
               <Separator className="my-1" />
 
@@ -912,19 +826,19 @@ export function ChatDirectorySidebar({
                 title="Cloud"
                 icon={<CloudIcon />}
                 sectionKey="public-cloud"
-                collapsed={!q && collapsedSections.has("public-cloud")}
+                collapsed={collapsedSections.has("public-cloud")}
                 onToggle={() => toggleSection("public-cloud")}
               >
-                {!cloudLobbyOnline && filteredCloud.length === 0 ? (
+                {!cloudLobbyOnline && cloudChannels.length === 0 ? (
                   <p className="px-2 py-1 text-xs text-muted-foreground">
                     Cloud lobby offline
                   </p>
-                ) : filteredCloud.length === 0 ? (
+                ) : cloudChannels.length === 0 ? (
                   <p className="px-2 py-1 text-xs text-muted-foreground">
                     No channels
                   </p>
                 ) : (
-                  filteredCloud.map((c) => renderChannel(c, { plane: "cloud" }))
+                  cloudChannels.map((c) => renderChannel(c, { plane: "cloud" }))
                 )}
               </DirectorySection>
 
@@ -934,15 +848,15 @@ export function ChatDirectorySidebar({
                 title="This install"
                 icon={<ServerIcon />}
                 sectionKey="public-install"
-                collapsed={!q && collapsedSections.has("public-install")}
+                collapsed={collapsedSections.has("public-install")}
                 onToggle={() => toggleSection("public-install")}
               >
-                {filteredInstall.length === 0 ? (
+                {installChannels.length === 0 ? (
                   <p className="px-2 py-1 text-xs text-muted-foreground">
                     No channels
                   </p>
                 ) : (
-                  filteredInstall.map((c) =>
+                  installChannels.map((c) =>
                     renderChannel(c, { plane: "install" })
                   )
                 )}
@@ -957,10 +871,9 @@ export function ChatDirectorySidebar({
                   <Fragment key={sectionKey}>
                     <DirectorySection
                       title={group.title}
-                      subtitle={group.ownerLabel}
                       icon={<GroupIcon />}
                       sectionKey={sectionKey}
-                      collapsed={!q && collapsedSections.has(sectionKey)}
+                      collapsed={collapsedSections.has(sectionKey)}
                       onToggle={() => toggleSection(sectionKey)}
                     >
                       {renderOwnerGroup(group)}
@@ -992,7 +905,6 @@ export function ChatDirectorySidebar({
 function DirectorySection({
   title,
   icon,
-  subtitle,
   sectionKey,
   collapsed,
   onToggle,
@@ -1000,7 +912,6 @@ function DirectorySection({
 }: {
   title: string;
   icon?: ReactNode;
-  subtitle?: string;
   sectionKey?: string;
   collapsed?: boolean;
   onToggle?: () => void;
@@ -1017,21 +928,11 @@ function DirectorySection({
       {collapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
       {icon}
       <span className="min-w-0 flex-1 truncate">{title}</span>
-      {subtitle ? (
-        <span className="truncate text-[10px] font-normal opacity-70">
-          {subtitle}
-        </span>
-      ) : null}
     </button>
   ) : (
     <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-medium text-muted-foreground [&_svg]:size-3">
       {icon}
       <span>{title}</span>
-      {subtitle ? (
-        <span className="truncate text-[10px] font-normal opacity-70">
-          {subtitle}
-        </span>
-      ) : null}
     </div>
   );
 

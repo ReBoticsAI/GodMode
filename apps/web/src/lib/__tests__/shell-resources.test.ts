@@ -74,8 +74,53 @@ const OWNED_TREE: StructureNode[] = [
         parentId: "you",
         ownerKind: "person",
         ownerId: "self",
+        sortOrder: 0,
+      }),
+      node({
+        id: "you-profile",
+        label: "Profile",
+        kind: "profile",
+        parentId: "you",
+        ownerKind: "person",
+        ownerId: "self",
+        sortOrder: 1,
+        children: [
+          "you-tasks",
+          "you-calendar",
+          "you-personal-vault",
+          "you-coding",
+          "you-browser",
+        ].map((id, index) =>
+          node({
+            id,
+            label: id.replace("you-", "").replace("-", " "),
+            kind: id.replace("you-", ""),
+            parentId: "you-profile",
+            ownerKind: "person",
+            ownerId: "self",
+            sortOrder: index,
+          })
+        ),
+      }),
+      node({
+        id: "you-contacts",
+        label: "Contacts",
+        kind: "contacts",
+        parentId: "you",
+        ownerKind: "person",
+        ownerId: "self",
+        sortOrder: 4,
       }),
     ],
+  }),
+  node({
+    id: "agents",
+    label: "Agents",
+    kind: "agents",
+    icon: "bot",
+    ownerKind: "agent",
+    ownerId: "intelligence",
+    sortOrder: 15,
   }),
   node({
     id: "platform",
@@ -104,7 +149,25 @@ const OWNED_TREE: StructureNode[] = [
         ownerKind: "agent",
         ownerId: "intelligence",
       }),
+      node({
+        id: "platform-structure",
+        label: "Structure",
+        kind: "structure",
+        parentId: "platform",
+        agentId: "intelligence",
+        ownerKind: "agent",
+        ownerId: "intelligence",
+      }),
     ],
+  }),
+  node({
+    id: "people",
+    label: "People",
+    kind: "people",
+    icon: "users",
+    ownerKind: "system",
+    ownerId: "people",
+    sortOrder: 25,
   }),
   node({
     id: "cloud",
@@ -126,6 +189,15 @@ const OWNED_TREE: StructureNode[] = [
   }),
 ];
 
+function findNode(list: StructureNode[], id: string): StructureNode | null {
+  for (const item of list) {
+    if (item.id === id) return item;
+    const nested = findNode(item.children, id);
+    if (nested) return nested;
+  }
+  return null;
+}
+
 describe("owner-derived shell resources", () => {
   it("excludes public site resources from the owned tree", () => {
     expect(OWNED_TREE.filter(isPublicSiteOwner).map((n) => n.id)).toEqual([
@@ -140,16 +212,29 @@ describe("owner-derived shell resources", () => {
     });
     expect(groups.map((g) => g.title)).toEqual([
       "Dane",
+      "Agents",
       "Platform",
+      "People",
       "Cloud",
       "This install",
     ]);
-    expect(groups[0].ownerLabel).toBe("You");
-    expect(groups[0].nodes.map((n) => n.label)).toEqual(["Dashboard"]);
-    expect(groups[1].ownerLabel).toBe("Intelligence");
-    expect(groups[1].nodes.map((n) => n.label)).toEqual([
+    expect(groups.map((g) => g.key)).toEqual([
+      "person",
+      "agents",
+      "platform",
+      "people",
+      "cloud",
+      "install",
+    ]);
+    expect(groups[0].nodes.map((n) => n.label)).toEqual([
+      "Dashboard",
+      "Profile",
+      "Contacts",
+    ]);
+    expect(groups[2].nodes.map((n) => n.label)).toEqual([
       "Intelligence",
       "Marketplace",
+      "Structure",
     ]);
   });
 
@@ -161,25 +246,30 @@ describe("owner-derived shell resources", () => {
     expect(groups.map((g) => g.title)).toEqual([
       "Admin",
       "Dane",
+      "Agents",
       "Platform",
+      "People",
       "Cloud",
       "This install",
     ]);
   });
 
-  it("resolves dashboard, chat, and surface targets", () => {
-    const dashboard = findDashboardNode(OWNED_TREE);
-    expect(dashboard?.id).toBe("you-dashboard");
-    expect(shellResourceTarget(dashboard!)).toEqual({ kind: "dashboard" });
+  it("resolves dashboard, profile, chat, and surface targets", () => {
+    expect(findDashboardNode(OWNED_TREE)?.id).toBe("you-dashboard");
+    expect(
+      shellResourceTarget(findDashboardNode(OWNED_TREE)!)
+    ).toEqual({ kind: "dashboard" });
+    expect(
+      shellResourceTarget(findNode(OWNED_TREE, "you-profile")!)
+    ).toEqual({ kind: "profile" });
 
-    const chat = OWNED_TREE[3].children[0];
-    expect(shellResourceTarget(chat)).toEqual({
+    expect(shellResourceTarget(findNode(OWNED_TREE, "platform-intelligence")!)).toEqual({
       kind: "agent",
       agentId: "intelligence",
     });
-
-    const marketplace = OWNED_TREE[3].children[1];
-    expect(shellResourceTarget(marketplace)).toEqual({
+    expect(
+      shellResourceTarget(findNode(OWNED_TREE, "platform-marketplace")!)
+    ).toEqual({
       kind: "surface",
       surface: expect.objectContaining({ tab: "marketplace" }),
     });

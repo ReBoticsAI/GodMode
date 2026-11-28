@@ -7,6 +7,7 @@ import { isPublicResourceId } from "@/lib/public-resources";
 
 export type ShellResourceTarget =
   | { kind: "dashboard" }
+  | { kind: "profile" }
   | { kind: "surface"; surface: GraphFloatingSurface }
   | { kind: "agent"; agentId: string };
 
@@ -19,7 +20,9 @@ export type ShellDeepLink =
 export type ShellResourceGroupKey =
   | "admin"
   | "person"
+  | "agents"
   | "platform"
+  | "people"
   | "cloud"
   | "install"
   | "agent";
@@ -30,8 +33,6 @@ export interface ShellResourceGroup {
   ownerKind: StructureNode["ownerKind"];
   ownerId: string | null;
   title: string;
-  /** Secondary owner label, e.g. "Intelligence" under Platform. */
-  ownerLabel?: string;
   icon: string;
   nodes: StructureNode[];
   sortOrder: number;
@@ -70,6 +71,7 @@ export function shellResourceTarget(
   node: StructureNode
 ): ShellResourceTarget | null {
   if (node.kind === "dashboard") return { kind: "dashboard" };
+  if (node.kind === "profile") return { kind: "profile" };
   if (node.kind === "chat" || node.kind === "agent") {
     const agentId =
       node.agentId?.trim() ||
@@ -83,27 +85,33 @@ export function shellResourceTarget(
 function titleForRoot(
   root: StructureNode,
   opts: BuildShellResourceGroupsOptions
-): { title: string; ownerLabel?: string } {
+): { title: string } {
   if (root.ownerKind === "person") {
-    return { title: opts.homeLabel || "You", ownerLabel: "You" };
+    return { title: opts.homeLabel || "You" };
   }
   if (root.ownerKind === "system" && root.ownerId === "admin") {
-    return { title: "Admin", ownerLabel: "System" };
+    return { title: "Admin" };
+  }
+  if (root.id === "agents") {
+    return { title: "Agents" };
   }
   if (root.ownerKind === "agent") {
-    const ownerLabel = root.ownerId === "intelligence" ? "Intelligence" : (root.ownerId ?? "Agent");
-    return {
-      title: root.id === "platform" ? "Platform" : ownerLabel,
-      ownerLabel: root.id === "platform" ? ownerLabel : undefined,
-    };
+    const ownerTitle =
+      root.ownerId === "intelligence"
+        ? "Intelligence"
+        : root.ownerId ?? "Agent";
+    return { title: root.id === "platform" ? "Platform" : ownerTitle };
+  }
+  if (root.id === "people") {
+    return { title: "People" };
   }
   if (root.ownerKind === "system" && root.ownerId === "cloud") {
-    return { title: "Cloud", ownerLabel: "Platform" };
+    return { title: "Cloud" };
   }
   if (root.ownerKind === "system" && root.ownerId === "install") {
-    return { title: "This install", ownerLabel: "Local" };
+    return { title: "This install" };
   }
-  return { title: root.label, ownerLabel: undefined };
+  return { title: root.label };
 }
 
 export interface BuildShellResourceGroupsOptions {
@@ -127,24 +135,27 @@ export function buildShellResourceGroups(
     if (root.ownerKind === "system" && root.ownerId === "admin" && !opts.isAdmin) {
       continue;
     }
-    const { title, ownerLabel } = titleForRoot(root, opts);
+    const { title } = titleForRoot(root, opts);
     groups.push({
       key:
         root.ownerKind === "system" && root.ownerId === "admin"
           ? "admin"
-          : root.ownerKind === "person"
-            ? "person"
-            : root.ownerKind === "agent"
-              ? root.id === "platform"
-                ? "platform"
-                : "agent"
-              : root.ownerId === "cloud"
-                ? "cloud"
-                : "install",
+          : root.id === "agents"
+            ? "agents"
+            : root.id === "people"
+              ? "people"
+              : root.ownerKind === "person"
+                ? "person"
+                : root.ownerKind === "agent"
+                  ? root.id === "platform"
+                    ? "platform"
+                    : "agent"
+                  : root.ownerId === "cloud"
+                    ? "cloud"
+                    : "install",
       ownerKind: root.ownerKind,
       ownerId: root.ownerId,
       title,
-      ownerLabel,
       icon: root.icon || "folder",
       nodes: root.children.filter((child) => !isPublicSiteOwner(child)),
       sortOrder: root.sortOrder,

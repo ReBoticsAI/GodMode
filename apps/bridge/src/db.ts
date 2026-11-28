@@ -17,7 +17,10 @@ import { registerGroupTabsMigration } from "./services/group-tabs-migration.js";
 import { ensureWikiWorkspaceSchema } from "./services/wiki-workspace-migrate.js";
 import { ensureHooksWorkspaceSchema } from "./services/hooks-workspace-migrate.js";
 import { ensurePlatformEventsWorkspaceSchema } from "./services/platform-events-workspace-migrate.js";
-import { seedShellResources } from "./services/structure.js";
+import {
+  migrateShellResourceCategories,
+  seedShellResources,
+} from "./services/structure.js";
 
 /**
  * Canonical autonomous task-runner workflow graph (executor-shaped). Stored in
@@ -1337,6 +1340,11 @@ export const TENANT_BOOT_MIGRATIONS = [
     version: 40,
     name: "shell_resource_ownership_v1",
     up: migrateShellResourceOwnership,
+  },
+  {
+    version: 41,
+    name: "shell_resource_categories_v1",
+    up: migrateShellResourceCategories,
   },
 ] as const;
 

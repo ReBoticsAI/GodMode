@@ -613,6 +613,18 @@ export function seedShellResources(db: AppDatabase): void {
       sortOrder: 10,
     },
     {
+      id: "agents",
+      parentId: null,
+      label: "Agents",
+      icon: "bot",
+      segment: "agents",
+      kind: "agents",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 15,
+    },
+    {
       id: "platform",
       parentId: null,
       label: "Platform",
@@ -624,6 +636,18 @@ export function seedShellResources(db: AppDatabase): void {
       ownerId: "intelligence",
       builtIn: 1,
       sortOrder: 20,
+    },
+    {
+      id: "people",
+      parentId: null,
+      label: "People",
+      icon: "users",
+      segment: "people",
+      kind: "people",
+      ownerKind: "system",
+      ownerId: "people",
+      builtIn: 1,
+      sortOrder: 25,
     },
     {
       id: "cloud",
@@ -688,8 +712,20 @@ export function seedShellResources(db: AppDatabase): void {
       sortOrder: 0,
     },
     {
-      id: "you-tasks",
+      id: "you-profile",
       parentId: "you",
+      label: "Profile",
+      icon: "user",
+      segment: "profile",
+      kind: "profile",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 1,
+    },
+    {
+      id: "you-tasks",
+      parentId: "you-profile",
       label: "Tasks",
       icon: "kanban",
       segment: "tasks",
@@ -697,11 +733,11 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 1,
+      sortOrder: 0,
     },
     {
       id: "you-calendar",
-      parentId: "you",
+      parentId: "you-profile",
       label: "Calendar",
       icon: "calendar",
       segment: "calendar",
@@ -709,11 +745,11 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 2,
+      sortOrder: 1,
     },
     {
       id: "you-personal-vault",
-      parentId: "you",
+      parentId: "you-profile",
       label: "Personal Vault",
       icon: "vault",
       segment: "vault",
@@ -721,7 +757,31 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
+      sortOrder: 2,
+    },
+    {
+      id: "you-coding",
+      parentId: "you-profile",
+      label: "Coding",
+      icon: "code",
+      segment: "coding",
+      kind: "coding",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
       sortOrder: 3,
+    },
+    {
+      id: "you-browser",
+      parentId: "you-profile",
+      label: "Browser",
+      icon: "globe",
+      segment: "browser",
+      kind: "browser",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 4,
     },
     {
       id: "you-bank",
@@ -733,7 +793,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 4,
+      sortOrder: 2,
     },
     {
       id: "you-notifications",
@@ -745,7 +805,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 5,
+      sortOrder: 3,
     },
     {
       id: "you-contacts",
@@ -757,43 +817,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 6,
-    },
-    {
-      id: "you-coding",
-      parentId: "you",
-      label: "Coding",
-      icon: "code",
-      segment: "coding",
-      kind: "coding",
-      ownerKind: "person",
-      ownerId: "self",
-      builtIn: 1,
-      sortOrder: 7,
-    },
-    {
-      id: "you-browser",
-      parentId: "you",
-      label: "Browser",
-      icon: "globe",
-      segment: "browser",
-      kind: "browser",
-      ownerKind: "person",
-      ownerId: "self",
-      builtIn: 1,
-      sortOrder: 8,
-    },
-    {
-      id: "you-structure",
-      parentId: "you",
-      label: "Structure",
-      icon: "workflow",
-      segment: "structure",
-      kind: "structure",
-      ownerKind: "person",
-      ownerId: "self",
-      builtIn: 1,
-      sortOrder: 9,
+      sortOrder: 4,
     },
     {
       id: "platform-intelligence",
@@ -860,11 +884,51 @@ export function seedShellResources(db: AppDatabase): void {
       builtIn: 1,
       sortOrder: 4,
     },
+    {
+      id: "platform-structure",
+      parentId: "platform",
+      label: "Structure",
+      icon: "workflow",
+      segment: "structure",
+      kind: "structure",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 5,
+    },
   ];
 
   for (const row of [...roots, ...children]) {
     insertIgnoreStructureNode(db, row);
   }
+}
+
+/**
+ * Reshape an already-seeded shell tree into the owner categories the current
+ * Directory expects. Built-in rows are rewritten in place; user-created rows
+ * keep their own ids and simply follow the new parent.
+ */
+export function migrateShellResourceCategories(db: AppDatabase): void {
+  seedShellResources(db);
+  db.prepare(
+    `UPDATE structure_nodes
+        SET parent_id='you-profile',
+            sort_order=CASE id
+              WHEN 'you-tasks' THEN 0
+              WHEN 'you-calendar' THEN 1
+              WHEN 'you-personal-vault' THEN 2
+              WHEN 'you-coding' THEN 3
+              WHEN 'you-browser' THEN 4
+              ELSE sort_order
+            END
+      WHERE id IN ('you-tasks','you-calendar','you-personal-vault','you-coding','you-browser')
+        AND built_in=1`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes SET parent_id='platform-structure' WHERE parent_id='you-structure'`
+  ).run();
+  db.prepare(`DELETE FROM structure_nodes WHERE id='you-structure' AND built_in=1`).run();
 }
 
 /** Idempotent built-in seed for operator tenants (personal OS: empty structure tree). */
