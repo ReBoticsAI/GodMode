@@ -586,6 +586,27 @@ export function upsertNode(
  * web shell can group every page under a person, an agent, or a system owner.
  * "self" is the kernel sentinel resolved to the current signed-in person.
  */
+export const SHELL_RESOURCE_ROOT_ORDER = {
+  admin: 0,
+  you: 10,
+  platform: 20,
+  people: 30,
+  agents: 40,
+  cloud: 50,
+  install: 60,
+} as const;
+
+/** Reapply the canonical Directory section order to built-in root nodes. */
+export function reorderShellResources(db: AppDatabase): void {
+  const update = db.prepare(
+    `UPDATE structure_nodes SET sort_order=?
+      WHERE id=? AND parent_id IS NULL AND built_in=1`
+  );
+  for (const [id, sortOrder] of Object.entries(SHELL_RESOURCE_ROOT_ORDER)) {
+    update.run(sortOrder, id);
+  }
+}
+
 export function seedShellResources(db: AppDatabase): void {
   const roots: Array<Parameters<typeof insertIgnoreStructureNode>[1]> = [
     {
@@ -598,7 +619,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "system",
       ownerId: "admin",
       builtIn: 1,
-      sortOrder: 0,
+      sortOrder: SHELL_RESOURCE_ROOT_ORDER.admin,
     },
     {
       id: "you",
@@ -610,7 +631,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 10,
+      sortOrder: SHELL_RESOURCE_ROOT_ORDER.you,
     },
     {
       id: "agents",
@@ -622,7 +643,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 15,
+      sortOrder: SHELL_RESOURCE_ROOT_ORDER.agents,
     },
     {
       id: "platform",
@@ -635,7 +656,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 20,
+      sortOrder: SHELL_RESOURCE_ROOT_ORDER.platform,
     },
     {
       id: "people",
@@ -647,7 +668,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "system",
       ownerId: "people",
       builtIn: 1,
-      sortOrder: 25,
+      sortOrder: SHELL_RESOURCE_ROOT_ORDER.people,
     },
     {
       id: "cloud",
@@ -659,7 +680,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "system",
       ownerId: "cloud",
       builtIn: 1,
-      sortOrder: 30,
+      sortOrder: SHELL_RESOURCE_ROOT_ORDER.cloud,
     },
     {
       id: "install",
@@ -671,7 +692,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "system",
       ownerId: "install",
       builtIn: 1,
-      sortOrder: 40,
+      sortOrder: SHELL_RESOURCE_ROOT_ORDER.install,
     },
   ];
   const children: Array<Parameters<typeof insertIgnoreStructureNode>[1]> = [
@@ -911,6 +932,7 @@ export function seedShellResources(db: AppDatabase): void {
  */
 export function migrateShellResourceCategories(db: AppDatabase): void {
   seedShellResources(db);
+  reorderShellResources(db);
   db.prepare(
     `UPDATE structure_nodes
         SET parent_id='you-profile',

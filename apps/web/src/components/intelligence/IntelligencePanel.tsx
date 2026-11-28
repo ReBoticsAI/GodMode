@@ -2873,7 +2873,7 @@ export function IntelligencePanel({
               onSelectConversation={onDirectorySelectConversation}
               onSelectCloudChannel={onDirectorySelectCloudChannel}
               onOpenResource={onOpenPublicResource}
-              onOpenProfile={() => setPanelTab("projects")}
+              onOpenProfile={(tab) => setPanelTab(tab ?? "projects")}
               onCreated={() => void refreshDmConversations()}
               onOpenDocument={(doc) => {
                 collaborationCanvas?.openCanvas({
@@ -2909,7 +2909,7 @@ export function IntelligencePanel({
           onSelectConversation={onDirectorySelectConversation}
           onSelectCloudChannel={onDirectorySelectCloudChannel}
           onOpenResource={onOpenPublicResource}
-          onOpenProfile={() => setPanelTab("projects")}
+          onOpenProfile={(tab) => setPanelTab(tab ?? "projects")}
           onCreated={() => void refreshDmConversations()}
           onOpenDocument={(doc) => {
             collaborationCanvas?.openCanvas({

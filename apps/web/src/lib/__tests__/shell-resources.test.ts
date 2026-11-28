@@ -120,7 +120,7 @@ const OWNED_TREE: StructureNode[] = [
     icon: "bot",
     ownerKind: "agent",
     ownerId: "intelligence",
-    sortOrder: 15,
+    sortOrder: 40,
   }),
   node({
     id: "platform",
@@ -167,7 +167,7 @@ const OWNED_TREE: StructureNode[] = [
     icon: "users",
     ownerKind: "system",
     ownerId: "people",
-    sortOrder: 25,
+    sortOrder: 30,
   }),
   node({
     id: "cloud",
@@ -176,7 +176,7 @@ const OWNED_TREE: StructureNode[] = [
     icon: "cloud",
     ownerKind: "system",
     ownerId: "cloud",
-    sortOrder: 30,
+    sortOrder: 50,
   }),
   node({
     id: "install",
@@ -185,7 +185,7 @@ const OWNED_TREE: StructureNode[] = [
     icon: "server",
     ownerKind: "system",
     ownerId: "install",
-    sortOrder: 40,
+    sortOrder: 60,
   }),
 ];
 
@@ -212,17 +212,17 @@ describe("owner-derived shell resources", () => {
     });
     expect(groups.map((g) => g.title)).toEqual([
       "Dane",
-      "Agents",
       "Platform",
       "People",
+      "Agents",
       "Cloud",
       "This install",
     ]);
     expect(groups.map((g) => g.key)).toEqual([
       "person",
-      "agents",
       "platform",
       "people",
+      "agents",
       "cloud",
       "install",
     ]);
@@ -231,7 +231,7 @@ describe("owner-derived shell resources", () => {
       "Profile",
       "Contacts",
     ]);
-    expect(groups[2].nodes.map((n) => n.label)).toEqual([
+    expect(groups[1].nodes.map((n) => n.label)).toEqual([
       "Intelligence",
       "Marketplace",
       "Structure",
@@ -246,9 +246,9 @@ describe("owner-derived shell resources", () => {
     expect(groups.map((g) => g.title)).toEqual([
       "Admin",
       "Dane",
-      "Agents",
       "Platform",
       "People",
+      "Agents",
       "Cloud",
       "This install",
     ]);
@@ -262,6 +262,17 @@ describe("owner-derived shell resources", () => {
     expect(
       shellResourceTarget(findNode(OWNED_TREE, "you-profile")!)
     ).toEqual({ kind: "profile" });
+    expect(shellResourceTarget(findNode(OWNED_TREE, "you-tasks")!)).toEqual({
+      kind: "profile",
+      tab: "projects",
+    });
+    expect(shellResourceTarget(findNode(OWNED_TREE, "you-calendar")!)).toEqual({
+      kind: "profile",
+      tab: "calendar",
+    });
+    expect(
+      shellResourceTarget(findNode(OWNED_TREE, "you-personal-vault")!)
+    ).toEqual({ kind: "profile", tab: "vault" });
 
     expect(shellResourceTarget(findNode(OWNED_TREE, "platform-intelligence")!)).toEqual({
       kind: "agent",

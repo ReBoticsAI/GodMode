@@ -5,9 +5,13 @@ import {
 import type { StructureNode } from "@/lib/navigation";
 import { isPublicResourceId } from "@/lib/public-resources";
 
+export type ShellProfileTab = "projects" | "calendar" | "vault";
+
+export const PROFILE_NODE_ID = "you-profile";
+
 export type ShellResourceTarget =
   | { kind: "dashboard" }
-  | { kind: "profile" }
+  | { kind: "profile"; tab?: ShellProfileTab }
   | { kind: "surface"; surface: GraphFloatingSurface }
   | { kind: "agent"; agentId: string };
 
@@ -26,6 +30,17 @@ export type ShellResourceGroupKey =
   | "cloud"
   | "install"
   | "agent";
+
+const SHELL_GROUP_ORDER: Record<ShellResourceGroupKey, number> = {
+  admin: 0,
+  person: 10,
+  platform: 20,
+  people: 30,
+  agents: 40,
+  cloud: 50,
+  install: 60,
+  agent: 70,
+};
 
 export interface ShellResourceGroup {
   key: ShellResourceGroupKey;
@@ -67,11 +82,20 @@ export function resolveShellDeepLink(
   return surface ? { kind: "surface", surface } : null;
 }
 
+function profileTabForNode(node: StructureNode): ShellProfileTab {
+  if (node.kind === "calendar") return "calendar";
+  if (node.kind === "personal-vault") return "vault";
+  return "projects";
+}
+
 export function shellResourceTarget(
   node: StructureNode
 ): ShellResourceTarget | null {
   if (node.kind === "dashboard") return { kind: "dashboard" };
   if (node.kind === "profile") return { kind: "profile" };
+  if (node.parentId === PROFILE_NODE_ID) {
+    return { kind: "profile", tab: profileTabForNode(node) };
+  }
   if (node.kind === "chat" || node.kind === "agent") {
     const agentId =
       node.agentId?.trim() ||
@@ -162,7 +186,12 @@ export function buildShellResourceGroups(
     });
   }
 
-  return groups.sort((a, b) => a.sortOrder - b.sortOrder);
+  return groups.sort(
+    (a, b) =>
+      SHELL_GROUP_ORDER[a.key] - SHELL_GROUP_ORDER[b.key] ||
+      a.sortOrder - b.sortOrder ||
+      a.title.localeCompare(b.title)
+  );
 }
 
 /** Dashboard node used as the signed-in landing page. */

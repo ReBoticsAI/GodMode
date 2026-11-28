@@ -64,6 +64,7 @@ import {
   buildShellResourceGroups,
   findDashboardNode,
   shellResourceTarget,
+  type ShellProfileTab,
   type ShellResourceGroup,
 } from "@/lib/shell-resources";
 import { useStructure } from "@/lib/structure-context";
@@ -156,8 +157,8 @@ export function ChatDirectorySidebar({
   onSelectConversation: (conversationId: string) => void;
   onSelectCloudChannel: (slug: string) => void;
   onOpenResource: (resourceId: string) => void;
-  /** Open the chat Profile tab for the active agent. */
-  onOpenProfile?: () => void;
+  /** Open the chat Profile tab for the active agent, optionally at a subtab. */
+  onOpenProfile?: (tab?: ShellProfileTab) => void;
   onCreated: () => void;
   onOpenDocument?: (doc: DirectoryDocumentOpen) => void;
 }) {
@@ -333,7 +334,7 @@ export function ChatDirectorySidebar({
       return;
     }
     if (target.kind === "profile") {
-      onOpenProfile?.();
+      onOpenProfile?.(target.tab);
       return;
     }
     if (!shellChrome) return;

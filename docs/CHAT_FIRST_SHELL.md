@@ -16,18 +16,20 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   independent: each header button only toggles its own pane. Desktop Directory
   is a docked rail; mobile still uses a Directory sheet. Directory footer has
   the workspace switcher. Light/dark toggle sits in the shell header left of Apps.
-- Directory planes: **Home** (public GodMode resources above You: Overview,
+- Directory planes: Visitors see **Home** (public GodMode resources: Overview,
   Features, Marketplace, Pricing, Downloads, Security, Contact, Terms,
   Refunds, Privacy, GitHub; feature details under Features, seller
-  storefronts under Marketplace), **You** (first name = persona twin chat,
-  Dashboard, Profile, Bank, Notifications, and Contacts), **Agents**
-  (specialized and coding agents), **Platform** (Intelligence, Wiki,
-  Marketplace, Structure, and platform pages), **People** (workspace people,
-  with people search and email invite), **Cloud** / **This install** (channels
-  with tree-nested agent children: same slug + robot icon, plus channel-owned
-  Documents). Profile groups Tasks, Calendar, Personal Vault, Coding, and
-  Browser, and opens the chat Profile tab. Category titles carry no owner
-  descriptors. Directory grows as owned work accumulates.
+  storefronts under Marketplace) above **You**. Signed-in sections read
+  **Admin** (admins only), **You** (first name = persona twin chat, Dashboard,
+  Profile, Bank, Notifications, and Contacts), **Platform** (Intelligence,
+  Wiki, Marketplace, Structure, and platform pages), **People** (workspace
+  people, with people search and email invite), **Agents** (specialized and
+  coding agents), **Cloud** / **This install** (channels with tree-nested
+  agent children: same slug + robot icon, plus channel-owned Documents).
+  Profile groups Tasks, Calendar, Personal Vault, Coding, and Browser.
+  Profile and its children open the chat Profile tab and leave the right
+  drawer untouched. Category titles carry no owner descriptors. Directory
+  grows as owned work accumulates.
 - **Apps → Canvas** lists open collaboration tabs (Browser, Computer,
   Document, …) plus New / Browser / Computer shortcuts.
 - **Canvas → Browser** embeds Browser stage (Playwright). **Canvas →

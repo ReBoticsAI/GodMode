@@ -19,6 +19,7 @@ import { ensureHooksWorkspaceSchema } from "./services/hooks-workspace-migrate.j
 import { ensurePlatformEventsWorkspaceSchema } from "./services/platform-events-workspace-migrate.js";
 import {
   migrateShellResourceCategories,
+  reorderShellResources,
   seedShellResources,
 } from "./services/structure.js";
 
@@ -1345,6 +1346,11 @@ export const TENANT_BOOT_MIGRATIONS = [
     version: 41,
     name: "shell_resource_categories_v1",
     up: migrateShellResourceCategories,
+  },
+  {
+    version: 42,
+    name: "shell_resource_order_v1",
+    up: reorderShellResources,
   },
 ] as const;
 
