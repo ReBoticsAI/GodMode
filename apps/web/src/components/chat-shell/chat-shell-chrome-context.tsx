@@ -71,10 +71,7 @@ type ChatShellChromeContextValue = {
   /** Open an existing public marketing page as a read-only shell resource. */
   openPublicResourceDrawer: (resourceId: string) => void;
   closeDrawer: () => void;
-  toggleContext: () => void;
-  /** @deprecated Prefer drawer.kind === "context"; kept for callers mid-migration. */
-  contextOpen: boolean;
-  setContextOpen: (open: boolean) => void;
+  toggleDrawer: () => void;
 };
 
 const ChatShellChromeContext =
@@ -100,10 +97,18 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
     useState<ShellDrawerWidthPercent>(50);
   const landingApplied = useRef(false);
   const interacted = useRef(false);
+  const lastDrawer = useRef<ShellDrawerOccupant>({
+    kind: "public-resource",
+    resourceId: DEFAULT_PUBLIC_RESOURCE_ID,
+  });
 
   useEffect(() => {
     setDrawerWidthPercentState(readStoredDrawerWidth());
   }, []);
+
+  useEffect(() => {
+    if (drawer) lastDrawer.current = drawer;
+  }, [drawer]);
 
   useEffect(() => {
     if (loading || landingApplied.current || interacted.current) return;
@@ -198,24 +203,10 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
     setDirectoryOpen((open) => !open);
   }, []);
 
-  const toggleContext = useCallback(() => {
+  const toggleDrawer = useCallback(() => {
     interacted.current = true;
-    setDrawer((prev) =>
-      prev?.kind === "context" ? pageDrawer : { kind: "context" }
-    );
-  }, [pageDrawer]);
-
-  const setContextOpen = useCallback(
-    (open: boolean) => {
-      interacted.current = true;
-      if (open) {
-        setDrawer({ kind: "context" });
-      } else {
-        setDrawer((prev) => (prev?.kind === "context" ? pageDrawer : prev));
-      }
-    },
-    [pageDrawer]
-  );
+    setDrawer((prev) => (prev ? null : lastDrawer.current));
+  }, []);
 
   const value = useMemo(
     () => ({
@@ -235,9 +226,7 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
       openPageDrawer,
       openPublicResourceDrawer,
       closeDrawer,
-      toggleContext,
-      contextOpen: drawer?.kind === "context",
-      setContextOpen,
+      toggleDrawer,
     }),
     [
       directoryOpen,
@@ -254,8 +243,7 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
       openPageDrawer,
       openPublicResourceDrawer,
       closeDrawer,
-      toggleContext,
-      setContextOpen,
+      toggleDrawer,
     ]
   );
 

@@ -4,7 +4,8 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
 
 ## Layout
 
-- Full-width brand header (GodMode + Apps + Directory / Context toggles)
+- Full-width brand header (GodMode, Directory toggle, right sidebar toggle,
+  theme and account controls)
 - Chat is always the primary pane (`IntelligencePanel` `layout="shell"`)
 - **One** secondary drawer is shared by Context, Canvas, and Apps (mutual
   exclusion; never stacked sidebars or an Apps sheet over Canvas/Context)
@@ -13,9 +14,11 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   - Landscape (wider than tall): chat left / drawer right (25% / 50% / 75%,
     cycled from the drawer header; Directory is a sheet while open)
 - Directory (PanelLeft) and the right drawer (Context / Canvas / Apps) are
-  independent: each header button only toggles its own pane. Desktop Directory
-  is a docked rail; mobile still uses a Directory sheet. Directory footer has
-  the workspace switcher. Light/dark toggle sits in the shell header left of Apps.
+  independent: the PanelLeft button toggles Directory, and the PanelRight
+  button opens or closes the right drawer while preserving its selected tab.
+  Desktop Directory is a docked rail; mobile still uses a Directory sheet.
+  Directory footer has the workspace switcher. Light/dark and account controls
+  sit in the shell header.
 - Directory planes: Visitors see **Home** (public GodMode resources: Overview,
   Features, Marketplace, Pricing, Downloads, Security, Contact, Terms,
   Refunds, Privacy, GitHub; feature details under Features, seller
@@ -35,14 +38,15 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   plugins are refetched when the active workspace changes, because each
   workspace has its own structure rows, agents, memberships, and plugin
   installs. Contacts under You remain personal and are distinct from People.
-- **Apps → Canvas** lists open collaboration tabs (Browser, Computer,
+- The drawer **Canvas** tab lists open collaboration tabs (Browser, Computer,
   Document, …) plus New / Browser / Computer shortcuts.
-- **Canvas → Browser** embeds Browser stage (Playwright). **Canvas →
-  Computer** embeds Computer Use (agent desktop + noVNC when Docker is up).
+- The drawer **Canvas → Browser** embeds Browser stage (Playwright). The drawer
+  **Canvas → Computer** embeds Computer Use (agent desktop + noVNC when Docker
+  is up).
 - Wiki in the drawer opens articles in-panel (not a full route). Expand opens a
   closable fullscreen modal.
 
-- Apps menu / `godmode:open-*` events open into the same drawer via
+- Apps surfaces / `godmode:open-*` events open into the same drawer via
   `ChatShellSurfaceHost` (Platform Vault included). Apps lists platform
   surfaces (Wiki, Structure, Vaults, Settings, Admin). Calendar and Tasks
   are not in Apps; they live on You → Profile (user SoR via the persona).

@@ -9,7 +9,6 @@ import { useTenant } from "@/lib/tenant-context";
 import { cn } from "@/lib/utils";
 import { isVisitorUser } from "@/lib/visitor-capabilities";
 import { ChatAccountMenu } from "./ChatAccountMenu";
-import { ChatCanvasButton } from "./ChatCanvasButton";
 import { ChatShellDrawer } from "./ChatShellDrawer";
 import { ChatShellSurfaceHost } from "./ChatShellSurfaceHost";
 import {
@@ -54,13 +53,8 @@ function CanvasStageEventBridge() {
 }
 
 function ShellHeader() {
-  const {
-    directoryOpen,
-    toggleDirectory,
-    drawerOpen,
-    toggleContext,
-    contextOpen,
-  } = useChatShellChrome();
+  const { directoryOpen, toggleDirectory, drawerOpen, toggleDrawer } =
+    useChatShellChrome();
   const { user } = useTenant();
   const isVisitor = isVisitorUser(user);
 
@@ -80,17 +74,18 @@ function ShellHeader() {
       <span className="font-heading text-sm tracking-tight">GodMode</span>
       <div className="ml-auto flex items-center gap-2">
         <ModeToggle size="icon" />
-        <ChatCanvasButton />
         <ChatAccountMenu />
         {!isVisitor ? (
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Open context"
-            aria-expanded={contextOpen}
-            aria-pressed={drawerOpen && contextOpen}
-            onClick={toggleContext}
+            aria-label={
+              drawerOpen ? "Close right sidebar" : "Open right sidebar"
+            }
+            aria-expanded={drawerOpen}
+            aria-pressed={drawerOpen}
+            onClick={toggleDrawer}
           >
             <PanelRightIcon />
           </Button>
