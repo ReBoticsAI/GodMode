@@ -30,6 +30,7 @@ import {
   assertShareRole,
   resolveShareAccess,
 } from "../../services/share-service.js";
+import { personaAgentIdForUser } from "../../services/structure.js";
 import { broadcastCardActivity } from "../../ws-broker.js";
 import type {
   OperationContext,
@@ -44,9 +45,22 @@ function requireUser(ctx: OperationContext): string {
   return ctx.userId;
 }
 
+/**
+ * A signed-in user's persona shares their personal productivity store. Other
+ * agents keep their own agent workspace.
+ */
+function productivityAgentId(ctx: OperationContext): string | undefined {
+  if (!ctx.agentId) return undefined;
+  if (ctx.userId && ctx.agentId === personaAgentIdForUser(ctx.userId)) {
+    return undefined;
+  }
+  return ctx.agentId;
+}
+
 /** Agent workspace when `ctx.agentId` is set; otherwise the caller's personal OS. */
 function productivityProjectId(db: AppDatabase, ctx: OperationContext): string {
-  if (ctx.agentId) return ensureAgentProject(ctx.agentId, db);
+  const agentId = productivityAgentId(ctx);
+  if (agentId) return ensureAgentProject(agentId, db);
   return ensureUserProject(requireUser(ctx), db);
 }
 
@@ -327,8 +341,9 @@ function calendarAccess(
   ctx: OperationContext,
   write = false
 ): { access: ProductivityAccess; row: Record<string, unknown>; agentId?: string } | null {
-  if (ctx.agentId) {
-    const local = calendarRowByAgent(db, id, ctx.agentId);
+  const agentId = productivityAgentId(ctx);
+  if (agentId) {
+    const local = calendarRowByAgent(db, id, agentId);
     if (!local) return null;
     return {
       access: {
@@ -338,7 +353,7 @@ function calendarAccess(
         role: "owner",
       },
       row: local,
-      agentId: ctx.agentId,
+      agentId,
     };
   }
   const userId = requireUser(ctx);
@@ -367,13 +382,14 @@ export const calendarEventServiceAdapter: RecordAdapter = {
   id: "calendar_event_service",
   list(db, def, query, ctx) {
     const { limit, offset } = paging(query);
-    if (ctx.agentId) {
+    const agentId = productivityAgentId(ctx);
+    if (agentId) {
       const rows = db
         .prepare(
           `SELECT * FROM ai_calendar_events WHERE agent_id=?
            ORDER BY start_at ASC`
         )
-        .all(ctx.agentId) as Record<string, unknown>[];
+        .all(agentId) as Record<string, unknown>[];
       return {
         objectType: def.name,
         records: rows.slice(offset, offset + limit).map((row) => record(def, row)),
@@ -407,7 +423,8 @@ export const calendarEventServiceAdapter: RecordAdapter = {
   },
   create(db, def, data, ctx) {
     const id = typeof data.id === "string" && data.id ? data.id : uuidv4();
-    if (ctx.agentId) {
+    const agentId = productivityAgentId(ctx);
+    if (agentId) {
       requireUser(ctx);
       db.prepare(
         `INSERT INTO ai_calendar_events
@@ -416,7 +433,7 @@ export const calendarEventServiceAdapter: RecordAdapter = {
          VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).run(
         id,
-        ctx.agentId,
+        agentId,
         data.kind ?? "event",
         data.title,
         data.description ?? null,
@@ -428,7 +445,7 @@ export const calendarEventServiceAdapter: RecordAdapter = {
         data.linked_run_id ?? null,
         data.status ?? "scheduled"
       );
-      return record(def, calendarRowByAgent(db, id, ctx.agentId)!);
+      return record(def, calendarRowByAgent(db, id, agentId)!);
     }
     const userId = requireUser(ctx);
     db.prepare(
@@ -580,7 +597,8 @@ function resolveOwnedProjectId(
   ctx: OperationContext,
   data: RecordData
 ): string {
-  if (ctx.agentId) return ensureAgentProject(ctx.agentId, db);
+  const agentId = productivityAgentId(ctx);
+  if (agentId) return ensureAgentProject(agentId, db);
   const userId = requireUser(ctx);
   const requested =
     typeof data.project_id === "string" && data.project_id.trim()
@@ -606,8 +624,9 @@ function taskAccess(
   ctx: OperationContext,
   write = false
 ): { access: ProductivityAccess; projectId: string; row: Record<string, unknown> } | null {
-  if (ctx.agentId) {
-    const projectId = ensureAgentProject(ctx.agentId, db);
+  const agentId = productivityAgentId(ctx);
+  if (agentId) {
+    const projectId = ensureAgentProject(agentId, db);
     const local = cardRow(db, id, projectId);
     if (local) {
       return {
@@ -752,9 +771,10 @@ export const taskCardServiceAdapter: RecordAdapter = {
   id: "task_card_service",
   list(db, def, query, ctx) {
     const { limit, offset } = paging(query);
-    if (ctx.agentId) {
+    const agentId = productivityAgentId(ctx);
+    if (agentId) {
       requireUser(ctx);
-      const projectId = ensureAgentProject(ctx.agentId, db);
+      const projectId = ensureAgentProject(agentId, db);
       const rows = db
         .prepare(
           `SELECT * FROM ai_project_cards WHERE project_id=?

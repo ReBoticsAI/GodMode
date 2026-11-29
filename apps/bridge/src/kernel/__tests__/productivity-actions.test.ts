@@ -336,4 +336,59 @@ describe("productivity adapter actions", () => {
         .records.map((r) => r.id)
     ).toEqual([userEvent.id]);
   });
+
+  it("uses the user's own productivity store for their persona agent", () => {
+    const personaAgentId = `user-${owner.userId}`;
+    const personaCtx = { ...owner, agentId: personaAgentId };
+    const personaCard = taskCardServiceAdapter.create!(
+      db,
+      taskDef,
+      { title: "Digital todo" },
+      personaCtx
+    );
+    const userCard = taskCardServiceAdapter.create!(
+      db,
+      taskDef,
+      { title: "Personal todo" },
+      owner
+    );
+
+    const userProject = db
+      .prepare(`SELECT id, user_id, agent_id FROM ai_projects WHERE user_id=?`)
+      .get(owner.userId) as {
+      id: string;
+      user_id: string;
+      agent_id: string | null;
+    };
+    expect(userProject.agent_id).toBeNull();
+    expect(personaCard.data.project_id).toBe(userProject.id);
+    expect(userCard.data.project_id).toBe(userProject.id);
+    expect(
+      (
+        db
+          .prepare(`SELECT COUNT(*) AS value FROM ai_projects WHERE agent_id=?`)
+          .get(personaAgentId) as { value: number }
+      ).value
+    ).toBe(0);
+    expect(
+      taskCardServiceAdapter
+        .list!(db, taskDef, {}, personaCtx)
+        .records.map((r) => r.id)
+        .sort()
+    ).toEqual([personaCard.id, userCard.id].sort());
+
+    const personaEvent = calendarEventServiceAdapter.create!(
+      db,
+      eventDef,
+      { title: "Digital sync", start_at: "2026-07-18T12:00:00.000Z" },
+      personaCtx
+    );
+    expect(personaEvent.data.user_id).toBe(owner.userId);
+    expect(personaEvent.data.agent_id).toBe("");
+    expect(
+      calendarEventServiceAdapter
+        .list!(db, eventDef, {}, personaCtx)
+        .records.map((r) => r.id)
+    ).toContain(personaEvent.id);
+  });
 });

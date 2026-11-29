@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import type { LeftRailTab } from "@/lib/intelligence-context";
 import type { OpenChatWindow } from "@/lib/chat-windows";
+import type { ProductivityScope } from "@/lib/productivity-scope";
 import { isUserAgentId } from "@/lib/structure-agents";
 
 export type FocusChrome = {
@@ -169,6 +170,13 @@ export const USER_KNOWLEDGE_AGENT_ID = "digital-you";
 /** Digital You and per-user personas open You's calendar, tasks, bank, and vault. */
 export function sharesUserTooling(agentId: string | null | undefined): boolean {
   return isPersonaAgent(agentId);
+}
+
+/** Tasks and Calendar scope for an agent drawer. Personas use You's own store. */
+export function productivityScopeForAgent(agentId: string): ProductivityScope {
+  return sharesUserTooling(agentId)
+    ? { kind: "user" }
+    : { kind: "agent", agentId };
 }
 
 export function displayNameForAgent(

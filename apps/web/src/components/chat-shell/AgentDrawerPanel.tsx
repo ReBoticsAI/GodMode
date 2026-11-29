@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchAiAgent, type AiAgent } from "@/api";
+import { productivityScopeForAgent } from "@/lib/focus-chrome";
 import { AutomationsPanel } from "@/pages/Automations";
 import { BenchmarksPanel } from "@/components/intelligence/BenchmarksPanel";
 import { CalendarBoard } from "@/components/intelligence/calendar/CalendarBoard";
@@ -67,10 +68,12 @@ function AgentProfileLoader({ agentId }: { agentId: string }) {
 /**
  * Agent-owned surfaces in the unified drawer. Every surface receives the
  * selected agent explicitly so it does not depend on the chat panel's active
- * agent while the drawer is open.
+ * agent while the drawer is open. Digital You is the exception for Tasks and
+ * Calendar because the persona shares the signed-in user's productivity store.
  */
 export function AgentDrawerPanel({ agentId }: { agentId: string }) {
   const [section, setSection] = useState<AgentDrawerSection>("tasks");
+  const productivityScope = productivityScopeForAgent(agentId);
 
   return (
     <Tabs
@@ -93,13 +96,13 @@ export function AgentDrawerPanel({ agentId }: { agentId: string }) {
         value="tasks"
         className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
       >
-        <ProjectsBoard scope={{ kind: "agent", agentId }} />
+        <ProjectsBoard scope={productivityScope} />
       </TabsContent>
       <TabsContent
         value="calendar"
         className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
       >
-        <CalendarBoard scope={{ kind: "agent", agentId }} />
+        <CalendarBoard scope={productivityScope} />
       </TabsContent>
       <TabsContent
         value="workflows"
