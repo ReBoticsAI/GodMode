@@ -231,18 +231,18 @@ export function ChatShellDrawer({ className }: { className?: string }) {
           </TabsTrigger>
           {!isVisitor ? (
             <>
-              <TabsTrigger value="context" className="text-xs">
-                Context
-              </TabsTrigger>
               <TabsTrigger
                 value="agent"
                 className="text-xs"
                 disabled={!agentTab}
               >
-                Agent
+                Person / Agent
               </TabsTrigger>
               <TabsTrigger value="canvas" className="text-xs">
                 Canvas
+              </TabsTrigger>
+              <TabsTrigger value="context" className="text-xs">
+                Context
               </TabsTrigger>
             </>
           ) : null}
@@ -272,14 +272,6 @@ export function ChatShellDrawer({ className }: { className?: string }) {
             </div>
           ) : null}
         </TabsContent>
-        {!isVisitor ? (
-          <TabsContent
-            value="context"
-            className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
-          >
-            <ChatContextPanel embedded />
-          </TabsContent>
-        ) : null}
         {!isVisitor ? (
           <TabsContent
             value="agent"
@@ -325,6 +317,14 @@ export function ChatShellDrawer({ className }: { className?: string }) {
             className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
           >
             <ChatCollaborationCanvas embedded />
+          </TabsContent>
+        ) : null}
+        {!isVisitor ? (
+          <TabsContent
+            value="context"
+            className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
+          >
+            <ChatContextPanel embedded />
           </TabsContent>
         ) : null}
       </Tabs>
