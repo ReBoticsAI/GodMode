@@ -2849,7 +2849,7 @@ export function IntelligencePanel({
                 "@container/intel-greeting h-full border-0 px-4",
                 emptyOnboardingStep === "login"
                   ? "gap-5 @min-[32rem]/intel-greeting:gap-6"
-                  : "gap-1"
+                  : "gap-3"
               )}
             >
               {emptyOnboardingStep === "login" ? (
