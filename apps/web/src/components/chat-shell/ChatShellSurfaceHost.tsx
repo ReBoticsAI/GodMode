@@ -159,19 +159,21 @@ export function ChatShellAppBody({
  */
 export function ChatShellSurfaceHost() {
   const { authenticated, user } = useTenant();
-  const { chatTarget, setChatTarget } = useIntelligence();
+  const { chatTarget, dmConversations, setChatTarget } = useIntelligence();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const {
     drawer,
     openAppDrawer,
     openAgentDrawer,
+    openConversationMembersDrawer,
     openDashboardDrawer,
     openPublicResourceDrawer,
   } = useChatShellChrome();
   const canvasApi = useOptionalCollaborationCanvas();
   const prevKind = useRef(drawer?.kind ?? null);
   const suppressDeepLinkSearch = useRef<string | null>(null);
+  const lastMembersConversationId = useRef<string | null>(null);
 
   const clearAppParams = useCallback(() => {
     setSearchParams(
@@ -387,6 +389,34 @@ export function ChatShellSurfaceHost() {
     openSurface,
     searchParams,
     setChatTarget,
+    user,
+  ]);
+
+  // Selecting a channel or DM shows its members in the dynamic drawer tab.
+  // Track the target so tab switches inside the drawer do not reopen it.
+  useEffect(() => {
+    if (!authenticated || !canOpenProductSurface(user)) {
+      lastMembersConversationId.current = null;
+      return;
+    }
+    if (chatTarget.kind !== "conversation") {
+      lastMembersConversationId.current = null;
+      return;
+    }
+    const conversationId = chatTarget.conversationId;
+    if (lastMembersConversationId.current === conversationId) return;
+    lastMembersConversationId.current = conversationId;
+    const conversation = dmConversations.find(
+      (item) => item.id === conversationId
+    );
+    openConversationMembersDrawer(conversationId, {
+      label: conversation?.displayTitle?.trim() || "Members",
+    });
+  }, [
+    authenticated,
+    chatTarget,
+    dmConversations,
+    openConversationMembersDrawer,
     user,
   ]);
 

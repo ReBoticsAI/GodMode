@@ -2194,6 +2194,8 @@ export function IntelligencePanel({
         },
         onToolConfirmRequired: (payload) => {
           builder.onToolConfirmRequired(payload.toolCallId, {
+            name: payload.name,
+            args: payload.args,
             previewDiff: payload.previewDiff,
             previewError: payload.previewError,
           });
@@ -3008,7 +3010,9 @@ export function IntelligencePanel({
                   </div>
                 )}
                 {(() => {
-                  const hasParts = !isDmMode && visibleParts && visibleParts.length > 0;
+                  const hasParts = Boolean(
+                    visibleParts && visibleParts.length > 0
+                  );
                   const showWorking =
                     m.streaming && !hasParts && !m.text;
                   if (showWorking) {

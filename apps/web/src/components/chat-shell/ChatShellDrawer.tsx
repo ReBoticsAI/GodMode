@@ -29,7 +29,7 @@ import {
 } from "./chat-shell-chrome-context";
 import { AgentDrawerSwitcher } from "./AgentDrawerSwitcher";
 import { ChatCollaborationCanvas } from "./ChatCollaborationCanvas";
-import { ChatContextPanel } from "./ChatContextRail";
+import { ConversationMembersPanel } from "./ConversationMembersPanel";
 import {
   ChatShellAppBody,
   openChatShellSurface,
@@ -42,13 +42,13 @@ const AgentDrawerPanel = lazy(() =>
   import("./AgentDrawerPanel").then((m) => ({ default: m.AgentDrawerPanel }))
 );
 
-type DrawerTab = "page" | "context" | "agent" | "canvas";
+type DrawerTab = "page" | "agent" | "canvas";
 
 function occupantTitle(occupant: ShellDrawerOccupant | null): string {
   if (!occupant) return "Workspace";
   switch (occupant.kind) {
-    case "context":
-      return "Context";
+    case "conversation-members":
+      return occupant.label?.trim() || "Members";
     case "canvas":
       return "Canvas";
     case "agent":
@@ -63,8 +63,8 @@ function occupantTitle(occupant: ShellDrawerOccupant | null): string {
 }
 
 /**
- * Single secondary pane. The page/context/canvas tab strip mirrors the Profile
- * area while keeping the original header width controls.
+ * Single secondary pane. The page/person-agent/canvas tab strip mirrors the
+ * Profile area while keeping the original header width controls.
  */
 export function ChatShellDrawer({ className }: { className?: string }) {
   const {
@@ -75,7 +75,6 @@ export function ChatShellDrawer({ className }: { className?: string }) {
     drawerWidthPercent,
     cycleDrawerWidth,
     openPageDrawer,
-    openContextDrawer,
     openAgentDrawer,
     openCanvasDrawer,
     openPublicResourceDrawer,
@@ -111,13 +110,11 @@ export function ChatShellDrawer({ className }: { className?: string }) {
   const pageOccupant = isShellDrawerPage(drawer) ? drawer : pageDrawer;
   const pageTitle = occupantTitle(pageOccupant);
   const activeTab: DrawerTab =
-    drawer.kind === "context"
-      ? "context"
-      : drawer.kind === "agent"
-        ? "agent"
-        : drawer.kind === "canvas"
-          ? "canvas"
-          : "page";
+    drawer.kind === "agent"
+      ? "agent"
+      : drawer.kind === "canvas"
+        ? "canvas"
+        : "page";
   const agentTab =
     drawer.kind === "agent" ? drawer : agentDrawer ?? fallbackAgentTab;
 
@@ -209,8 +206,7 @@ export function ChatShellDrawer({ className }: { className?: string }) {
         value={activeTab}
         onValueChange={(value) => {
           const next = value as DrawerTab;
-          if (next === "context") openContextDrawer();
-          else if (next === "agent") {
+          if (next === "agent") {
             if (agentTab) {
               openAgentDrawer(agentTab.agentId, {
                 label: agentTab.label,
@@ -241,9 +237,6 @@ export function ChatShellDrawer({ className }: { className?: string }) {
               <TabsTrigger value="canvas" className="text-xs">
                 Canvas
               </TabsTrigger>
-              <TabsTrigger value="context" className="text-xs">
-                Context
-              </TabsTrigger>
             </>
           ) : null}
         </TabsList>
@@ -251,6 +244,11 @@ export function ChatShellDrawer({ className }: { className?: string }) {
           value="page"
           className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
         >
+          {pageOccupant.kind === "conversation-members" ? (
+            <ConversationMembersPanel
+              conversationId={pageOccupant.conversationId}
+            />
+          ) : null}
           {pageOccupant.kind === "dashboard" ? (
             <DashboardPanel
               onOpenResource={openResourceById}
@@ -317,14 +315,6 @@ export function ChatShellDrawer({ className }: { className?: string }) {
             className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
           >
             <ChatCollaborationCanvas embedded />
-          </TabsContent>
-        ) : null}
-        {!isVisitor ? (
-          <TabsContent
-            value="context"
-            className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
-          >
-            <ChatContextPanel embedded />
           </TabsContent>
         ) : null}
       </Tabs>

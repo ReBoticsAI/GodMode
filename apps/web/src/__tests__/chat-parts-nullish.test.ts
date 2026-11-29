@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  PartsBuilder,
   displayTodoItems,
   flattenTodosForDisplay,
   mergeTodoItemsWithKanban,
@@ -98,5 +99,28 @@ describe("chat-parts nullish hardening (#471)", () => {
     expect(partsToPlainText(parts)).toContain("- [pending] X");
     expect(partsToPlainText(parts)).toContain("read_file");
     expect(partsToPlainText(parts)).toContain("hi");
+  });
+
+  it("creates an actionable approval card when confirm arrives before its tool call", () => {
+    const builder = new PartsBuilder();
+    builder.onToolConfirmRequired("tool-9", {
+      name: "write_file",
+      args: { path: "AGENTS.md" },
+      previewDiff: "+ hello",
+    });
+
+    const parts = builder.snapshot();
+    expect(parts).toHaveLength(1);
+    expect(parts[0]).toMatchObject({
+      kind: "tool",
+      id: "tool-9",
+      name: "write_file",
+      args: { path: "AGENTS.md" },
+      status: "awaiting_confirm",
+      previewDiff: "+ hello",
+    });
+
+    builder.markToolRunning("tool-9");
+    expect(builder.snapshot()[0]).toMatchObject({ status: "running" });
   });
 });

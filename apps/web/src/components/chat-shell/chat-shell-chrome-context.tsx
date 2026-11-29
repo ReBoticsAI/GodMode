@@ -31,7 +31,7 @@ export type ShellDrawerAgentOccupant = {
 };
 
 export type ShellDrawerOccupant =
-  | { kind: "context" }
+  | { kind: "conversation-members"; conversationId: string; label?: string }
   | { kind: "canvas" }
   | ShellDrawerAgentOccupant
   | { kind: "dashboard" }
@@ -42,11 +42,10 @@ export function isShellDrawerPage(
   occupant: ShellDrawerOccupant | null
 ): occupant is Exclude<
   ShellDrawerOccupant,
-  { kind: "context" } | { kind: "canvas" } | ShellDrawerAgentOccupant
+  { kind: "canvas" } | ShellDrawerAgentOccupant
 > {
   return (
     occupant != null &&
-    occupant.kind !== "context" &&
     occupant.kind !== "canvas" &&
     occupant.kind !== "agent"
   );
@@ -134,15 +133,19 @@ type ChatShellChromeContextValue = {
   toggleDirectory: () => void;
   /** Active secondary surface. Null means chat-only (+ directory when open). */
   drawer: ShellDrawerOccupant | null;
-  /** Last page occupant, restored when leaving Context, Agent, or Canvas tabs. */
+  /** Last page occupant, restored when leaving Person / Agent or Canvas tabs. */
   pageDrawer: ShellDrawerOccupant;
-  /** Last agent shown in the Agent tab, so tab switching keeps its scope. */
+  /** Last agent shown in the Person / Agent tab, so tab switching keeps its scope. */
   agentDrawer: ShellDrawerAgentOccupant | null;
   drawerOpen: boolean;
   drawerWidthPercent: ShellDrawerWidthPercent;
   setDrawerWidthPercent: (percent: ShellDrawerWidthPercent) => void;
   cycleDrawerWidth: () => void;
-  openContextDrawer: () => void;
+  /** Show channel or DM members in the dynamic drawer tab. */
+  openConversationMembersDrawer: (
+    conversationId: string,
+    options?: { label?: string }
+  ) => void;
   openAgentDrawer: (
     agentId: string,
     options?: { label?: string; section?: AgentDrawerSection }
@@ -154,7 +157,7 @@ type ChatShellChromeContextValue = {
     surface: GraphFloatingSurface,
     options?: { transient?: boolean }
   ) => void;
-  /** Restore the last page tab after Context or Canvas was selected. */
+  /** Restore the last page tab after Person / Agent or Canvas was selected. */
   openPageDrawer: (occupant: ShellDrawerOccupant) => void;
   /** Open an existing public marketing page as a read-only shell resource. */
   openPublicResourceDrawer: (resourceId: string) => void;
@@ -216,7 +219,6 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (
       drawer &&
-      drawer.kind !== "context" &&
       drawer.kind !== "agent" &&
       drawer.kind !== "canvas" &&
       !isNotificationsDrawerOccupant(drawer)
@@ -288,11 +290,20 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
 
   // Directory and the right drawer are independent. Opening one never
   // closes the other; the user controls each via its header button.
-  const openContextDrawer = useCallback(() => {
-    interacted.current = true;
-    transientReturn.current = null;
-    setDrawer({ kind: "context" });
-  }, []);
+  const openConversationMembersDrawer = useCallback(
+    (conversationId: string, options?: { label?: string }) => {
+      interacted.current = true;
+      transientReturn.current = null;
+      const next: ShellDrawerOccupant = {
+        kind: "conversation-members",
+        conversationId,
+        ...(options?.label?.trim() ? { label: options.label.trim() } : {}),
+      };
+      setPageDrawer(next);
+      setDrawer(next);
+    },
+    []
+  );
 
   const openAgentDrawer = useCallback(
     (
@@ -395,7 +406,7 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
       drawerWidthPercent,
       setDrawerWidthPercent,
       cycleDrawerWidth,
-      openContextDrawer,
+      openConversationMembersDrawer,
       openAgentDrawer,
       openCanvasDrawer,
       openDashboardDrawer,
@@ -414,7 +425,7 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
       drawerWidthPercent,
       setDrawerWidthPercent,
       cycleDrawerWidth,
-      openContextDrawer,
+      openConversationMembersDrawer,
       openAgentDrawer,
       openCanvasDrawer,
       openDashboardDrawer,
