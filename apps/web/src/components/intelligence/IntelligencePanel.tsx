@@ -169,7 +169,6 @@ import { ActiveWorkPanel } from "./projects/ActiveWorkPanel";
 import { Markdown } from "./Markdown";
 import { ArtifactViewerDialog, artifactViewerHref } from "./ArtifactViewerDialog";
 import { useOptionalChatShellChrome } from "@/components/chat-shell/chat-shell-chrome-context";
-import { useOptionalCollaborationCanvas } from "@/components/chat-shell/collaboration-canvas-context";
 import {
   Sheet,
   SheetContent,
@@ -715,7 +714,6 @@ export function IntelligencePanel({
     shellChrome?.drawer?.kind === "public-resource"
       ? shellChrome.drawer.resourceId
       : null;
-  const collaborationCanvas = useOptionalCollaborationCanvas();
   const [localDirectoryOpen, setLocalDirectoryOpen] = useState(false);
   const directoryOpen = shellChrome?.directoryOpen ?? localDirectoryOpen;
   const setDirectoryOpen =
@@ -2734,12 +2732,8 @@ export function IntelligencePanel({
               onSelectCloudChannel={onDirectorySelectCloudChannel}
               onOpenResource={onOpenPublicResource}
               onCreated={() => void refreshDmConversations()}
-              onOpenDocument={(doc) => {
-                collaborationCanvas?.openCanvas({
-                  kind: "document",
-                  title: doc.title,
-                  body: doc.body,
-                });
+              onOpenDocument={() => {
+                openChatShellSurface({ tab: "write" });
               }}
             />
           </SheetContent>
@@ -2769,12 +2763,8 @@ export function IntelligencePanel({
           onSelectCloudChannel={onDirectorySelectCloudChannel}
           onOpenResource={onOpenPublicResource}
           onCreated={() => void refreshDmConversations()}
-          onOpenDocument={(doc) => {
-            collaborationCanvas?.openCanvas({
-              kind: "document",
-              title: doc.title,
-              body: doc.body,
-            });
+          onOpenDocument={() => {
+            openChatShellSurface({ tab: "write" });
           }}
         />
       ) : null}

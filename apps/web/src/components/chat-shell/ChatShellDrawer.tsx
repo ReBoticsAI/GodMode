@@ -22,6 +22,7 @@ import { ChatContextPanel } from "./ChatContextRail";
 import {
   ChatShellAppBody,
   openChatShellSurface,
+  openDashboardShellSurface,
 } from "./ChatShellSurfaceHost";
 import { DashboardPanel } from "./DashboardPanel";
 import { useCollaborationCanvas } from "./collaboration-canvas-context";
@@ -58,7 +59,6 @@ export function ChatShellDrawer({ className }: { className?: string }) {
     openPageDrawer,
     openContextDrawer,
     openCanvasDrawer,
-    openDashboardDrawer,
     openPublicResourceDrawer,
   } = useChatShellChrome();
   const { closeCanvas } = useCollaborationCanvas();
@@ -93,7 +93,7 @@ export function ChatShellDrawer({ className }: { className?: string }) {
     const target = shellResourceTarget(node);
     if (!target) return;
     if (target.kind === "dashboard") {
-      openDashboardDrawer();
+      openDashboardShellSurface();
     } else if (target.kind === "surface") {
       openChatShellSurface({
         tab: target.surface.tab,

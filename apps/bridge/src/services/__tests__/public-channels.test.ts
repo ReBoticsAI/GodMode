@@ -161,7 +161,8 @@ describe("public-channels", () => {
       )
       .all(INSTALL_LOCAL_SLUG) as Array<{ slug: string }>;
     expect(cloudSlugs).toEqual([]);
-    expect(CLOUD_LOBBY_SLUGS.length).toBe(5);
+    expect(CLOUD_LOBBY_SLUGS.length).toBe(4);
+    expect(CLOUD_LOBBY_SLUGS).not.toContain("thegame");
   });
 
   it("widens member roles CHECK and binds channel agents", () => {

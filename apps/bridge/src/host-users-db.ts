@@ -214,6 +214,48 @@ export function migrateHostUsersDb(db: HostUsersDatabase): void {
   } catch {
     /* optional */
   }
+
+  // #thegame was a built-in lobby channel. Remove its durable hub rows once so
+  // existing SaaS hosts do not keep resurrecting it from stored chat data.
+  const thegameCleanup = db
+    .prepare(`SELECT value FROM host_users_meta WHERE key='remove_thegame_channel_v1'`)
+    .get();
+  if (!thegameCleanup) {
+    db.transaction(() => {
+      db.prepare(
+        `DELETE FROM dm_message_attachments
+          WHERE message_id IN (
+            SELECT id FROM dm_messages
+             WHERE conversation_id IN (
+               SELECT id FROM dm_conversations
+                WHERE kind='public' AND slug='thegame'
+             )
+          )`
+      ).run();
+      db.prepare(
+        `DELETE FROM dm_messages
+          WHERE conversation_id IN (
+            SELECT id FROM dm_conversations
+             WHERE kind='public' AND slug='thegame'
+          )`
+      ).run();
+      db.prepare(
+        `DELETE FROM dm_conversation_members
+          WHERE conversation_id IN (
+            SELECT id FROM dm_conversations
+             WHERE kind='public' AND slug='thegame'
+          )`
+      ).run();
+      db.prepare(
+        `DELETE FROM dm_conversations WHERE kind='public' AND slug='thegame'`
+      ).run();
+      db.prepare(
+        `INSERT INTO host_users_meta (key, value, updated_at)
+         VALUES ('remove_thegame_channel_v1', '1', datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET updated_at=excluded.updated_at`
+      ).run();
+    })();
+  }
 }
 
 function columnNames(db: Database.Database, table: string): string[] {

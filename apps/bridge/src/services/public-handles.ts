@@ -12,7 +12,6 @@ const CLOUD_LOBBY_HANDLE_SLUGS = [
   "dev",
   "roadmap",
   "support",
-  "thegame",
 ] as const;
 const INSTALL_LOCAL_HANDLE = "local";
 

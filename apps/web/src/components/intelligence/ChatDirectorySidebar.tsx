@@ -39,7 +39,10 @@ import {
   useOptionalChatShellChrome,
   type ShellDrawerOccupant,
 } from "@/components/chat-shell/chat-shell-chrome-context";
-import { openChatShellSurface } from "@/components/chat-shell/ChatShellSurfaceHost";
+import {
+  openChatShellSurface,
+  openDashboardShellSurface,
+} from "@/components/chat-shell/ChatShellSurfaceHost";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
@@ -399,7 +402,7 @@ export function ChatDirectorySidebar({
       return;
     }
     if (!shellChrome) return;
-    if (target.kind === "dashboard") shellChrome.openDashboardDrawer();
+    if (target.kind === "dashboard") openDashboardShellSurface();
     if (target.kind === "surface") {
       openChatShellSurface({
         tab: target.surface.tab,

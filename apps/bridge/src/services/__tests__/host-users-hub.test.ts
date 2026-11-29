@@ -44,6 +44,7 @@ import {
   closeHostUsersDbForTests,
   getHostUsersDb,
   HUB_TABLE_COPY_ORDER,
+  migrateHostUsersDb,
   migrateHubTablesFromCore,
 } from "../../host-users-db.js";
 import {
@@ -88,6 +89,51 @@ describe("host Users hub split", () => {
     const listed = listNotificationsForUser("user-1");
     expect(listed.some((n) => n.id === note.id)).toBe(true);
     expect(tableExists(getCloudDb(), "notifications")).toBe(false);
+  });
+
+  it("deletes built-in #thegame channel data during hub migration", () => {
+    const hub = getHostUsersDb();
+    hub.prepare(
+      `INSERT INTO dm_conversations (id, kind, slug, created_by_user_id)
+       VALUES ('thegame-conversation', 'public', 'thegame', 'u1')`
+    ).run();
+    hub.prepare(
+      `INSERT INTO dm_messages (id, conversation_id, sender_user_id, body_text)
+       VALUES ('thegame-message', 'thegame-conversation', 'u1', 'old lobby')`
+    ).run();
+    hub.prepare(
+      `INSERT INTO dm_conversation_members (conversation_id, user_id)
+       VALUES ('thegame-conversation', 'u1')`
+    ).run();
+    hub.prepare(
+      `INSERT INTO dm_message_attachments (id, message_id, kind, label)
+       VALUES ('thegame-attachment', 'thegame-message', 'file', 'old.txt')`
+    ).run();
+    hub
+      .prepare(`DELETE FROM host_users_meta WHERE key='remove_thegame_channel_v1'`)
+      .run();
+
+    migrateHostUsersDb(hub);
+
+    expect(
+      hub
+        .prepare(`SELECT id FROM dm_conversations WHERE slug='thegame'`)
+        .all()
+    ).toEqual([]);
+    expect(hub.prepare(`SELECT id FROM dm_messages`).all()).toEqual([]);
+    expect(
+      hub.prepare(`SELECT conversation_id FROM dm_conversation_members`).all()
+    ).toEqual([]);
+    expect(
+      hub.prepare(`SELECT id FROM dm_message_attachments`).all()
+    ).toEqual([]);
+    expect(
+      hub
+        .prepare(
+          `SELECT value FROM host_users_meta WHERE key='remove_thegame_channel_v1'`
+        )
+        .get()
+    ).toEqual({ value: "1" });
   });
 
   it("copies legacy hub rows from a core handle into Users", () => {

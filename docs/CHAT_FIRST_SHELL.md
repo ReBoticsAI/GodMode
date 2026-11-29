@@ -23,21 +23,22 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   Features, Marketplace, Pricing, Downloads, Security, Contact, Terms,
   Refunds, Privacy, GitHub; feature details under Features, seller
   storefronts under Marketplace). Signed-in sections read **Admin** (admins
-  first), **User ${firstName}** (brain icon), **Platform**, **Marketplace**,
+  first), **${firstName}** (brain icon), **Platform**, **Marketplace**,
   **People**, **Agents**, **Cloud Chat**, and **Local Chat**.
-  **User ${firstName}** holds Dashboard, **Digital ${firstName}** (bot icon),
-  Tasks, Calendar, Vault, Coding, Browser, Bank, and Contacts. The
-  Digital subtree holds Workflows, Hooks, Schedules, Events,
-  Benchmarks, and Knowledge. Real Wiki sits under Intelligence in Platform;
-  Platform ends with Shared immediately above Settings. Marketplace lists the
-  plugins installed in the active workspace. People comes only from active
-  tenant memberships; Contacts under You remain personal and are distinct.
+  **${firstName}** holds Dashboard, **Digital ${firstName}** (bot icon),
+  Tasks, Calendar, Vault, Canvas, and Contacts. Canvas owns **Write**, which
+  opens the Coding workspace file tree. The Digital subtree holds Workflows,
+  Hooks, Schedules, Events, Benchmarks, and Knowledge. Wiki is a top-level
+  Platform row beside Settings, not a child of Intelligence. Marketplace lists
+  the plugins installed in the active workspace. People comes only from active
+  tenant memberships; Contacts under the personal plane remain distinct.
   Cloud Chat and Local Chat hold channels with tree-nested agent children
-  (same slug + robot icon, plus channel-owned Documents). Category titles
-  carry no owner descriptors. Directory grows as owned work accumulates. The
-  tree, agent set, members, and installed plugins are refetched when the
-  active workspace changes, because each workspace has its own structure rows,
-  agents, memberships, and plugin installs.
+  (same slug + robot icon, plus channel-owned Documents). The built-in
+  `#thegame` channel and its bot are removed. Category titles carry no owner
+  descriptors. Directory grows as owned work accumulates. The tree, agent set,
+  members, and installed plugins are refetched when the active workspace
+  changes, because each workspace has its own structure rows, agents,
+  memberships, and plugin installs.
   Every expand/collapse control uses a right-aligned chevron. Profile, the
   chat-window tab strip, Structure, and Support UI are retired; the `#support`
   channel and Support agent remain data.
@@ -46,24 +47,29 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   combines durable hub notifications with a local mirror of every toast, and
   the bell badge counts unread rows from both. Server notification toasts carry
   their row id so they are not counted twice.
-- Boot migrations v40-v47 backfill owners and converge existing workspaces on
+- Boot migrations v40-v48 backfill owners and converge existing workspaces on
   the canonical tree. v45 reapplies the final reshape for tenants that
   recorded v44 early; v46 retires the old Notifications Directory row. v47
-  folds the account vault row into the single Vault row under User.
-- The drawer **Canvas** tab exposes kind tabs for Document, Code, Image, Video,
-  Audio, Browser, Computer, and Terminal, plus tabs opened by chat actions.
+  folds the account vault row into the single Vault row under the personal
+  plane. v48 promotes Wiki, retires the standalone Coding / Browser / Bank and
+  Platform API keys rows, and adds Canvas with Write. No secret data moves.
+- The drawer **Canvas** tab exposes kind tabs for Image, Video, Audio, Browser,
+  Computer, and Terminal. Document and Code are removed; artifacts and code
+  open **Write** instead.
 - The drawer **Canvas → Browser** embeds Browser stage (Playwright). The drawer
   **Canvas → Computer** embeds Computer Use (agent desktop + noVNC when Docker
   is up). The drawer **Canvas → Terminal** embeds the shared PTY terminal.
+  **Write** embeds the Coding workspace directly with its file tree.
 - Wiki in the drawer opens articles in-panel (not a full route). Expand opens a
   closable fullscreen modal.
 - Kernel-owned Directory rows open product surfaces in the same drawer via
-  `ChatShellSurfaceHost`. API keys, Inference supply, Shared, Records, the
-  Agents overview, Workflows, Hooks, Schedules, Events, Benchmarks, and
-  Knowledge are durable rows. `godmode:open-*` events and deep links resolve
-  to those same surfaces. Calendar, Tasks, and Vault are top-level rows under
-  User. Workflows, Hooks, Schedules, and Events open the Automations surface
-  on the matching subtab scoped to the persona agent.
+  `ChatShellSurfaceHost`. Inference supply, Shared, Records, Wiki, the Agents
+  overview, Workflows, Hooks, Schedules, Events, Benchmarks, and Knowledge are
+  durable rows. `godmode:open-*` events and deep links resolve to those same
+  surfaces. Calendar, Tasks, and Vault are top-level rows under the personal
+  plane. Inference API keys live in Vault, not as a Platform Directory row.
+  Workflows, Hooks, Schedules, and Events open the Automations surface on the
+  matching subtab scoped to the persona agent.
 
 ## Visitor shell
 

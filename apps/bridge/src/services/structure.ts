@@ -891,40 +891,28 @@ export function seedShellResources(db: AppDatabase): void {
       sortOrder: 4,
     },
     {
-      id: "you-coding",
+      id: "you-canvas",
       parentId: "you",
-      label: "Coding",
-      icon: "code",
-      segment: "coding",
-      kind: "coding",
+      label: "Canvas",
+      icon: "layers",
+      segment: "canvas",
+      kind: "canvas",
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
       sortOrder: 5,
     },
     {
-      id: "you-browser",
-      parentId: "you",
-      label: "Browser",
-      icon: "globe",
-      segment: "browser",
-      kind: "browser",
+      id: "you-write",
+      parentId: "you-canvas",
+      label: "Write",
+      icon: "code",
+      segment: "write",
+      kind: "write",
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 6,
-    },
-    {
-      id: "you-bank",
-      parentId: "you",
-      label: "Bank",
-      icon: "banknote",
-      segment: "bank",
-      kind: "bank",
-      ownerKind: "person",
-      ownerId: "self",
-      builtIn: 1,
-      sortOrder: 7,
+      sortOrder: 0,
     },
     {
       id: "you-contacts",
@@ -936,7 +924,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 8,
+      sortOrder: 6,
     },
     {
       id: "platform-intelligence",
@@ -953,24 +941,11 @@ export function seedShellResources(db: AppDatabase): void {
     },
     {
       id: "platform-wiki",
-      parentId: "platform-intelligence",
+      parentId: "platform",
       label: "Wiki",
       icon: "book-open",
       segment: "wiki",
       kind: "wiki",
-      agentId: "intelligence",
-      ownerKind: "agent",
-      ownerId: "intelligence",
-      builtIn: 1,
-      sortOrder: 0,
-    },
-    {
-      id: "platform-api-keys",
-      parentId: "platform",
-      label: "API keys",
-      icon: "key",
-      segment: "api-keys",
-      kind: "api-keys",
       agentId: "intelligence",
       ownerKind: "agent",
       ownerId: "intelligence",
@@ -1102,16 +1077,103 @@ export function migrateVaultSurfaceConsolidation(db: AppDatabase): void {
   db.prepare(
     `UPDATE structure_nodes
         SET sort_order=CASE id
-          WHEN 'platform-api-keys' THEN 1
+          WHEN 'platform-wiki' THEN 1
           WHEN 'platform-records' THEN 2
           WHEN 'platform-shared' THEN 3
           WHEN 'platform-settings' THEN 4
           ELSE sort_order
         END
       WHERE built_in=1 AND id IN (
-        'platform-api-keys','platform-records','platform-shared','platform-settings'
+        'platform-wiki','platform-records','platform-shared','platform-settings'
       )`
   ).run();
+  reorderShellResources(db);
+}
+
+/**
+ * Directory tree reshape: the personal plane is titled by first name, Canvas
+ * owns Write, standalone Coding / Browser / Bank and Platform API keys rows are
+ * retired, and Wiki becomes a top-level Platform row beside Settings.
+ * Inference credentials remain in Vault, so no secret data moves here.
+ */
+export function migrateChatFirstShellTreeV48(db: AppDatabase): void {
+  seedShellResources(db);
+
+  upsertNode(db, {
+    id: "you-canvas",
+    parentId: "you",
+    label: "Canvas",
+    icon: "layers",
+    segment: "canvas",
+    kind: "canvas",
+    rightSidebar: null,
+    sortOrder: 5,
+    ownerKind: "person",
+    ownerId: "self",
+  });
+  upsertNode(db, {
+    id: "you-write",
+    parentId: "you-canvas",
+    label: "Write",
+    icon: "code",
+    segment: "write",
+    kind: "write",
+    rightSidebar: null,
+    sortOrder: 0,
+    ownerKind: "person",
+    ownerId: "self",
+  });
+
+  // Keep user-created children attached to a live parent before deleting rows.
+  db.prepare(
+    `UPDATE structure_nodes SET parent_id='you-canvas' WHERE parent_id='you-coding'`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes SET parent_id='you' WHERE parent_id IN ('you-browser','you-bank')`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes SET parent_id='you-personal-vault' WHERE parent_id='platform-api-keys'`
+  ).run();
+
+  db.prepare(
+    `UPDATE structure_nodes
+        SET parent_id='platform', sort_order=1
+      WHERE id='platform-wiki' AND built_in=1`
+  ).run();
+
+  db.prepare(
+    `DELETE FROM structure_nodes
+      WHERE built_in=1 AND id IN (
+        'you-coding','you-browser','you-bank','platform-api-keys'
+      )`
+  ).run();
+
+  db.prepare(
+    `UPDATE structure_nodes
+        SET sort_order=CASE id
+          WHEN 'you-dashboard' THEN 0
+          WHEN 'you-digital' THEN 1
+          WHEN 'you-tasks' THEN 2
+          WHEN 'you-calendar' THEN 3
+          WHEN 'you-personal-vault' THEN 4
+          WHEN 'you-canvas' THEN 5
+          WHEN 'you-contacts' THEN 6
+          WHEN 'you-write' THEN 0
+          WHEN 'platform-intelligence' THEN 0
+          WHEN 'platform-wiki' THEN 1
+          WHEN 'platform-records' THEN 2
+          WHEN 'platform-shared' THEN 3
+          WHEN 'platform-settings' THEN 4
+          ELSE sort_order
+        END
+      WHERE built_in=1 AND id IN (
+        'you-dashboard','you-digital','you-tasks','you-calendar',
+        'you-personal-vault','you-canvas','you-contacts','you-write',
+        'platform-intelligence','platform-wiki','platform-records',
+        'platform-shared','platform-settings'
+      )`
+  ).run();
+
   reorderShellResources(db);
 }
 
@@ -1151,7 +1213,7 @@ export function migrateShellResourceSurfaces(db: AppDatabase): void {
 
   db.prepare(
     `UPDATE structure_nodes
-        SET parent_id='platform-intelligence', sort_order=0
+        SET parent_id='platform', sort_order=1
       WHERE id='platform-wiki' AND built_in=1`
   ).run();
 
@@ -1163,10 +1225,9 @@ export function migrateShellResourceSurfaces(db: AppDatabase): void {
           WHEN 'you-tasks' THEN 2
           WHEN 'you-calendar' THEN 3
           WHEN 'you-personal-vault' THEN 4
-          WHEN 'you-coding' THEN 5
-          WHEN 'you-browser' THEN 6
-          WHEN 'you-bank' THEN 7
-          WHEN 'you-contacts' THEN 8
+          WHEN 'you-canvas' THEN 5
+          WHEN 'you-contacts' THEN 6
+          WHEN 'you-write' THEN 0
           WHEN 'you-digital-workflows' THEN 0
           WHEN 'you-digital-hooks' THEN 1
           WHEN 'you-digital-schedules' THEN 2
@@ -1178,7 +1239,7 @@ export function migrateShellResourceSurfaces(db: AppDatabase): void {
           WHEN 'admin-inference' THEN 2
           WHEN 'agents-overview' THEN 0
           WHEN 'platform-intelligence' THEN 0
-          WHEN 'platform-api-keys' THEN 1
+          WHEN 'platform-wiki' THEN 1
           WHEN 'platform-records' THEN 2
           WHEN 'platform-shared' THEN 3
           WHEN 'platform-settings' THEN 4
@@ -1186,13 +1247,13 @@ export function migrateShellResourceSurfaces(db: AppDatabase): void {
         END
       WHERE built_in=1 AND id IN (
         'you-dashboard','you-digital','you-tasks','you-calendar',
-        'you-personal-vault','you-coding','you-browser','you-bank',
-        'you-contacts','you-digital-workflows',
+        'you-personal-vault','you-canvas','you-contacts','you-write',
+        'you-digital-workflows',
         'you-digital-hooks','you-digital-schedules','you-digital-events',
         'you-digital-benchmarks','you-digital-knowledge',
         'admin-users','admin-releases','admin-inference','agents-overview',
         'platform-intelligence','platform-wiki',
-        'platform-api-keys','platform-records','platform-shared','platform-settings'
+        'platform-records','platform-shared','platform-settings'
       )`
   ).run();
   reorderShellResources(db);

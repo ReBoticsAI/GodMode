@@ -52,8 +52,12 @@ export function rowToAgent(row: AiAgentRecord): AiAgent {
   };
 }
 
-/** Legacy contractor agents superseded by Intelligence coding harness parity. */
-export const DEPRECATED_BUILTIN_AGENT_IDS = ["cursor", "pi"] as const;
+/** Retired contractor agents and the removed #thegame channel bot. */
+export const DEPRECATED_BUILTIN_AGENT_IDS = [
+  "cursor",
+  "pi",
+  "channel-thegame",
+] as const;
 
 const DEPRECATED_AGENT_ID_SET = new Set<string>(DEPRECATED_BUILTIN_AGENT_IDS);
 
@@ -448,8 +452,7 @@ const DEPRECATED_AGENT_REASSIGN_SQL = [
 ] as const;
 
 /**
- * Idempotent: remove legacy Cursor/Pi contractor agents now that Intelligence
- * implements the coding harness natively.
+ * Idempotent: remove retired contractor agents and the #thegame channel bot.
  */
 export function removeDeprecatedBuiltinAgents(db: AppDatabase): void {
   for (const id of DEPRECATED_BUILTIN_AGENT_IDS) {

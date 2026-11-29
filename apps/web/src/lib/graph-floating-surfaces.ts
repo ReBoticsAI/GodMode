@@ -39,6 +39,14 @@ export type ShellSurfaceDetail = {
   tab?: string | null;
 };
 
+/** Old ids still arrive through deep links, Graph CTAs, and guide actions. */
+const LEGACY_SURFACE_TAB_ALIASES: Record<string, string> = {
+  coding: "write",
+};
+const LEGACY_SURFACE_EVENT_ALIASES: Record<string, string> = {
+  "godmode:open-coding": "godmode:open-write",
+};
+
 export type GraphFloatingSurface = {
   /** Shell surface id. Formerly the Graph Information panel tab id. */
   tab: string;
@@ -56,6 +64,9 @@ export type GraphFloatingSurface = {
 
 /** Event used by the header bell and notification toasts to open the drawer. */
 export const NOTIFICATIONS_SURFACE_EVENT = "godmode:open-notifications" as const;
+
+/** Dashboard is a drawer occupant, but still needs deep-link params cleared. */
+export const DASHBOARD_SURFACE_EVENT = "godmode:open-dashboard" as const;
 
 /** Kernel-backed shell surfaces opened from Directory rows and deep links. */
 export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
@@ -172,11 +183,11 @@ export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
     authLabel: "Knowledge",
   },
   {
-    tab: "coding",
+    tab: "write",
     nodeId: "hub:coding",
-    event: "godmode:open-coding",
+    event: "godmode:open-write",
     path: CODING_PATH,
-    authLabel: "Coding",
+    authLabel: "Write",
   },
   {
     tab: "browser",
@@ -268,13 +279,15 @@ export function floatingSurfaceForPath(
 export function floatingSurfaceForTab(
   tab: string
 ): GraphFloatingSurface | undefined {
-  return GRAPH_FLOATING_SURFACES.find((s) => s.tab === tab);
+  const canonical = LEGACY_SURFACE_TAB_ALIASES[tab] ?? tab;
+  return GRAPH_FLOATING_SURFACES.find((s) => s.tab === canonical);
 }
 
 export function floatingSurfaceForEvent(
   event: string
 ): GraphFloatingSurface | undefined {
-  return GRAPH_FLOATING_SURFACES.find((s) => s.event === event);
+  const canonical = LEGACY_SURFACE_EVENT_ALIASES[event] ?? event;
+  return GRAPH_FLOATING_SURFACES.find((s) => s.event === canonical);
 }
 
 /** Resolve a floating surface from tab, index path, or godmode:open-* event. */

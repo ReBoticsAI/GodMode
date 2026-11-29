@@ -101,7 +101,7 @@ export function focusChromeForLeftTab(
     case "structure":
       return { label: "Structure", accent: "#60a5fa", Icon: LayersIcon };
     case "coding":
-      return { label: "Coding", accent: "#38bdf8", Icon: CodeIcon };
+      return { label: "Write", accent: "#38bdf8", Icon: CodeIcon };
     case "browser":
       return { label: "Browser", accent: "#22d3ee", Icon: GlobeIcon };
     case "releases":

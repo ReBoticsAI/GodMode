@@ -9,7 +9,7 @@ summary: "Your twin inside GodMode: shown as Digital <firstName>. Chat plus a Di
 
 ![digital-you in GodMode](/features/digital-you.png)
 
-**Digital You** is your twin inside GodMode. In the Directory it appears under **User <firstName>** as **Digital <firstName>** (for example Digital Dane), with a bot icon. That row opens chat with the persona agent (`user-{id}`).
+**Digital You** is your twin inside GodMode. In the Directory it appears under **<firstName>** as **Digital <firstName>** (for example Digital Dane), with a bot icon. That row opens chat with the persona agent (`user-{id}`).
 
 **Workflows**, **Hooks**, **Schedules**, **Events**, **Benchmarks**, and **Knowledge** live in that row’s Directory subtree and open in the unified drawer. Personal **Tasks**, **Calendar**, and **Vault** sit beside the Digital row under User. The twin uses the same **user-owned** Calendars and Tasks SoR as the human (`sharesUserTooling`). There is no parallel agent calendar to migrate. The old chat Profile tab strip is retired.
 
@@ -19,7 +19,7 @@ Stand-in quality **compounds with use**: Reflection, profile and saved memories 
 
 ## Where to open
 
-Directory → **User <firstName>** → **Digital <firstName>** (chat). Expand that row for Workflows / Hooks / Schedules / Events / Benchmarks / Knowledge. Tasks and Calendar are sibling rows under User.
+Directory → **<firstName>** → **Digital <firstName>** (chat). Expand that row for Workflows / Hooks / Schedules / Events / Benchmarks / Knowledge. Tasks and Calendar are sibling rows on the personal plane.
 
 ## Agent notes
 

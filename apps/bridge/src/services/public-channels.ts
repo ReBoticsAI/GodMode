@@ -32,7 +32,6 @@ export const CLOUD_LOBBY_SLUGS = [
   "dev",
   "roadmap",
   "support",
-  "thegame",
 ] as const;
 
 /** @deprecated Prefer CLOUD_LOBBY_SLUGS. */
@@ -493,8 +492,7 @@ export function listCloudLobbyChannels(db: CoreDatabase): PublicChannelView[] {
          WHEN 'dev' THEN 1
          WHEN 'roadmap' THEN 2
          WHEN 'support' THEN 3
-         WHEN 'thegame' THEN 4
-         ELSE 50
+          ELSE 50
        END`
     )
     .all(...CLOUD_LOBBY_SLUGS) as Array<

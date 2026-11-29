@@ -130,7 +130,7 @@ function titleForRoot(
   opts: BuildShellResourceGroupsOptions
 ): { title: string } {
   if (root.ownerKind === "person") {
-    return { title: opts.homeLabel ? `User ${opts.homeLabel}` : "You" };
+    return { title: opts.homeLabel || root.label };
   }
   if (root.ownerKind === "system" && root.ownerId === "admin") {
     return { title: "Admin" };

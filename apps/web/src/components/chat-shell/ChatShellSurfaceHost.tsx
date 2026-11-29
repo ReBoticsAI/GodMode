@@ -7,6 +7,7 @@ import { BenchmarksPanel } from "@/components/intelligence/BenchmarksPanel";
 import { CalendarBoard } from "@/components/intelligence/calendar/CalendarBoard";
 import { KnowledgePanel } from "@/pages/intelligence-flow/KnowledgePanel";
 import {
+  DASHBOARD_SURFACE_EVENT,
   GRAPH_FLOATING_SURFACES,
   resolveFloatingSurface,
   type GraphFloatingSurface,
@@ -94,9 +95,9 @@ function SurfaceBody({
       return <BenchmarksPanel />;
     case "knowledge":
       return <KnowledgePanel agentId={personaAgentId ?? undefined} />;
-    case "coding":
+    case "write":
       return (
-        <Suspense fallback={<SurfaceFallback label="Coding" />}>
+        <Suspense fallback={<SurfaceFallback label="Write" />}>
           <CodingWorkspacePage embedded />
         </Suspense>
       );
@@ -169,6 +170,7 @@ export function ChatShellSurfaceHost() {
   } = useChatShellChrome();
   const canvasApi = useOptionalCollaborationCanvas();
   const prevKind = useRef(drawer?.kind ?? null);
+  const suppressDeepLinkSearch = useRef<string | null>(null);
 
   const clearAppParams = useCallback(() => {
     setSearchParams(
@@ -223,17 +225,19 @@ export function ChatShellSurfaceHost() {
         if (detailTab) params.set("tab", detailTab);
       }
 
+      const nextSearch = params.toString();
+      suppressDeepLinkSearch.current = nextSearch;
       const path = window.location.pathname;
       const onHome = path === HOME_PATH || path === "/";
       if (!onHome) {
         navigate(
           {
             pathname: HOME_PATH,
-            search: params.toString() ? `?${params}` : "",
+            search: nextSearch ? `?${nextSearch}` : "",
           },
           { replace: path === next.path }
         );
-      } else if (params.toString() !== searchParams.toString()) {
+      } else if (nextSearch !== searchParams.toString()) {
         setSearchParams(params, { replace: true });
       }
 
@@ -249,22 +253,66 @@ export function ChatShellSurfaceHost() {
     ]
   );
 
+  const openDashboardSurface = useCallback(() => {
+    if (!authenticated || !canOpenProductSurface(user)) {
+      toast.message("Sign in to open Dashboard");
+      navigate("/?auth=1");
+      return;
+    }
+    const params = new URLSearchParams(searchParams);
+    for (const key of [
+      "vault",
+      "sub",
+      "tab",
+      "resource",
+      "page",
+      "agent",
+    ]) {
+      params.delete(key);
+    }
+    const nextSearch = params.toString();
+    const path = window.location.pathname;
+    const onHome = path === HOME_PATH || path === "/";
+    suppressDeepLinkSearch.current = onHome ? nextSearch : "";
+    if (!onHome) {
+      navigate({ pathname: HOME_PATH, search: "" }, { replace: true });
+    } else if (nextSearch !== searchParams.toString()) {
+      setSearchParams(params, { replace: true });
+    }
+    openDashboardDrawer();
+  }, [
+    authenticated,
+    navigate,
+    openDashboardDrawer,
+    searchParams,
+    setSearchParams,
+    user,
+  ]);
+
   useEffect(() => {
     const handlers: Array<{ event: string; fn: EventListener }> = [];
-    for (const entry of GRAPH_FLOATING_SURFACES) {
+    const events = [
+      ...GRAPH_FLOATING_SURFACES.map((s) => s.event),
+      "godmode:open-coding",
+    ];
+    for (const event of events) {
+      const entry = resolveFloatingSurface({ event });
+      if (!entry) continue;
       const fn: EventListener = (ev) => {
         const detail = (ev as CustomEvent<ShellSurfaceDetail>).detail;
         openSurface(entry, detail);
       };
-      window.addEventListener(entry.event, fn);
-      handlers.push({ event: entry.event, fn });
+      window.addEventListener(event, fn);
+      handlers.push({ event, fn });
     }
+    window.addEventListener(DASHBOARD_SURFACE_EVENT, openDashboardSurface);
     return () => {
       for (const h of handlers) {
         window.removeEventListener(h.event, h.fn);
       }
+      window.removeEventListener(DASHBOARD_SURFACE_EVENT, openDashboardSurface);
     };
-  }, [openSurface]);
+  }, [openDashboardSurface, openSurface]);
 
   useEffect(() => {
     if (drawer?.kind === "app") return;
@@ -282,6 +330,13 @@ export function ChatShellSurfaceHost() {
   }, [drawer?.kind, openSurface, searchParams]);
 
   useEffect(() => {
+    const expectedSearch = suppressDeepLinkSearch.current;
+    if (expectedSearch !== null) {
+      if (searchParams.toString() === expectedSearch) {
+        suppressDeepLinkSearch.current = null;
+      }
+      return;
+    }
     if (searchParams.has("vault")) return;
     const deepLink = resolveShellDeepLink(searchParams);
     if (!deepLink) return;
@@ -361,5 +416,11 @@ export function openChatShellSurface(input: {
   window.dispatchEvent(
     new CustomEvent(surface.event, { detail: input.detail ?? {} })
   );
+  return true;
+}
+
+/** Open Dashboard through the same deep-link reset used by product surfaces. */
+export function openDashboardShellSurface(): boolean {
+  window.dispatchEvent(new CustomEvent(DASHBOARD_SURFACE_EVENT));
   return true;
 }

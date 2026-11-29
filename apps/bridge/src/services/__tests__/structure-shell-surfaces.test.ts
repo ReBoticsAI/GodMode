@@ -5,9 +5,10 @@ import { migrateTenantDb } from "../../db.js";
 const EXPECTED_IDS = [
   "agents-overview",
   "admin-inference",
-  "platform-api-keys",
   "platform-shared",
   "platform-records",
+  "you-canvas",
+  "you-write",
   "you-digital",
   "you-digital-workflows",
   "you-digital-hooks",
@@ -23,20 +24,30 @@ const RETIRED_IDS = [
   "platform-structure",
   "you-notifications",
   "platform-vault",
+  "you-coding",
+  "you-browser",
+  "you-bank",
+  "platform-api-keys",
 ];
 
-describe("shell resource surfaces (#873)", () => {
-  it("seeds durable product rows through boot migration v44", () => {
+function migrationName(db: Database.Database, version: number): string | undefined {
+  return (
+    db
+      .prepare("SELECT name FROM schema_version WHERE version = ?")
+      .get(version) as { name: string } | undefined
+  )?.name;
+}
+
+describe("chat-first shell resource tree (#875)", () => {
+  it("seeds durable owner rows through boot migration v48", () => {
     const db = new Database(":memory:");
     migrateTenantDb(db);
 
-    expect(
-      (
-        db
-          .prepare("SELECT name FROM schema_version WHERE version = 44")
-          .get() as { name: string } | undefined
-      )?.name
-    ).toBe("shell_resource_surfaces_v1");
+    expect(migrationName(db, 44)).toBe("shell_resource_surfaces_v1");
+    expect(migrationName(db, 45)).toBe("shell_resource_surfaces_final_v1");
+    expect(migrationName(db, 46)).toBe("shell_notifications_header_v1");
+    expect(migrationName(db, 47)).toBe("vault_surface_consolidation_v1");
+    expect(migrationName(db, 48)).toBe("chat_first_shell_tree_v1");
 
     const rows = db
       .prepare(
@@ -71,9 +82,22 @@ describe("shell resource surfaces (#873)", () => {
     });
 
     const wiki = db
-      .prepare(`SELECT parent_id FROM structure_nodes WHERE id='platform-wiki'`)
-      .get() as { parent_id: string };
-    expect(wiki.parent_id).toBe("platform-intelligence");
+      .prepare(`SELECT parent_id, sort_order FROM structure_nodes WHERE id='platform-wiki'`)
+      .get() as { parent_id: string; sort_order: number };
+    expect(wiki.parent_id).toBe("platform");
+    expect(wiki.sort_order).toBe(1);
+
+    const canvas = db
+      .prepare(`SELECT parent_id, sort_order FROM structure_nodes WHERE id='you-canvas'`)
+      .get() as { parent_id: string; sort_order: number };
+    expect(canvas.parent_id).toBe("you");
+    expect(canvas.sort_order).toBe(5);
+
+    const write = db
+      .prepare(`SELECT parent_id, kind FROM structure_nodes WHERE id='you-write'`)
+      .get() as { parent_id: string; kind: string };
+    expect(write.parent_id).toBe("you-canvas");
+    expect(write.kind).toBe("write");
 
     const retired = db
       .prepare(
@@ -81,30 +105,6 @@ describe("shell resource surfaces (#873)", () => {
       )
       .all(...RETIRED_IDS) as Array<{ id: string }>;
     expect(retired).toEqual([]);
-
-    expect(
-      (
-        db
-          .prepare("SELECT name FROM schema_version WHERE version = 45")
-          .get() as { name: string } | undefined
-      )?.name
-    ).toBe("shell_resource_surfaces_final_v1");
-
-    expect(
-      (
-        db
-          .prepare("SELECT name FROM schema_version WHERE version = 46")
-          .get() as { name: string } | undefined
-      )?.name
-    ).toBe("shell_notifications_header_v1");
-
-    expect(
-      (
-        db
-          .prepare("SELECT name FROM schema_version WHERE version = 47")
-          .get() as { name: string } | undefined
-      )?.name
-    ).toBe("vault_surface_consolidation_v1");
 
     const vault = db
       .prepare(`SELECT label, sort_order FROM structure_nodes WHERE id='you-personal-vault'`)
@@ -115,61 +115,62 @@ describe("shell resource surfaces (#873)", () => {
     const contacts = db
       .prepare(`SELECT sort_order FROM structure_nodes WHERE id='you-contacts'`)
       .get() as { sort_order: number };
-    expect(contacts.sort_order).toBe(8);
+    expect(contacts.sort_order).toBe(6);
   });
 
-  it("reapplies the final reshape for tenants that recorded v44 early", () => {
+  it("reapplies the final reshape for tenants that recorded later migrations early", () => {
     const db = new Database(":memory:");
     migrateTenantDb(db);
 
-    db.prepare("DELETE FROM schema_version WHERE version = 45").run();
-    db.prepare("DELETE FROM schema_version WHERE version = 46").run();
-    db.prepare("DELETE FROM schema_version WHERE version = 47").run();
+    for (const version of [45, 46, 47, 48]) {
+      db.prepare("DELETE FROM schema_version WHERE version = ?").run(version);
+    }
+    const insert = (id: string, parentId: string, kind: string, builtIn: number) =>
+      db
+        .prepare(
+          `INSERT INTO structure_nodes
+             (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
+           VALUES (?, ?, ?, 'folder', ?, ?, 'person', 'self', ?, 0)`
+        )
+        .run(id, parentId, id, id, kind, builtIn);
+
+    insert("you-profile", "you", "system", 1);
+    insert("you-notifications", "you", "notifications", 1);
+    insert("you-coding", "you", "coding", 1);
+    insert("custom-coding-note", "you-coding", "placeholder", 0);
+    insert("you-browser", "you", "browser", 1);
+    insert("you-bank", "you", "bank", 1);
     db.prepare(
       `INSERT INTO structure_nodes
          (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
-       VALUES ('you-profile', 'you', 'Profile', 'user', 'you-profile', 'system', 'person', 'self', 1, 1)`
+       VALUES ('platform-vault', 'platform', 'Platform Vault', 'vault', 'vault',
+               'platform-vault', 'agent', 'intelligence', 1, 2)`
     ).run();
     db.prepare(
       `INSERT INTO structure_nodes
          (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
-       VALUES ('you-notifications', 'you', 'Notifications', 'bell', 'notifications', 'notifications', 'person', 'self', 1, 8)`
+       VALUES ('custom-vault-note', 'platform-vault', 'Vault notes', 'file', 'vault-notes',
+               'placeholder', 'agent', 'intelligence', 0, 0)`
     ).run();
+    insert("platform-structure", "platform", "system", 1);
+    insert("platform-support", "platform", "system", 1);
     db.prepare(
       `INSERT INTO structure_nodes
          (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
-       VALUES ('platform-vault', 'platform', 'Platform Vault', 'vault', 'vault', 'platform-vault', 'agent', 'intelligence', 1, 2)`
+       VALUES ('platform-api-keys', 'platform', 'API keys', 'key', 'api-keys',
+               'api-keys', 'agent', 'intelligence', 1, 1)`
     ).run();
+    insert("custom-api-note", "platform-api-keys", "placeholder", 0);
     db.prepare(
-      `INSERT INTO structure_nodes
-         (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
-       VALUES ('custom-vault-note', 'platform-vault', 'Vault notes', 'file', 'vault-notes', 'placeholder', 'agent', 'intelligence', 0, 0)`
-    ).run();
-    db.prepare(
-      `INSERT INTO structure_nodes
-         (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
-       VALUES ('platform-structure', 'platform', 'Structure', 'workflow', 'platform-structure', 'system', 'agent', 'intelligence', 1, 8)`
-    ).run();
-    db.prepare(
-      `INSERT INTO structure_nodes
-         (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
-       VALUES ('platform-support', 'platform', 'Support', 'life-buoy', 'platform-support', 'system', 'agent', 'intelligence', 1, 6)`
-    ).run();
-    db.prepare(
-      `UPDATE structure_nodes SET parent_id='you-profile' WHERE id IN ('you-tasks','you-calendar','you-personal-vault','you-coding','you-browser')`
+      `UPDATE structure_nodes SET parent_id='you-profile'
+        WHERE id IN ('you-tasks','you-calendar','you-personal-vault','you-coding','you-browser')`
     ).run();
     db.prepare(
       `UPDATE structure_nodes SET parent_id='platform-structure' WHERE id='platform-wiki'`
     ).run();
-    db.prepare(
-      `UPDATE structure_nodes SET label='Cloud' WHERE id='cloud'`
-    ).run();
-    db.prepare(
-      `UPDATE structure_nodes SET label='This install' WHERE id='install'`
-    ).run();
-    db.prepare(
-      `UPDATE structure_nodes SET icon='user' WHERE id='you'`
-    ).run();
+    db.prepare(`UPDATE structure_nodes SET label='Cloud' WHERE id='cloud'`).run();
+    db.prepare(`UPDATE structure_nodes SET label='This install' WHERE id='install'`).run();
+    db.prepare(`UPDATE structure_nodes SET icon='user' WHERE id='you'`).run();
     db.prepare(
       `INSERT INTO structure_nodes
          (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
@@ -195,7 +196,7 @@ describe("shell resource surfaces (#873)", () => {
     ).toBe("brain");
     expect(
       (db.prepare(`SELECT parent_id FROM structure_nodes WHERE id='platform-wiki'`).get() as { parent_id: string }).parent_id
-    ).toBe("platform-intelligence");
+    ).toBe("platform");
     expect(
       (db.prepare(`SELECT parent_id FROM structure_nodes WHERE id='trading'`).get() as { parent_id: string }).parent_id
     ).toBe("you");
@@ -204,12 +205,18 @@ describe("shell resource surfaces (#873)", () => {
     ).toBe("you");
     expect(
       (db.prepare(`SELECT sort_order FROM structure_nodes WHERE id='you-contacts'`).get() as { sort_order: number }).sort_order
-    ).toBe(8);
+    ).toBe(6);
     expect(
       (db.prepare(`SELECT label FROM structure_nodes WHERE id='you-personal-vault'`).get() as { label: string }).label
     ).toBe("Vault");
     expect(
       (db.prepare(`SELECT parent_id FROM structure_nodes WHERE id='custom-vault-note'`).get() as { parent_id: string }).parent_id
+    ).toBe("you-personal-vault");
+    expect(
+      (db.prepare(`SELECT parent_id FROM structure_nodes WHERE id='custom-coding-note'`).get() as { parent_id: string }).parent_id
+    ).toBe("you-canvas");
+    expect(
+      (db.prepare(`SELECT parent_id FROM structure_nodes WHERE id='custom-api-note'`).get() as { parent_id: string }).parent_id
     ).toBe("you-personal-vault");
     expect(
       (db.prepare(`SELECT sort_order FROM structure_nodes WHERE id='platform-settings'`).get() as { sort_order: number }).sort_order

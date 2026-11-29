@@ -3,7 +3,7 @@ slug: dms-and-channels
 title: "DMs and channels"
 section: "Platform and agents"
 location: "Chat shell → Directory"
-summary: "Discord-style Directory: User <firstName>, Platform Intelligence, Cloud Chat / Local Chat lobbies with nested channel agents, People from workspace memberships."
+summary: "Discord-style Directory: the personal plane named for the signed-in user, Platform with top-level Wiki, Cloud Chat / Local Chat lobbies with nested channel agents, People from workspace memberships."
 ---
 # DMs and channels
 
@@ -11,12 +11,12 @@ summary: "Discord-style Directory: User <firstName>, Platform Intelligence, Clou
 
 The chat shell uses a Discord-style Directory with these planes:
 
-1. **User <firstName>** — Dashboard, **Digital <firstName>** (persona twin chat plus Workflows / Hooks / Schedules / Events / Benchmarks / Knowledge), Tasks, Calendar, Vault, Coding, Browser, Bank, and Contacts. Notifications open from the header bell.
-2. **Platform** — **Intelligence**, with real Wiki as its child, plus platform pages.
-3. **Cloud Chat** — Shared public channels on GodMode Cloud: `#general`, `#dev`, `#roadmap`, `#support`, `#thegame`. Each channel nests its built-in agent as a tree child with the same slug and a robot icon.
-4. **Local Chat** — Per-machine public room `#local`, with nested `local` agent (robot icon).
-5. **People** — Active members of the current workspace only. Directional contacts live under User → Contacts and are not People.
-6. **Agents** — Specialized and coding agents you create (not Intelligence, not the persona, not channel bots).
+1. **<firstName>** (personal plane). Dashboard, **Digital <firstName>** (persona twin chat plus Workflows / Hooks / Schedules / Events / Benchmarks / Knowledge), Tasks, Calendar, Vault, Canvas with Write, and Contacts. Notifications open from the header bell.
+2. **Platform**. **Intelligence**, top-level **Wiki** beside Settings, and the remaining platform pages.
+3. **Cloud Chat**. Shared public channels on GodMode Cloud: `#general`, `#dev`, `#roadmap`, and `#support`. Each channel nests its built-in agent as a tree child with the same slug and a robot icon. The old `#thegame` channel and its bot are deleted.
+4. **Local Chat**. Per-machine public room `#local`, with nested `local` agent (robot icon).
+5. **People**. Active members of the current workspace only. Directional contacts live under the personal plane's Contacts row and are not People.
+6. **Agents**. Specialized and coding agents you create (not Intelligence, not the persona, not channel bots).
 
 Channel agents live under their channel row (`@slug`), not in **Agents**.
 

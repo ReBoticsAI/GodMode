@@ -1,6 +1,4 @@
 import {
-  CodeIcon,
-  FileTextIcon,
   GlobeIcon,
   ImageIcon,
   MonitorIcon,
@@ -19,7 +17,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
-import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { lazy, Suspense } from "react";
 import {
@@ -40,21 +37,9 @@ const CodingTerminalPanel = lazy(() =>
 const KINDS: Array<{
   id: CollaborationCanvasKind;
   label: string;
-  icon: typeof FileTextIcon;
+  icon: typeof ImageIcon;
   hint: string;
 }> = [
-  {
-    id: "document",
-    label: "Document",
-    icon: FileTextIcon,
-    hint: "Draft and edit docs with the agent.",
-  },
-  {
-    id: "code",
-    label: "Code",
-    icon: CodeIcon,
-    hint: "Collaborate on code snippets and patches.",
-  },
   {
     id: "image",
     label: "Image",
@@ -94,27 +79,9 @@ const KINDS: Array<{
 ];
 
 function CanvasBody() {
-  const { canvas, setCanvasBody } = useCollaborationCanvas();
+  const { canvas } = useCollaborationCanvas();
   const meta = KINDS.find((k) => k.id === canvas.kind) ?? KINDS[0];
   const Icon = meta.icon;
-
-  if (canvas.kind === "document" || canvas.kind === "code") {
-    return (
-      <Textarea
-        value={canvas.body}
-        onChange={(e) => setCanvasBody(e.target.value)}
-        placeholder={
-          canvas.kind === "code"
-            ? "Paste or generate code here…"
-            : "Write with the agent here…"
-        }
-        className={cn(
-          "min-h-0 flex-1 resize-none rounded-none border-0 bg-transparent p-4 shadow-none focus-visible:ring-0",
-          canvas.kind === "code" && "font-mono text-xs"
-        )}
-      />
-    );
-  }
 
   if (canvas.kind === "image" && canvas.body.startsWith("data:image")) {
     return (

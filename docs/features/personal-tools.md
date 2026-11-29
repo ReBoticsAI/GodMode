@@ -2,24 +2,24 @@
 slug: personal-tools
 title: "Personal tools"
 section: "Hubs"
-location: "Directory → User <firstName>"
-summary: "Calendar, Tasks, Vault, Bank and related personal surfaces are top-level rows under User. Workflows through Knowledge live under Digital <firstName>. Wiki stays under Intelligence."
+location: "Directory → <firstName>"
+summary: "Calendar, Tasks, Vault, Canvas with Write, and related personal surfaces are top-level rows under the personal plane. Workflows through Knowledge live under Digital <firstName>. Wiki is a top-level Platform row."
 ---
 # Personal tools
 
 ![personal-tools in GodMode](/features/personal-tools.png)
 
-Personal productivity is one plane for **you** and your twin (Directory → **User <firstName>**).
+Personal productivity is one plane for **you** and your twin (Directory → **<firstName>**).
 
 ## Where they live
 
-Top-level rows under **User <firstName>** open in the unified drawer:
+Top-level rows under **<firstName>** open in the unified drawer:
 
 - **Dashboard**: full activity view ([[dashboard]])
 - **Tasks**: Kanban boards; tag tasks `auto` for autonomous work ([[tasks]])
 - **Calendar**: events and schedules ([[calendar]])
 - **Vault**: cloud, subscriptions, integrations, wallets, marketplace, and secrets ([[vault]])
-- **Bank**: personal ledger ([[bank]])
+- **Canvas**: container row with **Write**, which opens the Coding workspace file tree ([[coding-stage]])
 - **Contacts**: personal contacts, distinct from workspace People
 
 Notifications are not a Directory row. Open the header bell to read platform alerts and mirrored toasts in the unified drawer ([[notifications]]).
@@ -34,6 +34,6 @@ The persona agent (`user-{id}`, shown as **Digital <firstName>**) uses **`shares
 
 ## Platform surfaces
 
-Real **Wiki** sits under **Platform → Intelligence**. **Marketplace**, **Shared**, **Settings**, **Records**, and **API keys** are owner rows in the Directory. Vault is a top-level row under User. **Admin** is first for admins. Structure and Support UI are retired; the left Directory tree is the canonical structure tree, and `#support` plus the Support agent remain chat data.
+Real **Wiki** is a top-level **Platform** row beside **Settings**, not a child of Intelligence. **Marketplace**, **Shared**, **Settings**, and **Records** are owner rows in the Directory. Inference API keys are managed only in Vault, with no standalone Platform row. Vault is a top-level row under the personal plane. **Admin** is first for admins. Structure and Support UI are retired; the left Directory tree is the canonical structure tree, and `#support` plus the Support agent remain chat data.
 
 Add API keys in **Vault → Inference**, then point Intelligence at a cloud provider under **Agents → Pipeline → Backend** if you are not using a local model.

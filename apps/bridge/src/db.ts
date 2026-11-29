@@ -18,6 +18,7 @@ import { ensureWikiWorkspaceSchema } from "./services/wiki-workspace-migrate.js"
 import { ensureHooksWorkspaceSchema } from "./services/hooks-workspace-migrate.js";
 import { ensurePlatformEventsWorkspaceSchema } from "./services/platform-events-workspace-migrate.js";
 import {
+  migrateChatFirstShellTreeV48,
   migrateMarketplaceCategory,
   migrateShellResourceCategories,
   migrateShellResourceSurfaces,
@@ -1381,6 +1382,11 @@ export const TENANT_BOOT_MIGRATIONS = [
     version: 47,
     name: "vault_surface_consolidation_v1",
     up: migrateVaultSurfaceConsolidation,
+  },
+  {
+    version: 48,
+    name: "chat_first_shell_tree_v1",
+    up: migrateChatFirstShellTreeV48,
   },
 ] as const;
 

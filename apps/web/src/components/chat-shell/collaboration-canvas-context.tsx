@@ -9,8 +9,6 @@ import {
 import { useOptionalChatShellChrome } from "./chat-shell-chrome-context";
 
 export type CollaborationCanvasKind =
-  | "document"
-  | "code"
   | "image"
   | "video"
   | "audio"
@@ -59,7 +57,7 @@ type CollaborationCanvasContextValue = {
 
 const DEFAULT_CANVAS: CollaborationCanvasState = {
   open: false,
-  kind: "document",
+  kind: "image",
   title: "Untitled",
   body: "",
   sessionId: null,
@@ -158,7 +156,7 @@ export function CollaborationCanvasProvider({
         const id = opts?.tabId ?? newTabId();
         const next: CollaborationCanvasTab = {
           id,
-          kind: opts?.kind ?? "document",
+          kind: opts?.kind ?? "image",
           title:
             opts?.title ??
             (opts?.kind === "browser"

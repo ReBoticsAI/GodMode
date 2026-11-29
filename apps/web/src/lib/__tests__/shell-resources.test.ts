@@ -116,9 +116,6 @@ const OWNED_TREE: StructureNode[] = [
         ["you-tasks", "Tasks", "tasks", 2],
         ["you-calendar", "Calendar", "calendar", 3],
         ["you-personal-vault", "Vault", "personal-vault", 4],
-        ["you-coding", "Coding", "coding", 5],
-        ["you-browser", "Browser", "browser", 6],
-        ["you-contacts", "Contacts", "contacts", 7],
       ].map(([id, label, kind, sortOrder]) =>
         node({
           id: id as string,
@@ -131,6 +128,37 @@ const OWNED_TREE: StructureNode[] = [
           sortOrder: sortOrder as number,
         })
       ),
+      node({
+        id: "you-canvas",
+        label: "Canvas",
+        kind: "canvas",
+        icon: "layers",
+        parentId: "you",
+        ownerKind: "person",
+        ownerId: "self",
+        sortOrder: 5,
+        children: [
+          node({
+            id: "you-write",
+            label: "Write",
+            kind: "write",
+            icon: "code",
+            parentId: "you-canvas",
+            ownerKind: "person",
+            ownerId: "self",
+            sortOrder: 0,
+          }),
+        ],
+      }),
+      node({
+        id: "you-contacts",
+        label: "Contacts",
+        kind: "contacts",
+        parentId: "you",
+        ownerKind: "person",
+        ownerId: "self",
+        sortOrder: 6,
+      }),
     ],
   }),
   node({
@@ -161,21 +189,18 @@ const OWNED_TREE: StructureNode[] = [
         ownerKind: "agent",
         ownerId: "intelligence",
         sortOrder: 0,
-        children: [
-          node({
-            id: "platform-wiki",
-            label: "Wiki",
-            kind: "wiki",
-            parentId: "platform-intelligence",
-            agentId: "intelligence",
-            ownerKind: "agent",
-            ownerId: "intelligence",
-            sortOrder: 0,
-          }),
-        ],
+      }),
+      node({
+        id: "platform-wiki",
+        label: "Wiki",
+        kind: "wiki",
+        parentId: "platform",
+        agentId: "intelligence",
+        ownerKind: "agent",
+        ownerId: "intelligence",
+        sortOrder: 1,
       }),
       ...[
-        ["platform-api-keys", "API keys", "api-keys", 1],
         ["platform-records", "Records", "records", 2],
         ["platform-shared", "Shared", "shared", 3],
         ["platform-settings", "Settings", "settings", 4],
@@ -253,7 +278,7 @@ describe("owner-derived shell resources", () => {
       isAdmin: false,
     });
     expect(groups.map((g) => g.title)).toEqual([
-      "User Dane",
+      "Dane",
       "Platform",
       "Marketplace",
       "People",
@@ -276,20 +301,18 @@ describe("owner-derived shell resources", () => {
       "Tasks",
       "Calendar",
       "Vault",
-      "Coding",
-      "Browser",
+      "Canvas",
       "Contacts",
     ]);
+    expect(groups[0].nodes[5]?.children.map((n) => n.label)).toEqual(["Write"]);
     expect(groups[1].nodes.map((n) => n.label)).toEqual([
       "Intelligence",
-      "API keys",
+      "Wiki",
       "Records",
       "Shared",
       "Settings",
     ]);
-    expect(groups[1].nodes[0]?.children.map((n) => n.id)).toEqual([
-      "platform-wiki",
-    ]);
+    expect(groups[1].nodes[0]?.children).toEqual([]);
     expect(groups[2].title).toBe("Marketplace");
     expect(groups[2].ownerId).toBe("marketplace");
   });
@@ -342,7 +365,7 @@ describe("owner-derived shell resources", () => {
     });
     const personGroups = groups.filter((group) => group.key === "person");
     expect(personGroups).toHaveLength(1);
-    expect(personGroups[0].title).toBe("User Dane");
+    expect(personGroups[0].title).toBe("Dane");
     expect(personGroups[0].icon).toBe("brain");
     expect(personGroups[0].nodes.map((n) => n.id)).toEqual([
       "you-dashboard",
@@ -357,7 +380,7 @@ describe("owner-derived shell resources", () => {
     });
     expect(groups.map((g) => g.title)).toEqual([
       "Admin",
-      "User Dane",
+      "Dane",
       "Platform",
       "Marketplace",
       "People",
@@ -398,13 +421,10 @@ describe("owner-derived shell resources", () => {
       kind: "surface",
       surface: expect.objectContaining({ tab: "personal-vault" }),
     });
-    expect(shellResourceTarget(findNode(OWNED_TREE, "you-coding")!)).toEqual({
+    expect(shellResourceTarget(findNode(OWNED_TREE, "you-canvas")!)).toBeNull();
+    expect(shellResourceTarget(findNode(OWNED_TREE, "you-write")!)).toEqual({
       kind: "surface",
-      surface: expect.objectContaining({ tab: "coding" }),
-    });
-    expect(shellResourceTarget(findNode(OWNED_TREE, "you-browser")!)).toEqual({
-      kind: "surface",
-      surface: expect.objectContaining({ tab: "browser" }),
+      surface: expect.objectContaining({ tab: "write" }),
     });
     expect(
       shellResourceTarget(findNode(OWNED_TREE, "you-digital-workflows")!)
@@ -496,6 +516,14 @@ describe("shell deep links", () => {
     expect(resolveShellDeepLink(new URLSearchParams("tab=api-keys"))).toEqual({
       kind: "surface",
       surface: expect.objectContaining({ tab: "api-keys" }),
+    });
+    expect(resolveShellDeepLink(new URLSearchParams("tab=write"))).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "write", path: "/coding" }),
+    });
+    expect(resolveShellDeepLink(new URLSearchParams("tab=coding"))).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "write" }),
     });
     expect(resolveShellDeepLink(new URLSearchParams("tab=records"))).toEqual({
       kind: "surface",
