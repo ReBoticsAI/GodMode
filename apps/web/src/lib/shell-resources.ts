@@ -167,39 +167,68 @@ export interface BuildShellResourceGroupsOptions {
   hiddenNodeIds?: ReadonlySet<string>;
 }
 
-/** Keep only contributed branches, preserving their saved parent structure. */
-export function filterShellNodeTree(
+function visibleShellNodeTree(
   nodes: StructureNode[],
-  allowedIds: ReadonlySet<string>
+  hiddenNodeIds?: ReadonlySet<string>
 ): StructureNode[] {
+  if (!hiddenNodeIds) return nodes;
   const walk = (list: StructureNode[]): StructureNode[] =>
     list.flatMap((node) => {
-      if (!allowedIds.has(node.id)) return [];
       const children = walk(node.children);
+      if (hiddenNodeIds.has(node.id)) return children;
       return [{ ...node, children }];
     });
   return walk(nodes);
 }
 
-/** Build a rooted forest from already-flattened nodes for a plugin subtree. */
-export function buildContributionForest(
+/**
+ * Legacy plugin trees used Department and Division wrapper rows. The Directory
+ * plugin row is now the wrapper, so collapse those containers and promote the
+ * real page rows beneath them. Rows with a direct target stay as sections.
+ */
+export function buildPluginContributionSections(
   flatNodes: StructureNode[],
-  allowedIds: ReadonlySet<string>
+  allowedIds?: ReadonlySet<string>
 ): StructureNode[] {
-  const allowed = flatNodes.filter((node) => allowedIds.has(node.id));
-  const allowedIdSet = new Set(allowed.map((node) => node.id));
-  return allowed
-    .filter((node) => !node.parentId || !allowedIdSet.has(node.parentId))
-    .map((node) => ({
-      ...node,
-      children: filterShellNodeTree(node.children, allowedIds),
-    }));
+  if (!allowedIds) return [];
+  const allowed = new Set(
+    flatNodes.filter((node) => allowedIds.has(node.id)).map((node) => node.id)
+  );
+  const childrenByParent = new Map<string | null, StructureNode[]>();
+  for (const node of flatNodes) {
+    if (!allowed.has(node.id)) continue;
+    const parentId = node.parentId && allowed.has(node.parentId) ? node.parentId : null;
+    const siblings = childrenByParent.get(parentId) ?? [];
+    siblings.push(node);
+    childrenByParent.set(parentId, siblings);
+  }
+
+  const sortNodes = (list: StructureNode[]) =>
+    list.sort(
+      (a, b) =>
+        Number(b.builtIn) - Number(a.builtIn) ||
+        a.sortOrder - b.sortOrder ||
+        a.label.localeCompare(b.label)
+    );
+
+  const build = (parentId: string | null): StructureNode[] =>
+    sortNodes(childrenByParent.get(parentId) ?? []).flatMap((node) => {
+      const children = build(node.id);
+      if (!shellResourceTarget(node) && children.length > 0) return children;
+      return [{ ...node, children }];
+    });
+
+  return build(null);
 }
 
-export function collectShellNodeAgentIds(nodes: StructureNode[]): Set<string> {
+export function collectShellNodeAgentIds(
+  nodes: StructureNode[],
+  allowedIds?: ReadonlySet<string>
+): Set<string> {
   const ids = new Set<string>();
   const walk = (list: StructureNode[]) => {
     for (const node of list) {
+      if (allowedIds && !allowedIds.has(node.id)) continue;
       const agentId = node.agentId?.trim();
       if (agentId) ids.add(agentId);
       walk(node.children);
@@ -250,9 +279,8 @@ export function buildShellResourceGroups(
       ownerId: root.ownerId,
       title,
       icon: root.icon || "folder",
-      nodes: root.children.filter(
-        (child) =>
-          !isPublicSiteOwner(child) && !opts.hiddenNodeIds?.has(child.id)
+      nodes: visibleShellNodeTree(root.children, opts.hiddenNodeIds).filter(
+        (child) => !isPublicSiteOwner(child)
       ),
       sortOrder: root.sortOrder,
     };

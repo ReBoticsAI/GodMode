@@ -66,7 +66,7 @@ import {
   type PublicResourceNode,
 } from "@/lib/public-resources";
 import {
-  buildContributionForest,
+  buildPluginContributionSections,
   buildShellResourceGroups,
   collectShellNodeAgentIds,
   findDashboardNode,
@@ -669,10 +669,14 @@ export function ChatDirectorySidebar({
           {installedPlugins.map((plugin) => {
             const nodeIds = pluginContributionMaps.nodeIds.get(plugin.id);
             const agentIds = pluginContributionMaps.agentIds.get(plugin.id);
-            const pluginNodes = nodeIds
-              ? buildContributionForest(flatShellNodes, nodeIds)
-              : [];
-            const nodeAgentIds = collectShellNodeAgentIds(pluginNodes);
+            const pluginNodes = buildPluginContributionSections(
+              flatShellNodes,
+              nodeIds
+            );
+            const nodeAgentIds = collectShellNodeAgentIds(
+              flatShellNodes,
+              nodeIds
+            );
             const pluginAgentRows = (agentIds
               ? otherAgents.filter(
                   (a) =>

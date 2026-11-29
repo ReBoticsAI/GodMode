@@ -7,8 +7,9 @@ import {
   VAULT_PATH,
   type StructureNode,
 } from "@/lib/navigation";
+import { flattenStructureNodes } from "@/lib/structure-adapters";
 import {
-  buildContributionForest,
+  buildPluginContributionSections,
   buildShellResourceGroups,
   collectShellNodeAgentIds,
   findDashboardNode,
@@ -415,6 +416,13 @@ describe("owner-derived shell resources", () => {
                 parentId: "trading",
                 agentId: "polymarket",
               }),
+              node({
+                id: "trading-trump-tracker",
+                label: "Trump Tracker",
+                kind: "placeholder",
+                parentId: "trading",
+                agentId: "trump-tracker",
+              }),
             ],
           }),
         ],
@@ -426,10 +434,13 @@ describe("owner-derived shell resources", () => {
       isAdmin: false,
       hiddenNodeIds: new Set(["trading", "trading-sierra", "trading-polymarket"]),
     });
-    expect(groups[0].nodes.map((n) => n.id)).toEqual(["you-dashboard"]);
+    expect(groups[0].nodes.map((n) => n.id)).toEqual([
+      "you-dashboard",
+      "trading-trump-tracker",
+    ]);
   });
 
-  it("builds rooted plugin subtrees and collects their agent ids", () => {
+  it("flattens legacy plugin wrappers under the plugin row", () => {
     const trading = findNode(
       [
         node({
@@ -446,16 +457,46 @@ describe("owner-derived shell resources", () => {
                 node({
                   id: "trading-sierra",
                   label: "Sierra Chart",
-                  kind: "placeholder",
+                  kind: "sierra-dashboard-group",
                   parentId: "trading",
                   agentId: "sierra-chart",
+                  children: [
+                    node({
+                      id: "trading-sierra-trading-plan",
+                      label: "Trading Plan",
+                      kind: "sierra-trading-plan-group",
+                      parentId: "trading-sierra",
+                      sortOrder: 1,
+                    }),
+                    node({
+                      id: "trading-sierra-playbooks",
+                      label: "Playbooks",
+                      kind: "sierra-playbooks-group",
+                      parentId: "trading-sierra",
+                      sortOrder: 2,
+                    }),
+                    node({
+                      id: "trading-sierra-config",
+                      label: "Config",
+                      kind: "sierra-config-group",
+                      parentId: "trading-sierra",
+                      sortOrder: 3,
+                    }),
+                  ],
                 }),
                 node({
                   id: "trading-polymarket",
                   label: "Polymarket",
-                  kind: "placeholder",
+                  kind: "pm-dashboard-group",
                   parentId: "trading",
                   agentId: "polymarket",
+                }),
+                node({
+                  id: "trading-trump-tracker",
+                  label: "Trump Tracker",
+                  kind: "placeholder",
+                  parentId: "trading",
+                  agentId: "trump-tracker",
                 }),
               ],
             }),
@@ -464,11 +505,26 @@ describe("owner-derived shell resources", () => {
       ],
       "trading"
     )!;
-    const flat = [trading, ...trading.children];
-    const forest = buildContributionForest(flat, new Set(["trading", "trading-sierra"]));
-    expect(forest.map((n) => n.id)).toEqual(["trading"]);
-    expect(forest[0].children.map((n) => n.id)).toEqual(["trading-sierra"]);
-    expect(collectShellNodeAgentIds(forest)).toEqual(new Set(["sierra-chart"]));
+    const flat = flattenStructureNodes([trading]);
+    const sierraIds = new Set([
+      "trading",
+      "trading-sierra",
+      "trading-sierra-trading-plan",
+      "trading-sierra-playbooks",
+      "trading-sierra-config",
+    ]);
+    const sections = buildPluginContributionSections(flat, sierraIds);
+
+    expect(sections.map((n) => n.label)).toEqual([
+      "Trading Plan",
+      "Playbooks",
+      "Config",
+    ]);
+    expect(sections.some((n) => n.label === "Trading")).toBe(false);
+    expect(sections.some((n) => n.label === "Sierra Chart")).toBe(false);
+    expect(
+      collectShellNodeAgentIds(flat, sierraIds)
+    ).toEqual(new Set(["sierra-chart"]));
   });
 
   it("puts Admin above User for admins", () => {
