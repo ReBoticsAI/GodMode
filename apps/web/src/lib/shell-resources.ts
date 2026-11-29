@@ -163,6 +163,50 @@ function titleForRoot(
 export interface BuildShellResourceGroupsOptions {
   homeLabel: string;
   isAdmin: boolean;
+  /** Plugin-contributed rows render under Marketplace, not their old owner. */
+  hiddenNodeIds?: ReadonlySet<string>;
+}
+
+/** Keep only contributed branches, preserving their saved parent structure. */
+export function filterShellNodeTree(
+  nodes: StructureNode[],
+  allowedIds: ReadonlySet<string>
+): StructureNode[] {
+  const walk = (list: StructureNode[]): StructureNode[] =>
+    list.flatMap((node) => {
+      if (!allowedIds.has(node.id)) return [];
+      const children = walk(node.children);
+      return [{ ...node, children }];
+    });
+  return walk(nodes);
+}
+
+/** Build a rooted forest from already-flattened nodes for a plugin subtree. */
+export function buildContributionForest(
+  flatNodes: StructureNode[],
+  allowedIds: ReadonlySet<string>
+): StructureNode[] {
+  const allowed = flatNodes.filter((node) => allowedIds.has(node.id));
+  const allowedIdSet = new Set(allowed.map((node) => node.id));
+  return allowed
+    .filter((node) => !node.parentId || !allowedIdSet.has(node.parentId))
+    .map((node) => ({
+      ...node,
+      children: filterShellNodeTree(node.children, allowedIds),
+    }));
+}
+
+export function collectShellNodeAgentIds(nodes: StructureNode[]): Set<string> {
+  const ids = new Set<string>();
+  const walk = (list: StructureNode[]) => {
+    for (const node of list) {
+      const agentId = node.agentId?.trim();
+      if (agentId) ids.add(agentId);
+      walk(node.children);
+    }
+  };
+  walk(nodes);
+  return ids;
 }
 
 /**
@@ -206,7 +250,10 @@ export function buildShellResourceGroups(
       ownerId: root.ownerId,
       title,
       icon: root.icon || "folder",
-      nodes: root.children.filter((child) => !isPublicSiteOwner(child)),
+      nodes: root.children.filter(
+        (child) =>
+          !isPublicSiteOwner(child) && !opts.hiddenNodeIds?.has(child.id)
+      ),
       sortOrder: root.sortOrder,
     };
 

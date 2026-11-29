@@ -66,7 +66,9 @@ import {
   type PublicResourceNode,
 } from "@/lib/public-resources";
 import {
+  buildContributionForest,
   buildShellResourceGroups,
+  collectShellNodeAgentIds,
   findDashboardNode,
   shellResourceLabel,
   shellResourceTarget,
@@ -108,6 +110,13 @@ type WorkspaceMember = Awaited<
 >["members"][number];
 
 type InstalledPluginRow = { id: string; label: string };
+
+type PluginContributionRow = {
+  pluginId: string;
+  objectType: string;
+  objectId: string;
+  role: "owner" | "shared";
+};
 
 export type DirectoryDocumentOpen = {
   agentId: string;
@@ -177,6 +186,9 @@ export function ChatDirectorySidebar({
   const [installedPlugins, setInstalledPlugins] = useState<
     InstalledPluginRow[]
   >([]);
+  const [pluginContributions, setPluginContributions] = useState<
+    PluginContributionRow[]
+  >([]);
   const [showInvite, setShowInvite] = useState(false);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -211,7 +223,11 @@ export function ChatDirectorySidebar({
     }
     try {
       const r = await fetchTenantMembers(activeTenantId);
-      setWorkspaceMembers(r.members.filter((m) => m.id !== user?.id));
+      setWorkspaceMembers(
+        r.members.filter(
+          (m) => m.id !== user?.id && m.id !== "system-local"
+        )
+      );
     } catch {
       setWorkspaceMembers([]);
     }
@@ -230,10 +246,12 @@ export function ChatDirectorySidebar({
   const loadInstalledPlugins = useCallback(async () => {
     if (!activeTenantId) {
       setInstalledPlugins([]);
+      setPluginContributions([]);
       return;
     }
     try {
       const res = await fetchInstalledCatalog();
+      setPluginContributions(res.contributions ?? []);
       const byId = new Map(res.discovered.map((p) => [p.id, p]));
       const byRoot = new Map(
         res.discovered.map((p) => [p.pluginRoot.replace(/\\/g, "/"), p])
@@ -250,6 +268,7 @@ export function ChatDirectorySidebar({
       );
     } catch {
       setInstalledPlugins([]);
+      setPluginContributions([]);
     }
   }, [activeTenantId]);
 
@@ -257,11 +276,15 @@ export function ChatDirectorySidebar({
     let cancelled = false;
     if (isVisitor || !activeTenantId) {
       setInstalledPlugins([]);
+      setPluginContributions([]);
       return;
     }
     void (async () => {
       await loadInstalledPlugins();
-      if (cancelled) setInstalledPlugins([]);
+      if (cancelled) {
+        setInstalledPlugins([]);
+        setPluginContributions([]);
+      }
     })();
     return () => {
       cancelled = true;
@@ -359,12 +382,53 @@ export function ChatDirectorySidebar({
     [isVisitor, nodes]
   );
 
+  const pluginContributionMaps = useMemo(() => {
+    const nodeIds = new Map<string, Set<string>>();
+    const agentIds = new Map<string, Set<string>>();
+    const installedIds = new Set(installedPlugins.map((p) => p.id));
+    if (!isVisitor) {
+      for (const c of pluginContributions) {
+        if (!installedIds.has(c.pluginId)) continue;
+        if (c.objectType === "StructureNode") {
+          const ids = nodeIds.get(c.pluginId) ?? new Set<string>();
+          ids.add(c.objectId);
+          nodeIds.set(c.pluginId, ids);
+        } else if (c.objectType === "Agent") {
+          const ids = agentIds.get(c.pluginId) ?? new Set<string>();
+          ids.add(c.objectId);
+          agentIds.set(c.pluginId, ids);
+        }
+      }
+    }
+    return { nodeIds, agentIds };
+  }, [installedPlugins, isVisitor, pluginContributions]);
+
+  const hiddenShellNodeIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const owned of pluginContributionMaps.nodeIds.values()) {
+      for (const id of owned) ids.add(id);
+    }
+    return ids;
+  }, [pluginContributionMaps]);
+
+  const contributedAgentIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const owned of pluginContributionMaps.agentIds.values()) {
+      for (const id of owned) ids.add(id);
+    }
+    return ids;
+  }, [pluginContributionMaps]);
+
   const ownerGroups = useMemo(
     () =>
       isVisitor
         ? []
-        : buildShellResourceGroups(nodes, { homeLabel, isAdmin }),
-    [homeLabel, isAdmin, isVisitor, nodes]
+        : buildShellResourceGroups(nodes, {
+            homeLabel,
+            isAdmin,
+            hiddenNodeIds: hiddenShellNodeIds,
+          }),
+    [homeLabel, isAdmin, isVisitor, nodes, hiddenShellNodeIds]
   );
 
   const dashboardId = useMemo(
@@ -567,7 +631,10 @@ export function ChatDirectorySidebar({
 
     if (group.key === "agents" || group.key === "agent") {
       const ownedRows = group.nodes.map((node) => renderShellNode(node));
-      const agentRows = otherAgents.map((a) => (
+      const visibleAgents = otherAgents.filter(
+        (a) => !contributedAgentIds.has(a.agentId)
+      );
+      const agentRows = visibleAgents.map((a) => (
         <DirectoryRow
           key={`agent-${a.agentId}`}
           label={a.label}
@@ -599,16 +666,83 @@ export function ChatDirectorySidebar({
             disabled={!shellChrome || !marketplaceSurface}
             onClick={openMarketplace}
           />
-          {installedPlugins.map((plugin) => (
-            <DirectoryRow
-              key={`marketplace-plugin-${plugin.id}`}
-              label={plugin.label}
-              icon={<PackageIcon data-icon="inline-start" />}
-              treeChild
-              selected={marketplaceSelected}
-              onClick={openMarketplace}
-            />
-          ))}
+          {installedPlugins.map((plugin) => {
+            const nodeIds = pluginContributionMaps.nodeIds.get(plugin.id);
+            const agentIds = pluginContributionMaps.agentIds.get(plugin.id);
+            const pluginNodes = nodeIds
+              ? buildContributionForest(flatShellNodes, nodeIds)
+              : [];
+            const nodeAgentIds = collectShellNodeAgentIds(pluginNodes);
+            const pluginAgentRows = (agentIds
+              ? otherAgents.filter(
+                  (a) =>
+                    agentIds.has(a.agentId) && !nodeAgentIds.has(a.agentId)
+                )
+              : []
+            ).map((a) => (
+              <DirectoryRow
+                key={`marketplace-plugin-${plugin.id}-agent-${a.agentId}`}
+                label={a.label}
+                icon={<BotIcon data-icon="inline-start" />}
+                treeChild
+                selected={isAgentRowSelected(a.agentId)}
+                onClick={() => onSelectAgent(a.agentId)}
+              />
+            ));
+            const childCount = pluginNodes.length + pluginAgentRows.length;
+            const rowKey = `marketplace-plugin-${plugin.id}`;
+            const expanded = childCount > 0 && expandedResources.has(rowKey);
+            return (
+              <div key={rowKey} className="flex flex-col gap-0.5">
+                <div className="relative">
+                  <DirectoryRow
+                    label={plugin.label}
+                    icon={<PackageIcon data-icon="inline-start" />}
+                    treeChild
+                    selected={marketplaceSelected}
+                    className={childCount > 0 ? "pr-8" : undefined}
+                    onClick={() => {
+                      if (childCount > 0) {
+                        setExpandedResources((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(rowKey)) next.delete(rowKey);
+                          else next.add(rowKey);
+                          return next;
+                        });
+                      }
+                      openMarketplace();
+                    }}
+                  />
+                  {childCount > 0 ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-xs"
+                      className="absolute right-1 top-1/2 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      aria-label={`${expanded ? "Collapse" : "Expand"} ${plugin.label}`}
+                      aria-expanded={expanded}
+                      onClick={() =>
+                        setExpandedResources((prev) => {
+                          const next = new Set(prev);
+                          if (next.has(rowKey)) next.delete(rowKey);
+                          else next.add(rowKey);
+                          return next;
+                        })
+                      }
+                    >
+                      {expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}
+                    </Button>
+                  ) : null}
+                </div>
+                {expanded ? (
+                  <div className="flex flex-col gap-0.5 ps-2">
+                    {pluginNodes.map((node) => renderShellNode(node, true))}
+                    {pluginAgentRows}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
           {installedPlugins.length === 0 ? (
             <p className="px-2 py-1 text-xs text-muted-foreground">
               No plugins installed in this workspace

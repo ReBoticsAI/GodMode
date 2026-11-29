@@ -2,5 +2,30 @@
   "$schema": "./oss-debt.schema.json",
   "version": 1,
   "description": "Temporary OSS coupling allowlist. Empty when extraction is complete; audit fails on any former pattern with no allowlist.",
-  "entries": []
+  "entries": [
+    {
+      "path": "apps/bridge/src/services/plugin-contributions.ts",
+      "owner": "core-scrub",
+      "phase": 1,
+      "reason": "Backfill keys use installed plugin IDs for legacy tenant records. Move provenance into plugin manifests and drop this table mapping before extraction."
+    },
+    {
+      "path": "apps/bridge/src/services/__tests__/plugin-lifecycle-uninstall-structure-658.test.ts",
+      "owner": "core-scrub",
+      "phase": 1,
+      "reason": "Uninstall fixture models shared ownership between two installed plugins. Replace with generic plugin IDs once manifest provenance exists."
+    },
+    {
+      "path": "apps/bridge/src/services/__tests__/structure-shell-surfaces.test.ts",
+      "owner": "core-scrub",
+      "phase": 1,
+      "reason": "Migration regression fixture uses installed plugin IDs to verify shared department provenance."
+    },
+    {
+      "path": "apps/web/src/lib/__tests__/shell-resources.test.ts",
+      "owner": "core-scrub",
+      "phase": 1,
+      "reason": "Directory grouping fixture uses installed plugin IDs while the provenance registry rolls out."
+    }
+  ]
 }

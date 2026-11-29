@@ -6674,6 +6674,12 @@ export function fetchInstalledCatalog() {
     plugins: TenantPluginRow[];
     available: DiscoveredPlugin[];
     discovered: DiscoveredPlugin[];
+    contributions?: Array<{
+      pluginId: string;
+      objectType: string;
+      objectId: string;
+      role: "owner" | "shared";
+    }>;
   }>("/marketplace/catalog/installed");
 }
 

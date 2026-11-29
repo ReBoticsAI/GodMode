@@ -8,7 +8,9 @@ import {
   type StructureNode,
 } from "@/lib/navigation";
 import {
+  buildContributionForest,
   buildShellResourceGroups,
+  collectShellNodeAgentIds,
   findDashboardNode,
   isPublicSiteOwner,
   resolveShellDeepLink,
@@ -371,6 +373,102 @@ describe("owner-derived shell resources", () => {
       "you-dashboard",
       "sierra-chart",
     ]);
+  });
+
+  it("hides plugin-contributed sections from the personal plane", () => {
+    const roots: StructureNode[] = [
+      node({
+        id: "you",
+        label: "You",
+        kind: "person",
+        icon: "brain",
+        ownerKind: "person",
+        ownerId: "self",
+        sortOrder: 10,
+        children: [
+          node({
+            id: "you-dashboard",
+            label: "Dashboard",
+            kind: "dashboard",
+            parentId: "you",
+            builtIn: true,
+            sortOrder: 0,
+          }),
+          node({
+            id: "trading",
+            label: "Trading",
+            kind: "placeholder",
+            parentId: "you",
+            sortOrder: 1,
+            children: [
+              node({
+                id: "trading-sierra",
+                label: "Sierra Chart",
+                kind: "placeholder",
+                parentId: "trading",
+                agentId: "sierra-chart",
+              }),
+              node({
+                id: "trading-polymarket",
+                label: "Polymarket",
+                kind: "placeholder",
+                parentId: "trading",
+                agentId: "polymarket",
+              }),
+            ],
+          }),
+        ],
+      }),
+    ];
+
+    const groups = buildShellResourceGroups(roots, {
+      homeLabel: "Dane",
+      isAdmin: false,
+      hiddenNodeIds: new Set(["trading", "trading-sierra", "trading-polymarket"]),
+    });
+    expect(groups[0].nodes.map((n) => n.id)).toEqual(["you-dashboard"]);
+  });
+
+  it("builds rooted plugin subtrees and collects their agent ids", () => {
+    const trading = findNode(
+      [
+        node({
+          id: "you",
+          label: "You",
+          kind: "person",
+          children: [
+            node({
+              id: "trading",
+              label: "Trading",
+              kind: "placeholder",
+              parentId: "you",
+              children: [
+                node({
+                  id: "trading-sierra",
+                  label: "Sierra Chart",
+                  kind: "placeholder",
+                  parentId: "trading",
+                  agentId: "sierra-chart",
+                }),
+                node({
+                  id: "trading-polymarket",
+                  label: "Polymarket",
+                  kind: "placeholder",
+                  parentId: "trading",
+                  agentId: "polymarket",
+                }),
+              ],
+            }),
+          ],
+        }),
+      ],
+      "trading"
+    )!;
+    const flat = [trading, ...trading.children];
+    const forest = buildContributionForest(flat, new Set(["trading", "trading-sierra"]));
+    expect(forest.map((n) => n.id)).toEqual(["trading"]);
+    expect(forest[0].children.map((n) => n.id)).toEqual(["trading-sierra"]);
+    expect(collectShellNodeAgentIds(forest)).toEqual(new Set(["sierra-chart"]));
   });
 
   it("puts Admin above User for admins", () => {

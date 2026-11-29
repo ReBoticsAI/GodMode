@@ -60,6 +60,10 @@ import {
   getPluginChild,
   unregisterPluginChild,
 } from "./plugin-child-registry.js";
+import {
+  registerPluginContribution,
+  removePluginContribution,
+} from "../services/plugin-contributions.js";
 
 type HookHandler = (ctx: PluginBootContext & PluginTenantContext) => void | Promise<void>;
 
@@ -488,15 +492,33 @@ export class PluginRuntime {
         },
         create(objectType, data, ctx) {
           assertRecordAllowed(grants, objectType);
-          return createRecord(
+          const created = createRecord(
             kernelDb(ctx),
             objectType,
             data,
             kernelContext(ctx)
           );
+          const createdId = String(
+            (created as { id?: unknown }).id ?? (data as { id?: unknown }).id ?? ""
+          );
+          if (createdId) {
+            registerPluginContribution(kernelDb(ctx), {
+              pluginId,
+              objectType,
+              objectId: createdId,
+              role: "owner",
+            });
+          }
+          return created;
         },
         update(objectType, id, data, ctx) {
           assertRecordAllowed(grants, objectType);
+          registerPluginContribution(kernelDb(ctx), {
+            pluginId,
+            objectType,
+            objectId: id,
+            role: "owner",
+          });
           return updateRecord(
             kernelDb(ctx),
             objectType,
@@ -507,6 +529,11 @@ export class PluginRuntime {
         },
         delete(objectType, id, ctx) {
           assertRecordAllowed(grants, objectType);
+          removePluginContribution(kernelDb(ctx), {
+            pluginId,
+            objectType,
+            objectId: id,
+          });
           deleteRecord(kernelDb(ctx), objectType, id, kernelContext(ctx));
         },
         async runAction(objectType, action, input, ctx, id) {

@@ -29,6 +29,10 @@ import {
 import { unregisterObjectTypesByPlugin } from "../kernel/registry.js";
 import { emitKernelStructureChanged } from "../kernel/adapter-registry.js";
 import { prunePluginStructureNodes } from "./structure.js";
+import {
+  registerPluginContribution,
+  removePluginContributionsForPlugin,
+} from "./plugin-contributions.js";
 import { listInstalledPlugins } from "../plugins/plugin-install.js";
 import { revokeCapabilityGrants } from "./plugin-capabilities.js";
 import { getPluginChild } from "../plugins/plugin-child-registry.js";
@@ -238,6 +242,7 @@ const AGENT_BACKEND_KINDS = new Set<AgentBackendKind>([
 /** Host-applied `contributes.agents` from the plugin manifest (Directory seed). */
 export function applyPluginContributedAgents(
   tenantId: string,
+  pluginId: string,
   agents: Array<{
     id: string;
     name: string;
@@ -272,6 +277,12 @@ export function applyPluginContributedAgents(
       team: a.team,
     };
     const result = ensureAgentFromTemplate(db, template);
+    registerPluginContribution(db, {
+      pluginId,
+      objectType: "Agent",
+      objectId: result.agentId,
+      role: "owner",
+    });
     if (result.created) created.push(result.agentId);
     else updated.push(result.agentId);
   }
@@ -304,7 +315,11 @@ export async function installPluginForTenant(
   try {
     applyPluginObjectTypeSeeds(getTenantDb(tenantId), loaded.manifest);
     await pluginRuntime.installPluginForTenant(pluginId, tenantId);
-    applyPluginContributedAgents(tenantId, loaded.manifest.contributes?.agents);
+    applyPluginContributedAgents(
+      tenantId,
+      pluginId,
+      loaded.manifest.contributes?.agents
+    );
     syncPluginKnowledgeForTenant(tenantId, pluginId, root);
     core
       .prepare(
@@ -425,6 +440,7 @@ export async function uninstallPluginForTenant(
         pruneErr instanceof Error ? pruneErr.message : pruneErr
       );
     }
+    removePluginContributionsForPlugin(getTenantDb(tenantId), pluginId);
     await pluginRuntime.uninstallPluginForTenant(pluginId, tenantId);
     core.prepare(`DELETE FROM tenant_plugins WHERE tenant_id=? AND plugin_id=?`).run(
       tenantId,

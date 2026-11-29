@@ -1,6 +1,11 @@
 import type { AppDatabase } from "../db.js";
 import { getAgent } from "./agents/agents-db.js";
 import {
+  hasOtherPluginContribution,
+  listPluginContributions,
+  removePluginContribution,
+} from "./plugin-contributions.js";
+import {
   parseTabsJson,
   tabsJsonForKind,
   type GroupTabDef,
@@ -1285,9 +1290,14 @@ export function prunePluginStructureNodes(
   db: AppDatabase,
   opts: { pluginId: string; departmentIds?: string[] | null }
 ): { prunedRoots: string[] } {
-  const roots = (
-    opts.departmentIds?.length ? opts.departmentIds : [opts.pluginId]
-  )
+  const contributedRoots = listPluginContributions(db)
+    .filter(
+      (c) => c.pluginId === opts.pluginId && c.objectType === "StructureNode"
+    )
+    .map((c) => c.objectId);
+  const manifestRoots =
+    opts.departmentIds?.length ? opts.departmentIds : [opts.pluginId];
+  const roots = [...new Set([...manifestRoots, ...contributedRoots])]
     .map((id) => id.trim())
     .filter(Boolean);
   const pruneSubtree = db.prepare(
@@ -1295,6 +1305,20 @@ export function prunePluginStructureNodes(
   );
   const prunedRoots: string[] = [];
   for (const deptId of roots) {
+    removePluginContribution(db, {
+      pluginId: opts.pluginId,
+      objectType: "StructureNode",
+      objectId: deptId,
+    });
+    if (
+      hasOtherPluginContribution(db, {
+        pluginId: opts.pluginId,
+        objectType: "StructureNode",
+        objectId: deptId,
+      })
+    ) {
+      continue;
+    }
     const row = db
       .prepare(`SELECT built_in FROM structure_nodes WHERE id=?`)
       .get(deptId) as { built_in: number } | undefined;

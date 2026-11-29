@@ -338,6 +338,27 @@ describe("identity and admin ObjectType adapters", () => {
     ).toBeNull();
   });
 
+  it("does not project the bootstrap system identity into memberships", () => {
+    const membershipDef = definition(
+      "TenantMembership",
+      "tenant_membership_service",
+      ["id", "user_id", "tenant_id", "role"]
+    );
+    db.prepare(
+      `INSERT INTO tenant_memberships (user_id, tenant_id, role)
+       VALUES ('system-local', 'tenant-a', 'owner')`
+    ).run();
+
+    const result = tenantMembershipAdapter.list!(
+      db,
+      membershipDef,
+      {},
+      context(db)
+    );
+    expect(result.total).toBe(1);
+    expect(result.records.map((r) => r.id)).toEqual(["tenant-a:user-a"]);
+  });
+
   it("protects system, operator, and last-owner identities", () => {
     const userDef = definition("User", "user_admin_service", [
       "id",

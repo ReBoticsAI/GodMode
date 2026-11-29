@@ -17,6 +17,8 @@ import { buildPublicOfficialCatalog } from "../services/marketplace-official-cat
 import { getCloudDb } from "../core-db.js";
 import { config } from "../config.js";
 import { listInstalledPlugins } from "../plugins/plugin-install.js";
+import { getTenantDb } from "../tenant-registry.js";
+import { listPluginContributions } from "../services/plugin-contributions.js";
 
 export function createMarketplaceCatalogRouter(): Router {
   const router = Router();
@@ -129,7 +131,10 @@ export function createMarketplaceCatalogRouter(): Router {
         pluginRoot,
         loaded,
       }));
-      res.json({ catalogInstalls, plugins, available, discovered });
+      const contributions = listPluginContributions(
+        getTenantDb(req.tenantId!)
+      );
+      res.json({ catalogInstalls, plugins, available, discovered, contributions });
     } catch (err) {
       const message =
         err instanceof Error && err.message.trim()

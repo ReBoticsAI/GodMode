@@ -28,6 +28,7 @@ import {
   reorderShellResources,
   seedShellResources,
 } from "./services/structure.js";
+import { migratePluginContributionRegistry } from "./services/plugin-contributions.js";
 
 /**
  * Canonical autonomous task-runner workflow graph (executor-shaped). Stored in
@@ -1387,6 +1388,11 @@ export const TENANT_BOOT_MIGRATIONS = [
     version: 48,
     name: "chat_first_shell_tree_v1",
     up: migrateChatFirstShellTreeV48,
+  },
+  {
+    version: 49,
+    name: "plugin_contribution_registry_v1",
+    up: migratePluginContributionRegistry,
   },
 ] as const;
 

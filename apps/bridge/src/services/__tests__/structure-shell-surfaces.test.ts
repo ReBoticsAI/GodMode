@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
 import { migrateTenantDb } from "../../db.js";
+import {
+  backfillPluginContributions,
+  listPluginContributions,
+} from "../plugin-contributions.js";
 
 const EXPECTED_IDS = [
   "agents-overview",
@@ -221,5 +225,81 @@ describe("chat-first shell resource tree (#875)", () => {
     expect(
       (db.prepare(`SELECT sort_order FROM structure_nodes WHERE id='platform-settings'`).get() as { sort_order: number }).sort_order
     ).toBe(4);
+  });
+
+  it("registers plugin-owned structure and agents through v49", () => {
+    const db = new Database(":memory:");
+    migrateTenantDb(db);
+    expect(migrationName(db, 49)).toBe("plugin_contribution_registry_v1");
+
+    const insertNode = (id: string, parentId: string | null) =>
+      db
+        .prepare(
+          `INSERT INTO structure_nodes
+             (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
+           VALUES (?, ?, ?, 'folder', ?, 'placeholder', 'person', 'self', 0, 0)`
+        )
+        .run(id, parentId, id, id);
+    insertNode("trading", "you");
+    insertNode("trading-sierra", "trading");
+    insertNode("trading-polymarket", "trading");
+    insertNode("entropia", "you");
+    db.prepare(
+      `INSERT INTO ai_agents (
+         id, name, backend, enabled, is_template, system_prompt,
+         sampling_json, thinking_json, tool_allow_json
+       ) VALUES
+         ('sierra-chart', 'Sierra Chart', 'cli', 1, 0, '', '{}', '{}', '{}'),
+         ('polymarket', 'Polymarket', 'cli', 1, 0, '', '{}', '{}', '{}')`
+    ).run();
+
+    backfillPluginContributions(db);
+    const contributions = listPluginContributions(db);
+    expect(contributions).toEqual(
+      expect.arrayContaining([
+        {
+          pluginId: "sierra-chart",
+          objectType: "StructureNode",
+          objectId: "trading",
+          role: "shared",
+        },
+        {
+          pluginId: "sierra-chart",
+          objectType: "StructureNode",
+          objectId: "trading-sierra",
+          role: "owner",
+        },
+        {
+          pluginId: "polymarket",
+          objectType: "StructureNode",
+          objectId: "trading",
+          role: "shared",
+        },
+        {
+          pluginId: "polymarket",
+          objectType: "StructureNode",
+          objectId: "trading-polymarket",
+          role: "owner",
+        },
+        {
+          pluginId: "sierra-chart",
+          objectType: "Agent",
+          objectId: "sierra-chart",
+          role: "owner",
+        },
+      ])
+    );
+    expect(
+      contributions.some(
+        (c) => c.pluginId === "sierra-chart" && c.objectId === "entropia"
+      )
+    ).toBe(false);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "sierra-chart" &&
+          c.objectId === "trading-polymarket"
+      )
+    ).toBe(false);
   });
 });

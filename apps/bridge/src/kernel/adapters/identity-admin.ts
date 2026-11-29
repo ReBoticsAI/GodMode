@@ -815,10 +815,11 @@ export const tenantMembershipAdapter: RecordAdapter = {
     const tenantId = targetTenant(query.filters ?? {}, ctx);
     const rows = core
       .prepare(
-        `SELECT * FROM tenant_memberships WHERE tenant_id=?
-         ORDER BY role DESC, created_at`
+        `SELECT * FROM tenant_memberships
+          WHERE tenant_id=? AND user_id <> ?
+          ORDER BY role DESC, created_at`
       )
-      .all(tenantId) as CoreTenantMembership[];
+      .all(tenantId, SYSTEM_USER_ID) as CoreTenantMembership[];
     const result = page(rows, query);
     return {
       objectType: def.name,
