@@ -379,7 +379,9 @@ export default function CodingWorkspacePage({
           <TabsTrigger value="git" onClick={() => void refreshGit()}>
             Git
           </TabsTrigger>
-          <TabsTrigger value="terminal">Terminal</TabsTrigger>
+          {!embedded ? (
+            <TabsTrigger value="terminal">Terminal</TabsTrigger>
+          ) : null}
         </TabsList>
 
         <TabsContent value="files" className="mt-0 min-h-0 flex-1">
@@ -573,9 +575,11 @@ export default function CodingWorkspacePage({
           </section>
         </TabsContent>
 
-        <TabsContent value="terminal" className="mt-0">
-          <CodingTerminalPanel />
-        </TabsContent>
+        {!embedded ? (
+          <TabsContent value="terminal" className="mt-0">
+            <CodingTerminalPanel />
+          </TabsContent>
+        ) : null}
       </Tabs>
 
       <Dialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)}>

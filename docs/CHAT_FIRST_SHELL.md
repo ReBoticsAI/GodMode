@@ -54,10 +54,12 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   plane. v48 promotes Wiki, retires the standalone Coding / Browser / Bank and
   Platform API keys rows, and adds Canvas. v51 folds the old Write child into
   the Canvas kind strip. No secret data moves.
-- The drawer **Canvas** tab exposes kind tabs for Image, Video, Audio, Write,
+- The drawer **Canvas** tab exposes kind tabs for Write, Image, Video, Audio,
   Browser, Computer, and Terminal. Document and Code are removed; artifacts and
   code open **Write** instead.
-- The drawer **Canvas → Write** embeds the Coding workspace file tree. **Canvas
+- The drawer **Canvas → Write** embeds the Coding workspace file tree with
+  Files, Preview, and Git tabs. Terminal lives one level up as its own Canvas
+  kind, so the embedded workspace does not duplicate it. **Canvas
   → Browser** embeds Browser stage (Playwright). **Canvas → Computer** embeds
   Computer Use (agent desktop + noVNC when Docker is up). **Canvas → Terminal**
   embeds the shared PTY terminal. Legacy `tab=write` and `godmode:open-write`

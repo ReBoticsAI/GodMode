@@ -46,6 +46,12 @@ const KINDS: Array<{
   hint: string;
 }> = [
   {
+    id: "write",
+    label: "Write",
+    icon: PenLineIcon,
+    hint: "Browse and edit files in the active coding workspace.",
+  },
+  {
     id: "image",
     label: "Image",
     icon: ImageIcon,
@@ -62,12 +68,6 @@ const KINDS: Array<{
     label: "Audio",
     icon: MusicIcon,
     hint: "Transcripts, voice notes, and audio drafts.",
-  },
-  {
-    id: "write",
-    label: "Write",
-    icon: PenLineIcon,
-    hint: "Browse and edit files in the active coding workspace.",
   },
   {
     id: "browser",
