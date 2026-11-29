@@ -1,13 +1,7 @@
-/** First Intelligence landing. Instant and hardcoded. No model call. */
-export const INTELLIGENCE_ENTRY_TITLE = "Signup / Login to get started.";
-
-/** @deprecated Prefer INTELLIGENCE_ENTRY_TITLE. */
-export const INTELLIGENCE_GREETING_HELLO = INTELLIGENCE_ENTRY_TITLE;
-
-/** No question is shown on the landing state. Login is the only action. */
+/** First Intelligence landing shows no copy. Signup / Login is the only action. */
 export const INTELLIGENCE_ENTRY_QUESTION = "";
 
-/** @deprecated Prefer INTELLIGENCE_ENTRY_TITLE. */
+/** @deprecated Prefer INTELLIGENCE_ENTRY_QUESTION. */
 export const INTELLIGENCE_GREETING_QUESTION = INTELLIGENCE_ENTRY_QUESTION;
 
 export const INTELLIGENCE_ENTRY_ACTIONS = [

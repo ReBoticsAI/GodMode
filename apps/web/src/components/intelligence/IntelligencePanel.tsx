@@ -62,8 +62,6 @@ import {
 import {
   INTELLIGENCE_ALLOWANCE_OUT_MESSAGE,
   INTELLIGENCE_ENTRY_ACTIONS,
-  INTELLIGENCE_ENTRY_QUESTION,
-  INTELLIGENCE_ENTRY_TITLE,
   INTELLIGENCE_VISITOR_SIGNUP_MESSAGE,
   type IntelligenceEntryActionId,
 } from "@/lib/intelligence-interests";
@@ -2861,35 +2859,24 @@ export function IntelligencePanel({
                 </EmptyContent>
               ) : (
                 <>
-                  <EmptyHeader className="max-w-xl gap-3">
-                    <EmptyMedia
-                      variant="icon"
-                      className="mb-1 size-[clamp(3.5rem,min(14cqi,28cqb),6rem)] rounded-xl p-2"
-                    >
+                  <EmptyHeader className="max-w-xl">
+                    <EmptyMedia className="size-56">
                       <img
                         src="/marketing/godmode-mark.png"
                         alt="ReBoticsAI"
                         className="size-full object-contain dark:invert"
                       />
                     </EmptyMedia>
-                    <EmptyTitle className="text-[clamp(1.25rem,min(3.4cqi,4.8cqb),1.625rem)]">
-                      {INTELLIGENCE_ENTRY_TITLE}
-                    </EmptyTitle>
-                    {INTELLIGENCE_ENTRY_QUESTION ? (
-                      <EmptyDescription className="text-[clamp(1.05rem,min(3cqi,4.2cqb),1.35rem)] text-foreground">
-                        {INTELLIGENCE_ENTRY_QUESTION}
-                      </EmptyDescription>
-                    ) : null}
                   </EmptyHeader>
                   <EmptyContent className="max-w-2xl">
-                    <div className="flex w-full flex-col items-center gap-2.5 @min-[28rem]/intel-greeting:flex-row @min-[28rem]/intel-greeting:justify-center @min-[28rem]/intel-greeting:gap-3">
+                    <div className="flex w-full justify-center">
                       {INTELLIGENCE_ENTRY_ACTIONS.map((item) => (
                         <Button
                           key={item.id}
                           type="button"
                           variant="outline"
-                          size="sm"
-                          className="px-4"
+                          size="lg"
+                          className="h-14 px-8 text-base"
                           disabled={busy}
                           onClick={() => handleEntryAction(item.id)}
                         >
