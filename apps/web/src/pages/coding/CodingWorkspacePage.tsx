@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   ChevronRightIcon,
   FileIcon,
@@ -146,6 +148,57 @@ function TreeNode({
         ))}
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+function FilePreview({
+  path,
+  content,
+}: {
+  path: string | null;
+  content: string;
+}) {
+  if (!path) {
+    return (
+      <Empty className="flex-1 border-0">
+        <EmptyHeader>
+          <EmptyTitle>Select a file</EmptyTitle>
+          <EmptyDescription>
+            Open a file to render a preview here.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+
+  const extension = path.split(".").pop()?.toLowerCase();
+  if (extension === "md" || extension === "markdown") {
+    return (
+      <ScrollArea className="min-h-[24rem] flex-1 rounded-md border p-4">
+        <div className="mx-auto max-w-3xl space-y-2 text-sm leading-relaxed">
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+        </div>
+      </ScrollArea>
+    );
+  }
+
+  if (extension === "html" || extension === "htm") {
+    return (
+      <iframe
+        title={`Preview ${path}`}
+        srcDoc={content}
+        sandbox=""
+        className="min-h-[24rem] w-full flex-1 rounded-md border bg-white"
+      />
+    );
+  }
+
+  return (
+    <ScrollArea className="min-h-[24rem] flex-1 rounded-md border bg-muted/30">
+      <pre className="whitespace-pre-wrap p-3 font-mono text-xs">
+        {content || "(empty file)"}
+      </pre>
+    </ScrollArea>
   );
 }
 
@@ -322,6 +375,7 @@ export default function CodingWorkspacePage({
       <Tabs defaultValue="files" className="flex min-h-0 flex-1 flex-col gap-4">
         <TabsList variant="line" className="w-full shrink-0 justify-start">
           <TabsTrigger value="files">Files</TabsTrigger>
+          <TabsTrigger value="preview">Preview</TabsTrigger>
           <TabsTrigger value="git" onClick={() => void refreshGit()}>
             Git
           </TabsTrigger>
@@ -449,6 +503,17 @@ export default function CodingWorkspacePage({
               )}
             </section>
           </div>
+        </TabsContent>
+
+        <TabsContent
+          value="preview"
+          className="mt-0 flex min-h-[28rem] flex-col gap-2"
+        >
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <code className="min-w-0 flex-1 truncate">{selectedPath ?? "No file selected"}</code>
+            {dirty ? <Badge variant="secondary">Unsaved changes</Badge> : null}
+          </div>
+          <FilePreview path={selectedPath} content={content} />
         </TabsContent>
 
         <TabsContent value="git" className="mt-0">

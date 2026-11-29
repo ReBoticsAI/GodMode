@@ -1252,7 +1252,7 @@ export function IntelligencePanel({
   );
 
   const onDirectorySelectAgent = useCallback(
-    (id: string) => {
+    (id: string, label?: string) => {
       if (isVisitor && id !== VISITOR_AGENT_ID) return;
       if (isChannelAgentId(id)) {
         void ensureAgentDm(id)
@@ -1263,6 +1263,7 @@ export function IntelligencePanel({
             });
             setActiveAgentId(id, { retainChatTarget: true });
             setPanelTab("chat");
+            if (!isVisitor) shellChrome?.openAgentDrawer(id, { label });
             void refreshDmConversations();
             if (directoryAsSheet) setDirectoryOpen(false);
           })
@@ -1275,13 +1276,13 @@ export function IntelligencePanel({
           });
         return;
       }
-      // Persona / Intelligence: chat with that agent. Calendar / Tasks /
-      // Knowledge stay on Profile tabs for the active agent (same plane).
-      // Close Apps drawer so a second Calendar does not stack over Profile.
+      // Persona / specialist rows select the chat target and keep the right
+      // drawer open on that agent's own surfaces. The left sheet may still
+      // close on narrow screens.
       setChatTarget({ kind: "agent", agentId: id });
       setActiveAgentId(id);
       setPanelTab("chat");
-      shellChrome?.closeDrawer();
+      if (!isVisitor) shellChrome?.openAgentDrawer(id, { label });
       if (directoryAsSheet) setDirectoryOpen(false);
     },
     [

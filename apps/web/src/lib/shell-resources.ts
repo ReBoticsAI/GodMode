@@ -238,6 +238,33 @@ export function collectShellNodeAgentIds(
   return ids;
 }
 
+export interface AgentOwnedShellNodes {
+  byAgent: Map<string, StructureNode[]>;
+  unowned: StructureNode[];
+}
+
+/** Group structure pages by their durable agent owner for the Agents plane. */
+export function groupShellNodesByAgentOwner(
+  nodes: StructureNode[],
+  agentIds: ReadonlySet<string>
+): AgentOwnedShellNodes {
+  const byAgent = new Map<string, StructureNode[]>();
+  const unowned: StructureNode[] = [];
+  for (const node of nodes) {
+    const ownerId =
+      node.agentId?.trim() ||
+      (node.ownerKind === "agent" ? node.ownerId?.trim() || null : null);
+    if (ownerId && agentIds.has(ownerId)) {
+      const siblings = byAgent.get(ownerId) ?? [];
+      siblings.push(node);
+      byAgent.set(ownerId, siblings);
+    } else {
+      unowned.push(node);
+    }
+  }
+  return { byAgent, unowned };
+}
+
 /**
  * Convert the kernel-owned structure tree into owner sections for the Directory.
  * Cloud and install groups stay present even when they have no stored children;

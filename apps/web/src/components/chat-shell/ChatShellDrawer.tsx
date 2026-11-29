@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Columns2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -25,9 +26,13 @@ import {
   openDashboardShellSurface,
 } from "./ChatShellSurfaceHost";
 import { DashboardPanel } from "./DashboardPanel";
-import { useCollaborationCanvas } from "./collaboration-canvas-context";
+import { useOptionalCollaborationCanvas } from "./collaboration-canvas-context";
 
-type DrawerTab = "page" | "context" | "canvas";
+const AgentDrawerPanel = lazy(() =>
+  import("./AgentDrawerPanel").then((m) => ({ default: m.AgentDrawerPanel }))
+);
+
+type DrawerTab = "page" | "context" | "agent" | "canvas";
 
 function occupantTitle(occupant: ShellDrawerOccupant | null): string {
   if (!occupant) return "Workspace";
@@ -36,6 +41,8 @@ function occupantTitle(occupant: ShellDrawerOccupant | null): string {
       return "Context";
     case "canvas":
       return "Canvas";
+    case "agent":
+      return occupant.label?.trim() || "Agent";
     case "dashboard":
       return "Dashboard";
     case "app":
@@ -53,15 +60,17 @@ export function ChatShellDrawer({ className }: { className?: string }) {
   const {
     drawer,
     pageDrawer,
+    agentDrawer,
     closeDrawer,
     drawerWidthPercent,
     cycleDrawerWidth,
     openPageDrawer,
     openContextDrawer,
+    openAgentDrawer,
     openCanvasDrawer,
     openPublicResourceDrawer,
   } = useChatShellChrome();
-  const { closeCanvas } = useCollaborationCanvas();
+  const collaborationCanvas = useOptionalCollaborationCanvas();
   const { nodes } = useStructure();
   const { setChatTarget } = useIntelligence();
   const { user } = useTenant();
@@ -76,13 +85,16 @@ export function ChatShellDrawer({ className }: { className?: string }) {
   const activeTab: DrawerTab =
     drawer.kind === "context"
       ? "context"
-      : drawer.kind === "canvas"
-        ? "canvas"
-        : "page";
+      : drawer.kind === "agent"
+        ? "agent"
+        : drawer.kind === "canvas"
+          ? "canvas"
+          : "page";
+  const agentTab = drawer.kind === "agent" ? drawer : agentDrawer;
 
   const onClose = () => {
     if (drawer.kind === "canvas") {
-      closeCanvas();
+      collaborationCanvas?.closeCanvas();
     }
     closeDrawer();
   };
@@ -146,7 +158,11 @@ export function ChatShellDrawer({ className }: { className?: string }) {
         onValueChange={(value) => {
           const next = value as DrawerTab;
           if (next === "context") openContextDrawer();
-          else if (next === "canvas") openCanvasDrawer();
+          else if (next === "agent") {
+            if (agentTab) {
+              openAgentDrawer(agentTab.agentId, { label: agentTab.label });
+            }
+          } else if (next === "canvas") openCanvasDrawer();
           else openPageDrawer(pageOccupant);
         }}
         className="flex min-h-0 flex-1 flex-col"
@@ -163,6 +179,13 @@ export function ChatShellDrawer({ className }: { className?: string }) {
               <TabsTrigger value="context" className="text-xs">
                 Context
               </TabsTrigger>
+              <TabsTrigger
+                value="agent"
+                className="text-xs"
+                disabled={!agentTab}
+              >
+                Agent
+              </TabsTrigger>
               <TabsTrigger value="canvas" className="text-xs">
                 Canvas
               </TabsTrigger>
@@ -176,9 +199,10 @@ export function ChatShellDrawer({ className }: { className?: string }) {
           {pageOccupant.kind === "dashboard" ? (
             <DashboardPanel
               onOpenResource={openResourceById}
-              onSelectAgent={(agentId) =>
-                setChatTarget({ kind: "agent", agentId })
-              }
+              onSelectAgent={(agentId) => {
+                setChatTarget({ kind: "agent", agentId });
+                openAgentDrawer(agentId);
+              }}
             />
           ) : null}
           {pageOccupant.kind === "app" ? (
@@ -199,6 +223,28 @@ export function ChatShellDrawer({ className }: { className?: string }) {
             className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
           >
             <ChatContextPanel embedded />
+          </TabsContent>
+        ) : null}
+        {!isVisitor ? (
+          <TabsContent
+            value="agent"
+            className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
+          >
+            {agentTab ? (
+              <Suspense
+                fallback={
+                  <p className="p-4 text-sm text-muted-foreground">
+                    Loading agent surfaces…
+                  </p>
+                }
+              >
+                <AgentDrawerPanel agentId={agentTab.agentId} />
+              </Suspense>
+            ) : (
+              <p className="p-4 text-sm text-muted-foreground">
+                Select an agent to open its surfaces.
+              </p>
+            )}
           </TabsContent>
         ) : null}
         {!isVisitor ? (

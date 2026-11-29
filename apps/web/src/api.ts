@@ -5164,15 +5164,16 @@ export async function createStructureNode(body: {
 }) {
   const row = await createRecordApi("StructureNode", {
     id: body.id,
-    parent_id: body.parentId ?? null,
+    // Omitting these lets the kernel apply the current user's Resources owner.
+    ...(body.parentId !== undefined ? { parent_id: body.parentId } : {}),
     label: body.label,
     icon: body.icon ?? "folder",
     segment: body.segment,
     kind: body.kind,
     right_sidebar: body.rightSidebar,
     object_type: body.objectType,
-    owner_kind: body.ownerKind,
-    owner_id: body.ownerId,
+    ...(body.ownerKind !== undefined ? { owner_kind: body.ownerKind } : {}),
+    ...(body.ownerId !== undefined ? { owner_id: body.ownerId } : {}),
   });
   return {
     id: row.id,

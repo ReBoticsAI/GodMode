@@ -70,6 +70,7 @@ import {
   buildShellResourceGroups,
   collectShellNodeAgentIds,
   findDashboardNode,
+  groupShellNodesByAgentOwner,
   shellResourceLabel,
   shellResourceTarget,
   type ShellResourceGroup,
@@ -172,7 +173,7 @@ export function ChatDirectorySidebar({
   /** Public resource open in the shell drawer, if any. */
   selectedResourceId?: string | null;
   className?: string;
-  onSelectAgent: (agentId: string) => void;
+  onSelectAgent: (agentId: string, label?: string) => void;
   onSelectConversation: (conversationId: string) => void;
   onSelectCloudChannel: (slug: string) => void;
   onOpenResource: (resourceId: string) => void;
@@ -431,6 +432,16 @@ export function ChatDirectorySidebar({
     [homeLabel, isAdmin, isVisitor, nodes, hiddenShellNodeIds]
   );
 
+  const visibleAgentIds = useMemo(
+    () =>
+      new Set(
+        otherAgents
+          .filter((a) => !contributedAgentIds.has(a.agentId))
+          .map((a) => a.agentId)
+      ),
+    [contributedAgentIds, otherAgents]
+  );
+
   const dashboardId = useMemo(
     () => (isVisitor ? null : findDashboardNode(nodes)?.id ?? null),
     [isVisitor, nodes]
@@ -458,11 +469,12 @@ export function ChatDirectorySidebar({
     const target = shellResourceTarget(node);
     if (!target) return;
     if (target.kind === "agent") {
-      onSelectAgent(target.agentId);
+      const label = otherAgents.find((a) => a.agentId === target.agentId)?.label;
+      onSelectAgent(target.agentId, label);
       return;
     }
     if (target.kind === "self-agent") {
-      if (homeAgentId) onSelectAgent(homeAgentId);
+      if (homeAgentId) onSelectAgent(homeAgentId, homeLabel);
       return;
     }
     if (!shellChrome) return;
@@ -630,27 +642,71 @@ export function ChatDirectorySidebar({
     }
 
     if (group.key === "agents" || group.key === "agent") {
-      const ownedRows = group.nodes.map((node) => renderShellNode(node));
-      const visibleAgents = otherAgents.filter(
-        (a) => !contributedAgentIds.has(a.agentId)
+      const grouped = groupShellNodesByAgentOwner(
+        group.nodes,
+        visibleAgentIds
       );
-      const agentRows = visibleAgents.map((a) => (
-        <DirectoryRow
-          key={`agent-${a.agentId}`}
-          label={a.label}
-          icon={<BotIcon data-icon="inline-start" />}
-          selected={isAgentRowSelected(a.agentId)}
-          onClick={() => onSelectAgent(a.agentId)}
-        />
-      ));
-      if (ownedRows.length === 0 && agentRows.length === 0) {
+      const looseRows = grouped.unowned.map((node) => renderShellNode(node));
+
+      const visibleAgents = otherAgents.filter((a) =>
+        visibleAgentIds.has(a.agentId)
+      );
+      const agentRows = visibleAgents.map((a) => {
+        const children = grouped.byAgent.get(a.agentId) ?? [];
+        const rowKey = `agent-owned:${a.agentId}`;
+        const expanded = children.length > 0 && expandedResources.has(rowKey);
+        return (
+          <div key={rowKey} className="flex flex-col gap-0.5">
+            <div className="relative">
+              <DirectoryRow
+                label={a.label}
+                icon={<BotIcon data-icon="inline-start" />}
+                selected={isAgentRowSelected(a.agentId)}
+                className={children.length > 0 ? "pr-8" : undefined}
+                onClick={() => {
+                  onSelectAgent(a.agentId, a.label);
+                  if (children.length > 0) {
+                    setExpandedResources((prev) => new Set(prev).add(rowKey));
+                  }
+                }}
+              />
+              {children.length > 0 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="absolute right-1 top-1/2 size-6 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                  aria-label={`${expanded ? "Collapse" : "Expand"} ${a.label} pages`}
+                  aria-expanded={expanded}
+                  onClick={() =>
+                    setExpandedResources((prev) => {
+                      const next = new Set(prev);
+                      if (next.has(rowKey)) next.delete(rowKey);
+                      else next.add(rowKey);
+                      return next;
+                    })
+                  }
+                >
+                  {expanded ? <ChevronDownIcon /> : <ChevronRightIcon />}
+                </Button>
+              ) : null}
+            </div>
+            {expanded ? (
+              <div className="flex flex-col gap-0.5 ps-2">
+                {children.map((node) => renderShellNode(node, true))}
+              </div>
+            ) : null}
+          </div>
+        );
+      });
+      if (looseRows.length === 0 && agentRows.length === 0) {
         return (
           <p className="px-2 py-1 text-xs text-muted-foreground">No agents</p>
         );
       }
       return (
         <>
-          {ownedRows}
+          {looseRows}
           {agentRows}
         </>
       );
@@ -690,7 +746,7 @@ export function ChatDirectorySidebar({
                 icon={<BotIcon data-icon="inline-start" />}
                 treeChild
                 selected={isAgentRowSelected(a.agentId)}
-                onClick={() => onSelectAgent(a.agentId)}
+                onClick={() => onSelectAgent(a.agentId, a.label)}
               />
             ));
             const childCount = pluginNodes.length + pluginAgentRows.length;
@@ -979,7 +1035,7 @@ export function ChatDirectorySidebar({
             icon={<BotIcon data-icon="inline-start" />}
             treeChild
             selected={isAgentRowSelected(agentId)}
-            onClick={() => onSelectAgent(agentId)}
+            onClick={() => onSelectAgent(agentId, slug)}
           />
         ) : null}
         {!isVisitor && agentId ? renderDocuments(agentId) : null}

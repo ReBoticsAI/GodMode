@@ -76,6 +76,14 @@ export interface PageRow {
 
 const SLUG_RE = /^[a-z][a-z0-9-]*$/;
 
+/** Durable home for pages a person creates for their own persona. */
+export const PERSON_RESOURCES_NODE_ID = "you-digital-resources";
+
+/** Kernel agent id convention for a user's Digital You persona. */
+export function personaAgentIdForUser(userId: string): string {
+  return `user-${userId}`;
+}
+
 export function isValidSlug(value: unknown): value is string {
   return typeof value === "string" && SLUG_RE.test(value);
 }
@@ -716,18 +724,6 @@ export function seedShellResources(db: AppDatabase): void {
   ];
   const children: Array<Parameters<typeof insertIgnoreStructureNode>[1]> = [
     {
-      id: "agents-overview",
-      parentId: "agents",
-      label: "Overview",
-      icon: "bot",
-      segment: "overview",
-      kind: "agents",
-      ownerKind: "agent",
-      ownerId: "intelligence",
-      builtIn: 1,
-      sortOrder: 0,
-    },
-    {
       id: "admin-users",
       parentId: "admin",
       label: "Users",
@@ -858,6 +854,18 @@ export function seedShellResources(db: AppDatabase): void {
       ownerId: "self",
       builtIn: 1,
       sortOrder: 5,
+    },
+    {
+      id: PERSON_RESOURCES_NODE_ID,
+      parentId: "you-digital",
+      label: "Resources",
+      icon: "folder",
+      segment: "resources",
+      kind: "resources",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 6,
     },
     {
       id: "you-tasks",
@@ -1182,6 +1190,78 @@ export function migrateChatFirstShellTreeV48(db: AppDatabase): void {
   reorderShellResources(db);
 }
 
+/**
+ * Owner-based Directory cleanup. Person-created pages live under Digital You >
+ * Resources, agent-linked pages follow their agent into the Agents plane, and
+ * the old department/division wrappers are removed. Plugin-owned trees are not
+ * touched here because their provenance comes from plugin_contributions.
+ */
+export function migrateOwnerBasedShellTreeV50(db: AppDatabase): void {
+  seedShellResources(db);
+  upsertNode(db, {
+    id: PERSON_RESOURCES_NODE_ID,
+    parentId: "you-digital",
+    label: "Resources",
+    icon: "folder",
+    segment: "resources",
+    kind: "resources",
+    rightSidebar: null,
+    sortOrder: 6,
+    ownerKind: "person",
+    ownerId: "self",
+  });
+  db.prepare(
+    `UPDATE structure_nodes SET parent_id='you-digital' WHERE id=?`
+  ).run(PERSON_RESOURCES_NODE_ID);
+
+  // The Agents section no longer needs a separate overview row. Each agent
+  // row opens its own drawer area, and agent-owned pages sit under that row.
+  db.prepare(
+    `DELETE FROM structure_nodes WHERE id='agents-overview' AND built_in=1`
+  ).run();
+
+  const agentOwnedPages = [
+    "investments-interactive-brokers",
+    "investments-questrade",
+    "trading-trump-tracker",
+  ];
+  for (const id of agentOwnedPages) {
+    db.prepare(
+      `UPDATE structure_nodes
+          SET parent_id='agents', owner_kind='agent',
+              agent_id=CASE WHEN agent_id IS NULL OR TRIM(agent_id)='' THEN agent_id ELSE TRIM(agent_id) END,
+              owner_id=CASE WHEN agent_id IS NULL OR TRIM(agent_id)='' THEN owner_id ELSE TRIM(agent_id) END
+        WHERE id=?`
+    ).run(id);
+  }
+  db.prepare(
+    `UPDATE structure_nodes
+        SET sort_order=CASE id
+          WHEN 'investments-interactive-brokers' THEN 0
+          WHEN 'investments-questrade' THEN 1
+          WHEN 'trading-trump-tracker' THEN 2
+          ELSE sort_order
+        END
+      WHERE id IN ('investments-interactive-brokers','investments-questrade','trading-trump-tracker')`
+  ).run();
+
+  const deprecatedRoots = ["ecommerce", "content", "investments"];
+  const pruneSubtree = db.prepare(
+    `WITH RECURSIVE doomed(id) AS (
+       SELECT id FROM structure_nodes WHERE id=? OR parent_id=?
+       UNION ALL
+       SELECT child.id FROM structure_nodes child
+         JOIN doomed parent ON child.parent_id=parent.id
+     )
+     DELETE FROM structure_nodes WHERE id IN (SELECT id FROM doomed)`
+  );
+  for (const root of deprecatedRoots) {
+    pruneSubtree.run(root, root);
+  }
+
+  reorderShellResources(db);
+}
+
 export function migrateShellResourceSurfaces(db: AppDatabase): void {
   seedShellResources(db);
 
@@ -1239,10 +1319,10 @@ export function migrateShellResourceSurfaces(db: AppDatabase): void {
           WHEN 'you-digital-events' THEN 3
           WHEN 'you-digital-benchmarks' THEN 4
           WHEN 'you-digital-knowledge' THEN 5
+          WHEN 'you-digital-resources' THEN 6
           WHEN 'admin-users' THEN 0
           WHEN 'admin-releases' THEN 1
           WHEN 'admin-inference' THEN 2
-          WHEN 'agents-overview' THEN 0
           WHEN 'platform-intelligence' THEN 0
           WHEN 'platform-wiki' THEN 1
           WHEN 'platform-records' THEN 2
@@ -1256,7 +1336,8 @@ export function migrateShellResourceSurfaces(db: AppDatabase): void {
         'you-digital-workflows',
         'you-digital-hooks','you-digital-schedules','you-digital-events',
         'you-digital-benchmarks','you-digital-knowledge',
-        'admin-users','admin-releases','admin-inference','agents-overview',
+        'you-digital-resources',
+        'admin-users','admin-releases','admin-inference',
         'platform-intelligence','platform-wiki',
         'platform-records','platform-shared','platform-settings'
       )`

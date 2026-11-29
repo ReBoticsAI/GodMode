@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import Database from "better-sqlite3";
 import { migrateTenantDb } from "../../db.js";
+import { createStructureNodeRecord } from "../../kernel/adapters/structure-node.js";
 import {
   backfillPluginContributions,
   listPluginContributions,
 } from "../plugin-contributions.js";
 
 const EXPECTED_IDS = [
-  "agents-overview",
   "admin-inference",
   "platform-shared",
   "platform-records",
@@ -20,6 +20,7 @@ const EXPECTED_IDS = [
   "you-digital-events",
   "you-digital-benchmarks",
   "you-digital-knowledge",
+  "you-digital-resources",
 ];
 
 const RETIRED_IDS = [
@@ -52,6 +53,8 @@ describe("chat-first shell resource tree (#875)", () => {
     expect(migrationName(db, 46)).toBe("shell_notifications_header_v1");
     expect(migrationName(db, 47)).toBe("vault_surface_consolidation_v1");
     expect(migrationName(db, 48)).toBe("chat_first_shell_tree_v1");
+    expect(migrationName(db, 49)).toBe("plugin_contribution_registry_v1");
+    expect(migrationName(db, 50)).toBe("owner_based_shell_tree_v1");
 
     const rows = db
       .prepare(
@@ -109,6 +112,15 @@ describe("chat-first shell resource tree (#875)", () => {
       )
       .all(...RETIRED_IDS) as Array<{ id: string }>;
     expect(retired).toEqual([]);
+
+    const resources = db
+      .prepare(`SELECT parent_id, label FROM structure_nodes WHERE id='you-digital-resources'`)
+      .get() as { parent_id: string; label: string };
+    expect(resources.parent_id).toBe("you-digital");
+    expect(resources.label).toBe("Resources");
+    expect(
+      db.prepare(`SELECT id FROM structure_nodes WHERE id='agents-overview'`).get()
+    ).toBeUndefined();
 
     const vault = db
       .prepare(`SELECT label, sort_order FROM structure_nodes WHERE id='you-personal-vault'`)
@@ -301,5 +313,122 @@ describe("chat-first shell resource tree (#875)", () => {
           c.objectId === "trading-polymarket"
       )
     ).toBe(false);
+  });
+
+  it("moves owner-based pages to agents and removes retired wrappers in v50", () => {
+    const db = new Database(":memory:");
+    migrateTenantDb(db);
+
+    const insert = (id: string, parentId: string | null, agentId: string | null) =>
+      db
+        .prepare(
+          `INSERT INTO structure_nodes
+             (id, parent_id, label, icon, segment, kind, agent_id, owner_kind, owner_id, built_in, sort_order)
+           VALUES (?, ?, ?, 'folder', ?, 'placeholder', ?, 'person', 'self', 1, 0)`
+        )
+        .run(id, parentId, id, id, agentId);
+
+    insert("ecommerce", "you", null);
+    insert("ecommerce-website", "ecommerce", null);
+    insert("content", "you", null);
+    insert("content-x", "content", null);
+    insert("misc-child", "content", null);
+    insert("investments", "you", null);
+    insert("investments-interactive-brokers", "investments", "interactive-brokers");
+    insert("investments-questrade", "investments", "questrade");
+    insert("trading", "you", null);
+    insert("trading-trump-tracker", "trading", "trump-tracker");
+    db.prepare(
+      `INSERT INTO structure_nodes
+         (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
+       VALUES ('agents-overview', 'agents', 'Overview', 'bot', 'overview', 'agents',
+               'agent', 'intelligence', 1, 0)`
+    ).run();
+    db.prepare("DELETE FROM schema_version WHERE version = 50").run();
+
+    migrateTenantDb(db);
+
+    expect(migrationName(db, 50)).toBe("owner_based_shell_tree_v1");
+    expect(
+      db
+        .prepare(
+          `SELECT id FROM structure_nodes WHERE id IN
+             ('ecommerce','ecommerce-website','content','content-x','misc-child','investments','agents-overview')`
+        )
+        .all()
+    ).toEqual([]);
+    const kept = db
+      .prepare(
+        `SELECT id, parent_id, agent_id, owner_kind, owner_id
+           FROM structure_nodes
+          WHERE id IN ('investments-interactive-brokers','investments-questrade','trading-trump-tracker')
+          ORDER BY id`
+      )
+      .all() as Array<{
+      id: string;
+      parent_id: string;
+      agent_id: string;
+      owner_kind: string;
+      owner_id: string;
+    }>;
+    expect(kept).toEqual([
+      {
+        id: "investments-interactive-brokers",
+        parent_id: "agents",
+        agent_id: "interactive-brokers",
+        owner_kind: "agent",
+        owner_id: "interactive-brokers",
+      },
+      {
+        id: "investments-questrade",
+        parent_id: "agents",
+        agent_id: "questrade",
+        owner_kind: "agent",
+        owner_id: "questrade",
+      },
+      {
+        id: "trading-trump-tracker",
+        parent_id: "agents",
+        agent_id: "trump-tracker",
+        owner_kind: "agent",
+        owner_id: "trump-tracker",
+      },
+    ]);
+  });
+
+  it("defaults person-created pages to their own Resources tree", () => {
+    const db = new Database(":memory:");
+    migrateTenantDb(db);
+
+    const created = createStructureNodeRecord(
+      db,
+      { id: "notes", label: "Notes", icon: "folder" },
+      { userId: "test-user", source: "http" }
+    ) as unknown as { data: Record<string, unknown> };
+    const row = db
+      .prepare(`SELECT parent_id, owner_kind, owner_id FROM structure_nodes WHERE id=?`)
+      .get("you-digital-resources-notes") as {
+      parent_id: string;
+      owner_kind: string;
+      owner_id: string;
+    };
+
+    expect(row).toEqual({
+      parent_id: "you-digital-resources",
+      owner_kind: "agent",
+      owner_id: "user-test-user",
+    });
+    expect(created.data.id).toBe("you-digital-resources-notes");
+
+    createStructureNodeRecord(
+      db,
+      { id: "root-page", label: "Root page", icon: "folder", parent_id: null },
+      { userId: "test-user", source: "http" }
+    );
+    expect(
+      (db
+        .prepare(`SELECT parent_id FROM structure_nodes WHERE id='root-page'`)
+        .get() as { parent_id: string | null }).parent_id
+    ).toBeNull();
   });
 });

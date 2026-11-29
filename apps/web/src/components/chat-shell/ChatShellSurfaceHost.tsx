@@ -92,7 +92,7 @@ function SurfaceBody({
         />
       );
     case "benchmarks":
-      return <BenchmarksPanel />;
+      return <BenchmarksPanel agentId={personaAgentId ?? undefined} />;
     case "knowledge":
       return <KnowledgePanel agentId={personaAgentId ?? undefined} />;
     case "write":
@@ -165,6 +165,7 @@ export function ChatShellSurfaceHost() {
   const {
     drawer,
     openAppDrawer,
+    openAgentDrawer,
     openDashboardDrawer,
     openPublicResourceDrawer,
   } = useChatShellChrome();
@@ -366,6 +367,7 @@ export function ChatShellSurfaceHost() {
         return;
       }
       setChatTarget({ kind: "agent", agentId: deepLink.agentId });
+      openAgentDrawer(deepLink.agentId);
       return;
     }
     if (
@@ -379,6 +381,7 @@ export function ChatShellSurfaceHost() {
     authenticated,
     chatTarget,
     drawer,
+    openAgentDrawer,
     openDashboardDrawer,
     openPublicResourceDrawer,
     openSurface,

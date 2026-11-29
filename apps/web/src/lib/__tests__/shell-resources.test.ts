@@ -13,6 +13,7 @@ import {
   buildShellResourceGroups,
   collectShellNodeAgentIds,
   findDashboardNode,
+  groupShellNodesByAgentOwner,
   isPublicSiteOwner,
   resolveShellDeepLink,
   shellResourceLabel,
@@ -525,6 +526,47 @@ describe("owner-derived shell resources", () => {
     expect(
       collectShellNodeAgentIds(flat, sierraIds)
     ).toEqual(new Set(["sierra-chart"]));
+  });
+
+  it("groups agent-owned pages under their durable agent owner", () => {
+    const pages = [
+      node({
+        id: "investments-interactive-brokers",
+        label: "Interactive Brokers",
+        kind: "placeholder",
+        parentId: "agents",
+        agentId: "interactive-brokers",
+        ownerKind: "agent",
+        ownerId: "interactive-brokers",
+      }),
+      node({
+        id: "trading-trump-tracker",
+        label: "Trump Tracker",
+        kind: "placeholder",
+        parentId: "agents",
+        ownerKind: "agent",
+        ownerId: "trump-tracker",
+      }),
+      node({
+        id: "unowned-page",
+        label: "Unowned",
+        kind: "placeholder",
+        parentId: "agents",
+      }),
+    ];
+
+    const grouped = groupShellNodesByAgentOwner(
+      pages,
+      new Set(["interactive-brokers", "trump-tracker"])
+    );
+    expect([...grouped.byAgent.keys()]).toEqual([
+      "interactive-brokers",
+      "trump-tracker",
+    ]);
+    expect(
+      grouped.byAgent.get("trump-tracker")?.map((page) => page.id)
+    ).toEqual(["trading-trump-tracker"]);
+    expect(grouped.unowned.map((page) => page.id)).toEqual(["unowned-page"]);
   });
 
   it("puts Admin above User for admins", () => {

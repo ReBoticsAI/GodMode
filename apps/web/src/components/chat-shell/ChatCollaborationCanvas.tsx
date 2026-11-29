@@ -20,8 +20,9 @@ import {
 import { cn } from "@/lib/utils";
 import { lazy, Suspense } from "react";
 import {
-  useCollaborationCanvas,
+  useOptionalCollaborationCanvas,
   type CollaborationCanvasKind,
+  type CollaborationCanvasState,
 } from "./collaboration-canvas-context";
 
 const BrowserStagePage = lazy(() => import("@/pages/browser/BrowserStagePage"));
@@ -78,8 +79,7 @@ const KINDS: Array<{
   },
 ];
 
-function CanvasBody() {
-  const { canvas } = useCollaborationCanvas();
+function CanvasBody({ canvas }: { canvas: CollaborationCanvasState }) {
   const meta = KINDS.find((k) => k.id === canvas.kind) ?? KINDS[0];
   const Icon = meta.icon;
 
@@ -171,7 +171,16 @@ export function ChatCollaborationCanvas({
   className?: string;
   embedded?: boolean;
 }) {
-  const { canvas, setCanvasKind, setCanvasTitle } = useCollaborationCanvas();
+  const api = useOptionalCollaborationCanvas();
+  const canvas: CollaborationCanvasState = api?.canvas ?? {
+    open: true,
+    kind: "image",
+    title: "Canvas",
+    body: "",
+    sessionId: null,
+  };
+  const setCanvasKind = api?.setCanvasKind ?? (() => undefined);
+  const setCanvasTitle = api?.setCanvasTitle ?? (() => undefined);
 
   if (!embedded && !canvas.open) return null;
 
@@ -216,7 +225,7 @@ export function ChatCollaborationCanvas({
         </TabsList>
       </Tabs>
       <Separator />
-      <CanvasBody />
+      <CanvasBody canvas={canvas} />
     </div>
   );
 }

@@ -18,17 +18,32 @@ export type ShellDrawerApp = {
   surface: GraphFloatingSurface;
 };
 
+export type ShellDrawerAgentOccupant = {
+  kind: "agent";
+  agentId: string;
+  label?: string;
+};
+
 export type ShellDrawerOccupant =
   | { kind: "context" }
   | { kind: "canvas" }
+  | ShellDrawerAgentOccupant
   | { kind: "dashboard" }
   | { kind: "app"; app: ShellDrawerApp }
   | { kind: "public-resource"; resourceId: string };
 
 export function isShellDrawerPage(
   occupant: ShellDrawerOccupant | null
-): occupant is Exclude<ShellDrawerOccupant, { kind: "context" } | { kind: "canvas" }> {
-  return occupant != null && occupant.kind !== "context" && occupant.kind !== "canvas";
+): occupant is Exclude<
+  ShellDrawerOccupant,
+  { kind: "context" } | { kind: "canvas" } | ShellDrawerAgentOccupant
+> {
+  return (
+    occupant != null &&
+    occupant.kind !== "context" &&
+    occupant.kind !== "canvas" &&
+    occupant.kind !== "agent"
+  );
 }
 
 export function isNotificationsDrawerOccupant(
@@ -64,13 +79,16 @@ type ChatShellChromeContextValue = {
   toggleDirectory: () => void;
   /** Active secondary surface. Null means chat-only (+ directory when open). */
   drawer: ShellDrawerOccupant | null;
-  /** Last page occupant, restored when leaving Context or Canvas tabs. */
+  /** Last page occupant, restored when leaving Context, Agent, or Canvas tabs. */
   pageDrawer: ShellDrawerOccupant;
+  /** Last agent shown in the Agent tab, so tab switching keeps its scope. */
+  agentDrawer: ShellDrawerAgentOccupant | null;
   drawerOpen: boolean;
   drawerWidthPercent: ShellDrawerWidthPercent;
   setDrawerWidthPercent: (percent: ShellDrawerWidthPercent) => void;
   cycleDrawerWidth: () => void;
   openContextDrawer: () => void;
+  openAgentDrawer: (agentId: string, options?: { label?: string }) => void;
   openCanvasDrawer: () => void;
   openDashboardDrawer: () => void;
   /** `transient` keeps the previous drawer for notifications and similar popovers. */
@@ -105,6 +123,8 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
     kind: "public-resource",
     resourceId: DEFAULT_PUBLIC_RESOURCE_ID,
   });
+  const [agentDrawer, setAgentDrawer] =
+    useState<ShellDrawerAgentOccupant | null>(null);
   const [drawerWidthPercent, setDrawerWidthPercentState] =
     useState<ShellDrawerWidthPercent>(50);
   const landingApplied = useRef(false);
@@ -122,7 +142,13 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (drawer && !isNotificationsDrawerOccupant(drawer)) {
+    if (
+      drawer &&
+      drawer.kind !== "context" &&
+      drawer.kind !== "agent" &&
+      drawer.kind !== "canvas" &&
+      !isNotificationsDrawerOccupant(drawer)
+    ) {
       lastDrawer.current = drawer;
     }
   }, [drawer]);
@@ -195,6 +221,21 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
     transientReturn.current = null;
     setDrawer({ kind: "context" });
   }, []);
+
+  const openAgentDrawer = useCallback(
+    (agentId: string, options?: { label?: string }) => {
+      interacted.current = true;
+      transientReturn.current = null;
+      const next: ShellDrawerAgentOccupant = {
+        kind: "agent",
+        agentId,
+        ...(options?.label?.trim() ? { label: options.label.trim() } : {}),
+      };
+      setAgentDrawer(next);
+      setDrawer(next);
+    },
+    []
+  );
 
   const openCanvasDrawer = useCallback(() => {
     interacted.current = true;
@@ -270,11 +311,13 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
       toggleDirectory,
       drawer,
       pageDrawer,
+      agentDrawer,
       drawerOpen: drawer != null,
       drawerWidthPercent,
       setDrawerWidthPercent,
       cycleDrawerWidth,
       openContextDrawer,
+      openAgentDrawer,
       openCanvasDrawer,
       openDashboardDrawer,
       openAppDrawer,
@@ -288,10 +331,12 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
       toggleDirectory,
       drawer,
       pageDrawer,
+      agentDrawer,
       drawerWidthPercent,
       setDrawerWidthPercent,
       cycleDrawerWidth,
       openContextDrawer,
+      openAgentDrawer,
       openCanvasDrawer,
       openDashboardDrawer,
       openAppDrawer,

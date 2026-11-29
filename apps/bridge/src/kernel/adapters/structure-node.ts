@@ -4,6 +4,8 @@ import {
   createNode,
   deleteNode,
   flattenStructureNodes,
+  PERSON_RESOURCES_NODE_ID,
+  personaAgentIdForUser,
   readStructure,
   reorderNodes,
   setNodeAgent,
@@ -89,12 +91,43 @@ function slugFromId(id: string, parentId: string | null): string {
 
 export function createStructureNodeRecord(
   db: AppDatabase,
-  data: RecordData
+  data: RecordData,
+  ctx?: { userId?: string | null; agentId?: string | null; source?: string }
 ): RecordRow {
-  const parentId =
-    data.parent_id === undefined || data.parent_id === null || data.parent_id === ""
+  const actorUserId = ctx?.userId?.trim() || null;
+  const isPersonRequest = Boolean(actorUserId && !ctx?.agentId && ctx?.source !== "agent");
+  const parentSupplied = data.parent_id !== undefined;
+  const explicitParentId =
+    data.parent_id === null || data.parent_id === ""
       ? null
       : String(data.parent_id);
+  // Older tenants and minimal kernel fixtures may not have the Resources node
+  // yet. Fall back to a root page rather than failing the write.
+  const resourcesAvailable =
+    !parentSupplied &&
+    isPersonRequest &&
+    db
+      .prepare(`SELECT 1 FROM structure_nodes WHERE id=?`)
+      .get(PERSON_RESOURCES_NODE_ID) != null;
+  const parentId = parentSupplied
+    ? explicitParentId
+    : resourcesAvailable
+      ? PERSON_RESOURCES_NODE_ID
+      : null;
+  const ownerSupplied =
+    data.owner_kind !== undefined || data.owner_id !== undefined;
+  const ownerKind =
+    data.owner_kind === "agent" || data.owner_kind === "system"
+      ? data.owner_kind
+      : isPersonRequest && !ownerSupplied
+        ? "agent"
+        : "person";
+  const ownerId =
+    data.owner_id != null && data.owner_id !== ""
+      ? String(data.owner_id)
+      : isPersonRequest && !ownerSupplied && actorUserId
+        ? personaAgentIdForUser(actorUserId)
+        : "self";
   const rawId = data.id != null ? String(data.id) : "";
   const slug = parentId ? slugFromId(rawId || String(data.segment ?? ""), parentId) : rawId;
   try {
@@ -105,14 +138,8 @@ export function createStructureNodeRecord(
       icon: String(data.icon ?? "folder"),
       segment: data.segment != null ? String(data.segment) : undefined,
       kind: data.kind != null ? String(data.kind) : undefined,
-      ownerKind:
-        data.owner_kind === "agent" || data.owner_kind === "system"
-          ? data.owner_kind
-          : "person",
-      ownerId:
-        data.owner_id == null || data.owner_id === ""
-          ? "self"
-          : String(data.owner_id),
+      ownerKind,
+      ownerId,
       objectType:
         data.object_type === undefined
           ? undefined
@@ -209,7 +236,7 @@ export const structureNodeAdapter: RecordAdapter = {
   },
   get: (db, _def, id) => getStructureNodeRecord(db, id),
   create: (db, _def, data, ctx) => {
-    const row = createStructureNodeRecord(db, data);
+    const row = createStructureNodeRecord(db, data, ctx);
     ctx.bus?.emit("structure.node.created", {
       nodeId: row.id,
       tenantId: ctx.tenantId,

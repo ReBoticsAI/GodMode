@@ -61,13 +61,19 @@ import {
 export interface AgentsOrgChartProps {
   embedded?: boolean;
   agentsVersion?: number;
+  /** Focus one agent when the chart is embedded in an agent drawer. */
+  focusAgentId?: string;
 }
 
 function countOwnedPages(agentId: string, nodes: StructureNode[]): number {
   return flattenStructureNodes(nodes).filter((n) => n.agentId === agentId).length;
 }
 
-export function AgentsOrgChart({ embedded = false, agentsVersion = 0 }: AgentsOrgChartProps) {
+export function AgentsOrgChart({
+  embedded = false,
+  agentsVersion = 0,
+  focusAgentId,
+}: AgentsOrgChartProps) {
   const { nodes: structureNodes, reload: reloadStructure } = useStructure();
   const { user } = useTenant();
   const personaId = user ? userAgentIdForUser(user.id) : null;
@@ -135,6 +141,30 @@ export function AgentsOrgChart({ embedded = false, agentsVersion = 0 }: AgentsOr
     for (const id of hierarchy.children.keys()) next.add(id);
     return next;
   }, [hierarchy]);
+
+  useEffect(() => {
+    if (!focusAgentId) return;
+    setSelectedAgentId(focusAgentId);
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      let current: string | undefined = focusAgentId;
+      while (current) {
+        next.delete(current);
+        current = hierarchy.parent.get(current);
+      }
+      return next;
+    });
+    fitRef.current = true;
+  }, [focusAgentId, hierarchy]);
+
+  useEffect(() => {
+    setNodes((current) =>
+      current.map((node) => ({
+        ...node,
+        selected: node.id === selectedAgentId,
+      }))
+    );
+  }, [selectedAgentId, setNodes]);
 
   useEffect(() => {
     const root = agents.find((a) => a.id === ORG_ROOT_AGENT_ID);

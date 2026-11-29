@@ -271,12 +271,12 @@ type BenchPlane = "platform" | "user";
  * missions; specialized agents dogfood only their owned bench workflows.
  * Platform plane is Admin-only; User plane uses Vault keys.
  */
-export function BenchmarksPanel() {
+export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
   const { user } = useTenant();
   const { openPanel, activeAgentId } = useIntelligence();
   const isAdmin = Boolean(user?.isAdmin);
   const signedIn = Boolean(user?.id);
-  const benchAgentId = activeAgentId?.trim() || "intelligence";
+  const benchAgentId = agentId?.trim() || activeAgentId?.trim() || "intelligence";
   const isIntelligenceAgent = benchAgentId === "intelligence";
   const agentLabel = displayNameForAgent(benchAgentId);
   const [plane, setPlane] = useState<BenchPlane>(() =>

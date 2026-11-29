@@ -77,6 +77,10 @@ import {
   objectTypeForKernelTool,
 } from "../kernel/tool-exec.js";
 import { isRegisteredPageKind } from "../kernel/kind-registry.js";
+import {
+  PERSON_RESOURCES_NODE_ID,
+  personaAgentIdForUser,
+} from "./structure.js";
 import { getCloudDb } from "../core-db.js";
 import { getHostUsersDb } from "../host-users-db.js";
 import { broadcastCardActivity } from "../ws-broker.js";
@@ -2564,9 +2568,12 @@ export async function executeTool(
       const kind =
         args.kind != null ? String(args.kind) : undefined;
       if (kind && !isRegisteredPageKind(kind)) throw new Error(`invalid kind: ${kind}`);
+      const ownerId = ctx.userId?.trim()
+        ? personaAgentIdForUser(ctx.userId.trim())
+        : null;
       const body = {
         id: String(args.id ?? ""),
-        parentId: null,
+        parentId: PERSON_RESOURCES_NODE_ID,
         label: String(args.label ?? ""),
         icon: String(args.icon ?? ""),
         kind,
@@ -2580,10 +2587,13 @@ export async function executeTool(
               objectType: "StructureNode",
               data: {
                 id: body.id,
-                parent_id: null,
+                parent_id: body.parentId,
                 label: body.label,
                 icon: body.icon,
                 kind: body.kind,
+                ...(ownerId
+                  ? { owner_kind: "agent", owner_id: ownerId }
+                  : {}),
               },
             },
             kernelOperationContext(ctx)
@@ -2592,20 +2602,22 @@ export async function executeTool(
       );
     }
     case "create_division": {
-      const departmentId = String(args.departmentId ?? "");
       const kind =
         args.kind != null ? String(args.kind) : undefined;
       if (kind && !isRegisteredPageKind(kind)) throw new Error(`invalid kind: ${kind}`);
+      const ownerId = ctx.userId?.trim()
+        ? personaAgentIdForUser(ctx.userId.trim())
+        : null;
       const body = {
         id: String(args.id ?? ""),
-        parentId: departmentId,
+        parentId: PERSON_RESOURCES_NODE_ID,
         label: String(args.label ?? ""),
         icon: String(args.icon ?? ""),
         rightSidebar: args.rightSidebar != null ? String(args.rightSidebar) : undefined,
         kind,
         segment: args.segment != null ? String(args.segment) : undefined,
       };
-      return runPlatform(ctx, "create_division", { departmentId }, body, () =>
+      return runPlatform(ctx, "create_division", undefined, body, () =>
         Promise.resolve(
           executeKernelTool(
             ctx.db,
@@ -2620,6 +2632,9 @@ export async function executeTool(
                 right_sidebar: body.rightSidebar,
                 kind: body.kind,
                 segment: body.segment,
+                ...(ownerId
+                  ? { owner_kind: "agent", owner_id: ownerId }
+                  : {}),
               },
             },
             kernelOperationContext(ctx)
@@ -2628,43 +2643,42 @@ export async function executeTool(
       );
     }
     case "create_page": {
-      const departmentId = String(args.departmentId ?? "");
-      const divisionId = String(args.divisionId ?? "");
       const kind =
         args.kind != null ? String(args.kind) : undefined;
       if (kind && !isRegisteredPageKind(kind)) throw new Error(`invalid kind: ${kind}`);
+      const ownerId = ctx.userId?.trim()
+        ? personaAgentIdForUser(ctx.userId.trim())
+        : null;
       const body = {
         id: String(args.id ?? ""),
-        parentId: `${departmentId}-${divisionId}`,
+        parentId: PERSON_RESOURCES_NODE_ID,
         label: String(args.label ?? ""),
         icon: String(args.icon ?? ""),
         segment: String(args.segment ?? ""),
         kind,
       };
-      return runPlatform(
-        ctx,
-        "create_page",
-        { departmentId, divisionId },
-        body,
-        () =>
-          Promise.resolve(
-            executeKernelTool(
-              ctx.db,
-              "create_record",
-              {
-                objectType: "StructureNode",
-                data: {
-                  id: body.id,
-                  parent_id: body.parentId,
-                  label: body.label,
-                  icon: body.icon,
-                  segment: body.segment,
-                  kind: body.kind,
-                },
+      return runPlatform(ctx, "create_page", undefined, body, () =>
+        Promise.resolve(
+          executeKernelTool(
+            ctx.db,
+            "create_record",
+            {
+              objectType: "StructureNode",
+              data: {
+                id: body.id,
+                parent_id: body.parentId,
+                label: body.label,
+                icon: body.icon,
+                segment: body.segment,
+                kind: body.kind,
+                ...(ownerId
+                  ? { owner_kind: "agent", owner_id: ownerId }
+                  : {}),
               },
-              kernelOperationContext(ctx)
-            )
+            },
+            kernelOperationContext(ctx)
           )
+        )
       );
     }
     case "update_structure_node": {

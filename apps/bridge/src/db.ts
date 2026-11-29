@@ -20,6 +20,7 @@ import { ensurePlatformEventsWorkspaceSchema } from "./services/platform-events-
 import {
   migrateChatFirstShellTreeV48,
   migrateMarketplaceCategory,
+  migrateOwnerBasedShellTreeV50,
   migrateShellResourceCategories,
   migrateShellResourceSurfaces,
   migrateShellResourceSurfacesFinal,
@@ -1393,6 +1394,11 @@ export const TENANT_BOOT_MIGRATIONS = [
     version: 49,
     name: "plugin_contribution_registry_v1",
     up: migratePluginContributionRegistry,
+  },
+  {
+    version: 50,
+    name: "owner_based_shell_tree_v1",
+    up: migrateOwnerBasedShellTreeV50,
   },
 ] as const;
 
