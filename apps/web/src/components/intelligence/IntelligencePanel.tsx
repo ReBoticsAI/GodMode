@@ -2844,7 +2844,14 @@ export function IntelligencePanel({
             !isDmMode &&
             activeAgentId === "intelligence" &&
             (!authenticated || user?.temporary) && (
-            <Empty className="@container/intel-greeting h-full gap-5 border-0 px-4 @min-[32rem]/intel-greeting:gap-6">
+            <Empty
+              className={cn(
+                "@container/intel-greeting h-full border-0 px-4",
+                emptyOnboardingStep === "login"
+                  ? "gap-5 @min-[32rem]/intel-greeting:gap-6"
+                  : "gap-1"
+              )}
+            >
               {emptyOnboardingStep === "login" ? (
                 <EmptyContent className="max-w-md">
                   <AuthGate embedded onVisitorSignup={handleVisitorSignup} />
@@ -2860,7 +2867,7 @@ export function IntelligencePanel({
               ) : (
                 <>
                   <EmptyHeader className="max-w-xl">
-                    <EmptyMedia className="size-[28rem] max-w-full">
+                    <EmptyMedia className="!mb-0 size-[28rem] max-w-full">
                       <img
                         src="/marketing/godmode-mark.png"
                         alt="ReBoticsAI"
