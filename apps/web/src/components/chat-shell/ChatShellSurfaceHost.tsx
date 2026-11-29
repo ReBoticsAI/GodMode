@@ -22,7 +22,6 @@ import { AgentsContent } from "@/pages/Agents";
 import { AutomationsPanel } from "@/pages/Automations";
 import { ContactsContent } from "@/pages/ContactsFlow";
 import { MarketplaceContent } from "@/pages/Marketplace";
-import { PlatformVaultContent } from "@/pages/PlatformVault";
 import { ReleasesContent } from "@/pages/ReleaseSubmissionsPage";
 import { SettingsContent } from "@/pages/Settings";
 import { SharedContent } from "@/pages/Shared";
@@ -65,7 +64,6 @@ function SurfaceBody({
   switch (tab) {
     case "platform-vault":
     case "api-keys":
-      return <PlatformVaultContent embedded />;
     case "personal-vault":
       return <Vault mode="user" embedded />;
     case "admin":
@@ -274,6 +272,7 @@ export function ChatShellSurfaceHost() {
     openSurface(platform, {
       vault,
       sub: searchParams.get("sub"),
+      tab: null,
     });
   }, [drawer?.kind, openSurface, searchParams]);
 
@@ -315,7 +314,7 @@ export function ChatShellSurfaceHost() {
     ) {
       return;
     }
-    openSurface(deepLink.surface);
+    openSurface(deepLink.surface, deepLink.detail);
   }, [
     authenticated,
     chatTarget,

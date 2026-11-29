@@ -881,7 +881,7 @@ export function seedShellResources(db: AppDatabase): void {
     {
       id: "you-personal-vault",
       parentId: "you",
-      label: "Personal Vault",
+      label: "Vault",
       icon: "vault",
       segment: "vault",
       kind: "personal-vault",
@@ -965,19 +965,6 @@ export function seedShellResources(db: AppDatabase): void {
       sortOrder: 0,
     },
     {
-      id: "platform-vault",
-      parentId: "platform",
-      label: "Platform Vault",
-      icon: "vault",
-      segment: "vault",
-      kind: "platform-vault",
-      agentId: "intelligence",
-      ownerKind: "agent",
-      ownerId: "intelligence",
-      builtIn: 1,
-      sortOrder: 2,
-    },
-    {
       id: "platform-api-keys",
       parentId: "platform",
       label: "API keys",
@@ -988,7 +975,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 3,
+      sortOrder: 1,
     },
     {
       id: "platform-records",
@@ -1001,7 +988,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 4,
+      sortOrder: 2,
     },
     {
       id: "platform-shared",
@@ -1014,7 +1001,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 5,
+      sortOrder: 3,
     },
     {
       id: "platform-settings",
@@ -1027,7 +1014,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 6,
+      sortOrder: 4,
     },
   ];
 
@@ -1097,6 +1084,37 @@ export function migrateShellNotificationsInHeader(db: AppDatabase): void {
   reorderShellResources(db);
 }
 
+/**
+ * Consolidate the two user-facing vault rows into one Vault under You. Secret
+ * scopes and storage locations are unchanged. The old Platform Vault row is
+ * retired and any user-created children follow the single Vault row.
+ */
+export function migrateVaultSurfaceConsolidation(db: AppDatabase): void {
+  db.prepare(
+    `UPDATE structure_nodes SET label='Vault' WHERE id='you-personal-vault' AND built_in=1`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes SET parent_id='you-personal-vault' WHERE parent_id='platform-vault'`
+  ).run();
+  db.prepare(
+    `DELETE FROM structure_nodes WHERE id='platform-vault' AND built_in=1`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes
+        SET sort_order=CASE id
+          WHEN 'platform-api-keys' THEN 1
+          WHEN 'platform-records' THEN 2
+          WHEN 'platform-shared' THEN 3
+          WHEN 'platform-settings' THEN 4
+          ELSE sort_order
+        END
+      WHERE built_in=1 AND id IN (
+        'platform-api-keys','platform-records','platform-shared','platform-settings'
+      )`
+  ).run();
+  reorderShellResources(db);
+}
+
 export function migrateShellResourceSurfaces(db: AppDatabase): void {
   seedShellResources(db);
 
@@ -1160,11 +1178,10 @@ export function migrateShellResourceSurfaces(db: AppDatabase): void {
           WHEN 'admin-inference' THEN 2
           WHEN 'agents-overview' THEN 0
           WHEN 'platform-intelligence' THEN 0
-          WHEN 'platform-vault' THEN 2
-          WHEN 'platform-api-keys' THEN 3
-          WHEN 'platform-records' THEN 4
-          WHEN 'platform-shared' THEN 5
-          WHEN 'platform-settings' THEN 6
+          WHEN 'platform-api-keys' THEN 1
+          WHEN 'platform-records' THEN 2
+          WHEN 'platform-shared' THEN 3
+          WHEN 'platform-settings' THEN 4
           ELSE sort_order
         END
       WHERE built_in=1 AND id IN (
@@ -1174,7 +1191,7 @@ export function migrateShellResourceSurfaces(db: AppDatabase): void {
         'you-digital-hooks','you-digital-schedules','you-digital-events',
         'you-digital-benchmarks','you-digital-knowledge',
         'admin-users','admin-releases','admin-inference','agents-overview',
-        'platform-intelligence','platform-wiki','platform-vault',
+        'platform-intelligence','platform-wiki',
         'platform-api-keys','platform-records','platform-shared','platform-settings'
       )`
   ).run();

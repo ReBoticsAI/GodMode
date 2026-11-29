@@ -11,7 +11,7 @@ summary: "Your twin inside GodMode: shown as Digital <firstName>. Chat plus a Di
 
 **Digital You** is your twin inside GodMode. In the Directory it appears under **User <firstName>** as **Digital <firstName>** (for example Digital Dane), with a bot icon. That row opens chat with the persona agent (`user-{id}`).
 
-**Workflows**, **Hooks**, **Schedules**, **Events**, **Benchmarks**, and **Knowledge** live in that row’s Directory subtree and open in the unified drawer. Personal **Tasks**, **Calendar**, and **Personal Vault** sit beside the Digital row under User. The twin uses the same **user-owned** Calendars and Tasks SoR as the human (`sharesUserTooling`). There is no parallel agent calendar to migrate. The old chat Profile tab strip is retired.
+**Workflows**, **Hooks**, **Schedules**, **Events**, **Benchmarks**, and **Knowledge** live in that row’s Directory subtree and open in the unified drawer. Personal **Tasks**, **Calendar**, and **Vault** sit beside the Digital row under User. The twin uses the same **user-owned** Calendars and Tasks SoR as the human (`sharesUserTooling`). There is no parallel agent calendar to migrate. The old chat Profile tab strip is retired.
 
 It learns your voice and conventions. It guides you when you are here and stands in when you are not. It is distinct from Intelligence (the nervous system) and from specialized or channel agents (the muscles).
 

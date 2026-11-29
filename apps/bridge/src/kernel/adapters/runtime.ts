@@ -1230,7 +1230,7 @@ function platformAgentScope(owner: VaultOwner): string | null {
   if (owner.kind === "user") {
     throw httpError(
       400,
-      "LLM provider credentials belong in Platform or Agent Vault, not Personal Vault"
+      "LLM provider credentials belong in account or agent scope, not user-scope secrets"
     );
   }
   return owner.kind === "agent" ? owner.agentId : null;
@@ -3338,7 +3338,7 @@ export const GITHUB_INTEGRATION_ACTIONS: ActionDef[] = [
   {
     name: "status",
     label: "Status",
-    description: "Read Personal Vault GitHub Connect status.",
+    description: "Read Vault GitHub Connect status.",
     target: "collection",
     effect: "read",
     execution: "sync",
@@ -3370,7 +3370,7 @@ export const GITHUB_INTEGRATION_ACTIONS: ActionDef[] = [
   {
     name: "disconnect",
     label: "Disconnect",
-    description: "Clear Personal Vault GitHub Connect tokens.",
+    description: "Clear Vault GitHub Connect tokens.",
     target: "collection",
     effect: "destructive",
     execution: "sync",

@@ -7029,7 +7029,7 @@ export const TRIAL_PASTE_KEY_PATH = "Vault → Inference → Supported";
 
 /** GodMode Inference packs and subscriptions. */
 export const TRIAL_PAY_GODMODE_PATH =
-  "/platform-vault?vault=inference&sub=godmode";
+  "/vault?tab=inference&sub=godmode";
 
 export const TRIAL_PRIMARY_CTA_LABEL = "Get GodMode Inference";
 export const TRIAL_PAY_CTA_LABEL = "Buy $1 more";

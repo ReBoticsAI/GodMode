@@ -182,7 +182,7 @@ Self-Hosted alone is **not** merchant of record for paid Community listings. Sel
 **Local Sell checklist** (Marketplace → Sell on Self-Hosted, locked until complete):
 
 1. Connect GodMode Seller seat (Cloud sign-in or Seller checkout, then redirect back to Local).
-2. Connect GitHub (Personal Vault / Seller account).
+2. Connect GitHub (Vault / Seller account).
 3. Connect Stripe payouts (Seller Stripe Connect on Cloud).
 4. Accept Marketplace ToS.
 

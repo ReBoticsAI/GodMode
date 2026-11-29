@@ -85,6 +85,7 @@ import {
   STRUCTURE_SETTINGS_PATH,
   divisionFromPath,
   isChromelessPath,
+  legacySettingsVaultHref,
   type DepartmentNode,
   type DivisionNode,
 } from "@/lib/navigation";
@@ -198,23 +199,43 @@ function AppShell() {
 
   // Legacy product routes open as chat-shell drawers over home.
   useEffect(() => {
+    const q = new URLSearchParams(search);
+    // `/settings/platform?tab=vault` predates the standalone Settings route.
+    // Redirect it before the Settings surface is rewritten into a drawer.
+    const legacyVaultTarget = legacySettingsVaultHref(q);
+    if (pathname === SETTINGS_PATH && legacyVaultTarget) {
+      navigate(legacyVaultTarget, { replace: true });
+      return;
+    }
+    // Settings deep links stay on the Settings page. Directory rows open the
+    // Settings drawer through surface events instead of this path rewrite.
+    if (pathname === SETTINGS_PATH) return;
     const surface = floatingSurfaceForPath(pathname);
     if (!surface) return;
-    const q = new URLSearchParams(search);
+    if (surface.path === VAULT_PATH) {
+      // `/vault?tab=...` uses the inner Vault tab. Preserve it as `vault` and
+      // restore the surface id so the drawer can reopen from the URL alone.
+      q.set("vault", q.get("vault") ?? q.get("tab") ?? "integrations");
+      q.set("tab", surface.tab);
+    }
+    const nextSearch = q.toString();
     navigate(
       {
         pathname: HOME_PATH,
-        search: search || undefined,
+        search: nextSearch ? `?${nextSearch}` : undefined,
       },
       { replace: true }
     );
     const timer = window.setTimeout(() => {
+      const isVault = surface.path === VAULT_PATH;
       window.dispatchEvent(
         new CustomEvent(surface.event, {
           detail: {
             vault: q.get("vault"),
             sub: q.get("sub"),
-            tab: q.get("tab"),
+            // Vault events use `vault` for the inner tab. Passing `tab` here
+            // would replace the surface id in the canonical drawer URL.
+            tab: isVault ? null : q.get("tab"),
           },
         })
       );

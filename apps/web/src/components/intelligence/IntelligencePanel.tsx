@@ -3433,7 +3433,7 @@ export function IntelligencePanel({
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel>
-                      Cloud API (Platform Vault keys)
+                      Cloud API (Vault keys)
                     </DropdownMenuLabel>
                     {catalogVaultProviders.map((m) => (
                       <DropdownMenuItem
@@ -3476,7 +3476,7 @@ export function IntelligencePanel({
                     )
                   }
                 >
-                  Manage API keys (Platform Vault)
+                  Manage API keys (Vault)
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

@@ -90,7 +90,7 @@ For **local / provider / CLI / ACP / remote / cursor CLI** backends, the same wo
 ### Auth / secrets
 
 - Static `env` and `headers` from `mcp.json` are passed to the host (never shown in discovery summaries).
-- Vault-backed values: set an env or header to `vault:secret_name` or `{{vault:secret_name}}`. Bridge resolves from Agent Vault → Workspace platform → Platform Vault (same order as other secrets).
+- Vault-backed values: set an env or header to `vault:secret_name` or `{{vault:secret_name}}`. Bridge resolves from Agent Vault → Workspace platform → Vault (same order as other secrets).
 - Interactive OAuth (SDK `auth` / browser login) is **not** driven by Bridge for the host path yet. Prefer servers that accept a token via env/header, or complete OAuth in Cursor first for SDK backends.
 - On SaaS, leave `mcpFromWorkspace` off unless you intentionally opt in. Opted-in stdio MCP is Layer 3 jailed on hub/SaaS Linux. HTTP/SSE still sends headers to the remote URL you configured.
 

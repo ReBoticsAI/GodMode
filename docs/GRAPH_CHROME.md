@@ -121,7 +121,7 @@ Do not treat one as a dead path of the other; both stay until a later fold.
 
 1. DevTools width ~390px (or real device). Guest or new-user land preferred.
 2. Social is visible in the playfield on land (under ticker/notice, above composer); side rails stay usable.
-3. From Social, open a deferred link (guide / CTA toast **Open**) or left-rail Calendar / Personal Vault → surface fills playfield; Social is not stacked behind it.
+3. From Social, open a deferred link (guide / CTA toast **Open**) or left-rail Calendar / Vault → surface fills playfield; Social is not stacked behind it.
 4. Browser / Android Back (or title-bar chevron): Calendar → Social; from a surface with empty stack → Social Chat (not Graph). X close → Graph; open another node → Back restores the X'd surface.
 5. Density zoom out/in still scrolls; no second Sheet behind Social.
 6. No resize or maximize controls on phone windows.

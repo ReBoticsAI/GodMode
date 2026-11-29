@@ -3,9 +3,9 @@ description: Sidebar pages and StructureNode tree context
 alwaysApply: true
 priority: 15
 ---
-Sidebar pages outside the department tree: Home, Calendar, Tasks, Bank, Personal Vault, Wiki, Shared, Marketplace. Notifications open from the header bell into the right drawer. Account Connect keys live under **Platform Vault** (sidebar; shared across the account’s workspaces via the User DB).
+Sidebar pages outside the department tree: Dashboard, Calendar, Tasks, Bank, Vault, Wiki, Shared, Marketplace. Notifications open from the header bell into the right drawer. Account Connect keys live in the single **Vault** surface under User (`owner_kind=platform` on the User DB, shared across the account’s workspaces).
 
-New workspaces start with an empty department tree. Users add departments via Intelligence or Structure. Creating a workspace does not wipe Platform Vault keys.
+New workspaces start with an empty department tree. Users add departments via Intelligence. Creating a workspace does not wipe Vault keys.
 
 Work is organized as department → division → page (`StructureNode` Records). `object_type` selects rendering; `segment` is the URL piece.
 

@@ -818,9 +818,9 @@ function secretOwnerClause(owner: VaultOwner): {
 }
 
 function ownerLabel(owner: VaultOwner): string {
-  if (owner.kind === "agent") return "this agent Vault";
-  if (owner.kind === "user") return "the Personal Vault";
-  return "the Platform Vault";
+  if (owner.kind === "agent") return "this agent's Vault scope";
+  if (owner.kind === "user") return "your Vault user scope";
+  return "your Vault account scope";
 }
 
 function toListItem(r: AiSecretRow): VaultSecretListItem {

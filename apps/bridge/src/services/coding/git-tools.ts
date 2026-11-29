@@ -456,7 +456,7 @@ export function previewGitToolDiff(
           description ? `Description: ${description}` : "Description: (none)",
           "Visibility: public",
           "Does not delete repositories",
-          "Auth: Vault GitHub Connect (Personal Vault)",
+          "Auth: Vault GitHub Connect (user scope)",
           args.setRemote === false
             ? "Will not change git remotes"
             : "Will set origin to the new clone URL",
@@ -597,7 +597,7 @@ export async function gitPush(
     const output = cap((res.stdout + res.stderr).trim(), LOG_CAP);
     if (res.timedOut || (res.exitCode ?? 1) !== 0) {
       const hint = githubRemote
-        ? " Connect GitHub in Personal Vault → Integrations."
+        ? " Connect GitHub in Vault → Integrations."
         : " Use an HTTPS remote with a configured git host.";
       throw new Error(
         res.timedOut
@@ -640,7 +640,7 @@ export async function gitClone(
   ).trim();
   if (!token) {
     throw new Error(
-      "Connect GitHub in Personal Vault → Integrations before cloning a github.com repo"
+      "Connect GitHub in Vault → Integrations before cloning a github.com repo"
     );
   }
   const defaultDir = parsed.repo;
@@ -678,7 +678,7 @@ export async function gitClone(
       throw new Error(
         res.timedOut
           ? "git clone timed out"
-          : `git clone failed: ${output || "unknown"}. Connect GitHub in Personal Vault → Integrations and retry.`
+          : `git clone failed: ${output || "unknown"}. Connect GitHub in Vault → Integrations and retry.`
       );
     }
     return {

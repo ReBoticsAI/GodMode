@@ -48,10 +48,8 @@ export function AiSecretsCard({
 
   const scopeLabel =
     scope.ownerKind === "agent"
-      ? "this Agent Vault"
-      : scope.ownerKind === "user"
-        ? "your Personal Vault"
-        : "the Platform Vault";
+      ? "this agent's Vault"
+      : "your Vault";
 
   return (
     <Card>

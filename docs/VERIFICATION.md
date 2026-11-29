@@ -239,7 +239,7 @@ only after a human or browser agent verifies the running image:
 - sign up/sign in, account-menu workspace switch, and first-run wizard;
 - left Directory rows (User, Digital subtree, Platform with Wiki, Marketplace,
   People, Agents, Cloud Chat, Local Chat) and drawer surfaces (Tasks, Calendar,
-  Personal Vault, Bank, Shared, Records, Settings) load without console or
+  Vault, Bank, Shared, Records, Settings) load without console or
   network errors;
 - the header bell opens Notifications in the drawer, counts unread hub rows and
   toast-backed rows once, and a new toast appears in the list;

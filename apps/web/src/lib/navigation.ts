@@ -69,19 +69,20 @@ export const MARKETPLACE_PATH = "/marketplace";
 export const SHARED_PATH = "/settings/shared";
 export const STRUCTURE_SETTINGS_PATH = "/settings/structure";
 export const SETTINGS_PATH = "/settings/platform";
-/** Platform Vault (GodMode Cloud seats, Inference Connect, account secrets). */
+/** Legacy Vault URL. Redirects into the unified Vault at `/vault`. */
 export const PLATFORM_VAULT_PATH = "/settings/vault";
-/** Graph architecture node for Platform Vault (account Connect secrets). */
+/** @deprecated Graph node kept for codex compatibility. Use VAULT_NODE_ID. */
 export const PLATFORM_VAULT_NODE_ID = "hub:vault-platform";
-/** @deprecated Prefer PLATFORM_VAULT_PATH; same route (/settings/vault). */
-export const USER_VAULT_PATH = PLATFORM_VAULT_PATH;
+/** @deprecated Prefer VAULT_PATH. */
+export const USER_VAULT_PATH = "/vault";
 export const ADMIN_PATH = "/settings/admin";
 /** Graph architecture node for Admin (You child). */
 export const ADMIN_NODE_ID = "hub:admin";
 /** Graph architecture node for Hub Wiki (shared knowledge base). */
 export const WIKI_NODE_ID = "hub:wiki";
-/** Graph architecture node for Personal / User Vault (You child). */
+/** Graph architecture node for the unified Vault (You child). */
 export const PERSONAL_VAULT_NODE_ID = "hub:vault-you";
+export const VAULT_NODE_ID = PERSONAL_VAULT_NODE_ID;
 export const SETTINGS_NODE_ID = "hub:settings";
 export const AGENTS_NODE_ID = "hub:agents";
 export const USERS_NODE_ID = "hub:users";
@@ -97,7 +98,7 @@ export const USERS_PATH = "/settings/users";
 export const CONTACTS_PATH = "/contacts";
 export const AGENTS_PATH = "/agents";
 export const BANK_PATH = "/bank";
-/** Personal Vault (integrations, wallets, marketplace, user secrets). */
+/** Unified Vault (cloud, inference, integrations, wallets, marketplace, secrets). */
 export const VAULT_PATH = "/vault";
 
 export const VAULT_TABS = [
@@ -111,15 +112,17 @@ export const VAULT_TABS = [
 ] as const;
 export type VaultTab = (typeof VAULT_TABS)[number];
 
-/** Personal Vault `/vault` tabs (Cloud/Inference → Platform Vault; Storage → Settings → Storage). */
+/** Unified Vault tabs. Storage stays under Settings → Storage. */
 export const USER_VAULT_TABS = [
+  "cloud",
+  "inference",
   "integrations",
   "wallets",
   "marketplace",
   "secrets",
 ] as const satisfies readonly VaultTab[];
 
-/** Agent Vault tabs (Inference is platform-only under Platform Vault). */
+/** Agent-scoped Vault tabs. Inference and cloud stay on the user Vault. */
 export const AGENT_VAULT_TABS = ["secrets", "wallets"] as const satisfies readonly VaultTab[];
 
 export const SETTINGS_TABS = ["general", "storage"] as const;
@@ -147,10 +150,13 @@ export function normalizeVaultTab(raw: string | null | undefined): VaultTab {
   if (raw === "billing") return "cloud";
   // Bank dual-home used separate Accounts; Vault uses one Wallets & Accounts tab.
   if (raw === "accounts") return "wallets";
+  // Legacy surface ids still arrive from old deep links and guide actions.
+  if (raw === "platform-vault") return "cloud";
+  if (raw === "api-keys") return "inference";
+  if (raw === "personal-vault") return "integrations";
   if ((VAULT_TABS as readonly string[]).includes(raw ?? "")) {
     return raw as VaultTab;
   }
-  // Personal Vault default (Cloud + Inference live on Platform Vault).
   return "integrations";
 }
 
@@ -163,7 +169,7 @@ export function normalizeSettingsTab(
   return "general";
 }
 
-/** True when Settings URL still uses the retired Vault tab (redirect to Platform Vault). */
+/** True when Settings URL still uses the retired Vault tab (redirect to Vault). */
 export function isLegacySettingsVaultDeepLink(
   tab: string | null | undefined,
   vaultSection?: string | null
@@ -182,8 +188,10 @@ export function normalizeVaultInferenceSub(
   raw: string | null | undefined,
   tabRaw?: string | null
 ): VaultInferenceSub {
-  // Legacy top-level Search tab.
+  // Legacy top-level Search and API keys tabs.
   if (tabRaw === "search") return "search";
+  if (tabRaw === "api-keys") return "api-keys";
+  if (tabRaw === "subscriptions") return "subscriptions";
   // Preferred BYOK renamed to Supported.
   if (raw === "optimized") return "supported";
   if ((VAULT_INFERENCE_SUBTABS as readonly string[]).includes(raw ?? "")) {
@@ -192,20 +200,34 @@ export function normalizeVaultInferenceSub(
   return "godmode";
 }
 
-/** Deep link into Platform Vault. */
+/** Deep link into the unified Vault. Legacy callers pass inference sub-tabs. */
 export function platformVaultHref(
   target: VaultInferenceSub | PlatformVaultSection | "inference" = "godmode"
 ): string {
   if (target === "cloud") {
-    return `${PLATFORM_VAULT_PATH}?vault=cloud`;
+    return `${VAULT_PATH}?tab=cloud`;
   }
   if (target === "secrets") {
-    return `${PLATFORM_VAULT_PATH}?vault=secrets`;
+    return `${VAULT_PATH}?tab=secrets`;
   }
   if (target === "inference") {
-    return `${PLATFORM_VAULT_PATH}?vault=inference&sub=godmode`;
+    return `${VAULT_PATH}?tab=inference&sub=godmode`;
   }
-  return `${PLATFORM_VAULT_PATH}?vault=inference&sub=${target}`;
+  return `${VAULT_PATH}?tab=inference&sub=${target}`;
+}
+
+/** Resolve retired Settings Vault URLs into the unified Vault. */
+export function legacySettingsVaultHref(
+  params: URLSearchParams
+): string | null {
+  const tab = params.get("tab");
+  const vaultSection = params.get("vault");
+  if (!isLegacySettingsVaultDeepLink(tab, vaultSection)) return null;
+  const section = normalizePlatformVaultSection(vaultSection);
+  if (section !== "inference") return platformVaultHref(section);
+  const subRaw = params.get("sub")?.trim();
+  const sub = normalizeVaultInferenceSub(subRaw || "subscriptions", tab);
+  return platformVaultHref(sub);
 }
 
 /** @deprecated Prefer platformVaultHref. Same destination. */
@@ -216,7 +238,7 @@ export function settingsStorageHref(): string {
   return `${SETTINGS_PATH}?tab=storage`;
 }
 
-/** Deep link into Personal Vault → Wallets & Accounts. */
+/** Deep link into Vault → Wallets & Accounts. */
 export function userVaultWalletsHref(): string {
   return `${VAULT_PATH}?tab=wallets`;
 }
@@ -302,13 +324,13 @@ export function chromelessHeaderSegments(pathname: string): string[] | null {
   if (norm.startsWith(CALENDAR_PATH)) return ["Calendar"];
   if (norm.startsWith(TASKS_PATH)) return ["Tasks"];
   if (norm.startsWith(BANK_PATH) || norm.startsWith(HOLDINGS_PATH)) return ["Bank"];
-  if (norm.startsWith(VAULT_PATH)) return ["Personal Vault"];
+  if (norm.startsWith(VAULT_PATH)) return ["Vault"];
   if (norm.startsWith(AGENTS_PATH)) return ["Agents"];
   if (norm.startsWith(NOTIFICATIONS_PATH)) return ["Notifications"];
   if (norm.startsWith(MARKETPLACE_PATH)) return ["Marketplace"];
   if (norm.startsWith(CONTACTS_PATH)) return ["Contacts"];
   if (norm.startsWith(ADMIN_PATH)) return ["Admin"];
-  if (norm.startsWith(PLATFORM_VAULT_PATH)) return ["Platform Vault"];
+  if (norm.startsWith(PLATFORM_VAULT_PATH)) return ["Vault"];
   if (norm.startsWith(STRUCTURE_SETTINGS_PATH)) return ["Settings", "Workspace template"];
   if (norm.startsWith(USERS_PATH)) return ["Profile"];
   if (norm.startsWith(SHARED_PATH)) return ["Settings", "Shared"];

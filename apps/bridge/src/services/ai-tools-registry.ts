@@ -51,7 +51,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "open_guide_surface",
     description:
-      "Open a GodMode UI surface for the user (Platform Vault Inference buy screen, Supported BYOK, Personal Vault, Bank, Wiki, or Intelligence chat). Use this to SHOW pricing and Vault instead of inventing numbers. Pass a surface id such as godmode_inference, supported_byok, platform_vault, personal_vault, bank, wiki, or intelligence_chat.",
+      "Open a GodMode UI surface for the user (Vault Inference buy screen, Supported BYOK, Vault, Bank, Wiki, or Intelligence chat). Use this to SHOW pricing and Vault instead of inventing numbers. Pass a surface id such as godmode_inference, supported_byok, platform_vault, personal_vault, bank, wiki, or intelligence_chat.",
     mode: "auto",
     category: "guide",
     parameters: {
@@ -1857,7 +1857,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "github_repo_create",
     description:
-      "Create a new public GitHub repository using Personal Vault GitHub Connect (the connected user, not the host App). Always requires confirmation, including full autonomy. Never deletes repositories. Refuses the platform GitHub account. Optional owner is an org login; omit to create under the connected user. After create, sets origin on the coding workspace unless setRemote is false. Then git_push / github_pr_create.",
+      "Create a new public GitHub repository using Vault GitHub Connect (the connected user, not the host App). Always requires confirmation, including full autonomy. Never deletes repositories. Refuses the platform GitHub account. Optional owner is an org login; omit to create under the connected user. After create, sets origin on the coding workspace unless setRemote is false. Then git_push / github_pr_create.",
     mode: "confirm",
     category: "coding",
     write: true,

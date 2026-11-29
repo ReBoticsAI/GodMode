@@ -21,13 +21,13 @@ export default function MarketingSecurity() {
         </li>
         <li>
           Your account and workspace data are kept separate from other customers. One account
-          cannot read another account&apos;s Platform Vault or workspace databases by design.
-          Connect keys for your LLM providers live in your Platform Vault (per account), not in a
+          cannot read another account&apos;s Vault or workspace databases by design.
+          Connect keys for your LLM providers live in your Vault (per account), not in a
           shared platform pool.
         </li>
         <li>
           Cloud storage is split by plane: host Cloud (identity, billing, marketplace), host Users
-          hub (DMs, Support, Notifications), your account User database (Platform Vault), and one
+          hub (DMs, Support, Notifications), your account User database (Vault), and one
           Workspace database per project (wiki, automations hooks, and related sandbox data).
         </li>
         <li>

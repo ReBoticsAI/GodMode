@@ -1,75 +1,55 @@
 ---
 slug: vault
-title: "Personal Vault"
+title: "Vault"
 section: "Productivity"
 location: "/vault"
-summary: "Personal connect hub for integrations, wallets and accounts, marketplace, and secrets. GodMode Cloud and inference keys live in Platform Vault. Storage lives in Settings → Storage."
+summary: "One vault for cloud seats, subscriptions, connections, wallets, marketplace, and secrets. Agent secrets stay in agent context. Storage lives in Settings → Storage."
 ---
-# Personal Vault
+# Vault
 
 ![vault in GodMode](/features/vault.png)
 
-**Personal Vault** is the user connect hub for personal credentials and account connects. Chat → an agent's **Agent Vault** tab opens that agent's private vault. Account Connect credentials (GodMode Cloud seats, LLM keys, Exa) live under **Platform Vault** in the sidebar and are stored on that account’s **User** database (shared across workspaces). Database usage and workspace export live under **Settings → Storage**.
+Vault is the single user-facing home for account and personal connects, wallets and accounts, marketplace payouts, and free-form secrets. Chat → an agent's scoped secret tab opens that agent's private secrets. Cloud seats, LLM subscriptions, API keys, and Exa use the account scope (`owner_kind=platform`) on the account User DB and are shared across that account's workspaces. GitHub Connect and personal free-form secrets use the user scope (`owner_kind=user`). Agent secrets use `owner_kind=agent` in workspace context. Database usage and workspace export live under Settings → Storage.
 
-## Three vaults
+## Scopes
 
-| Vault | Surface | Contents |
+| Scope | Storage | Contents |
 |-------|---------|----------|
-| **User** | Sidebar **Platform Vault** (`/settings/vault`) | GodMode Cloud seats, LLM subscriptions, API keys, Exa / search, account Connect secrets |
-| **Personal** | Sidebar **Personal Vault** (`/vault`) | GitHub, Wallets & Accounts (personal), Marketplace, user secrets |
-| **Agent** | Agent sidebar / panel **Agent Vault** tab, or `/vault?agent=<id>` | Secrets and Wallets & Accounts for that agent (no Inference) |
+| Account (`platform`) | User DB | GodMode Cloud seats, LLM subscriptions, API keys, Exa / search, free-form account secrets |
+| User (`user`) | User DB for GitHub Connect, workspace DB for free-form secrets | GitHub Connect, personal secrets |
+| Agent (`agent`) | Workspace DB | Secrets and Wallets & Accounts for one agent (no Inference UI) |
 
-There is no owner Select picker. Each surface is scoped to one vault.
+There is no owner Select picker. The user-facing Vault surface shows the account and user scopes that belong to the signed-in account. Agent secrets open only from an agent's scoped context.
 
 ### Resolve order (LLM / Exa)
 
 When an agent runs:
 
-1. That **Agent** Vault secrets (if a matching secret exists)
-2. **Workspace** platform override (optional project-specific key on the active workspace DB)
-3. **Platform Vault** (account User DB; shared across that user’s workspaces)
+1. That agent's scoped secrets (if a matching secret exists)
+2. Workspace platform override (optional project-specific key on the active workspace DB)
+3. Account scope on the User DB (shared across that user's workspaces)
 
-Personal Vault credentials are never used as LLM or Exa fallback. Env vars (for example `OPENAI_API_KEY`) still win when set. Chat model picker behavior is unchanged. Inference Connect cards (Subscriptions, API Keys, Search) are Platform Vault-only under Platform Vault.
+User-scope credentials (`owner_kind=user`) are never used as LLM or Exa fallback. Env vars (for example `OPENAI_API_KEY`) still win when set. Chat model picker behavior is unchanged. Inference Connect cards (Subscriptions, API Keys, Search) use the account scope.
 
-Doctrine: do **not** pool consumer subscription tokens across different Cloud users. Same-user multi-workspace sharing via Platform Vault is intentional. Keys are not stored in the host control-plane `Cloud.sqlite`.
+Doctrine: do **not** pool consumer subscription tokens across different Cloud users. Same-user multi-workspace sharing through the account scope is intentional. Keys are not stored in the host control-plane `Cloud.sqlite`.
 
-## Personal Vault tabs (`/vault`)
-
-### Integrations
-
-#### GitHub
-
-The **Connect GitHub** card installs and authorizes the GitHub App used for Projects sync, git clone/push/PR, and Cloud sign-in when configured. The token is stored on that account’s User database (`owner_kind=user`) and is shared across that user’s workspaces. Intelligence uses this Connect token, not the host platform GitHub App.
-
-### Wallets & Accounts
-
-Moralis and PayPal **API credentials** for live sync, plus wallet and account connect flows (crypto wallets, exchanges, bank, PayPal, manual). Bank keeps the ledger view only.
-
-Deep link: `/vault?tab=wallets`.
-
-### Marketplace
-
-Seller **Stripe Connect** for Community payouts. Marketplace → Sell links here for connect; ToS Accept and listing tools stay on Sell.
-
-### All Secrets
-
-Free-form secrets in the Personal Vault (`owner_kind=user`). Prefer named Connect cards when one exists.
-
-## Platform Vault
-
-Sidebar label **Platform Vault**. Deep link: `/settings/vault?vault=cloud|inference|secrets` (Inference subs: `&sub=subscriptions|api-keys|search`).
-
-Legacy `/settings/platform?tab=vault&…` redirects here. Legacy `/vault?tab=cloud`, `/vault?tab=billing`, and `/vault?tab=inference` also redirect here. Agent Vault `?tab=inference` (or `?tab=search`) redirects here too.
-
-Storage: per-account `users/<userId>.sqlite`. Optional workspace-only overrides use the active `tenants/<workspaceId>.sqlite`. See [multi-tenant model](../multi-tenant-model.md).
+## Vault tabs (`/vault`)
 
 ### GodMode Cloud
 
 GodMode Cloud seat billing (Stripe Customer Portal). Shown only on SaaS hosts.
 
-Provider LLM subscriptions (for example Cursor) stay under Inference → Subscriptions. They are not GodMode Cloud seats.
+Provider LLM subscriptions (for example Cursor) stay under Inference → Advanced subscriptions. They are not GodMode Cloud seats.
 
-### Subscriptions
+### Inference
+
+Deep link: `/vault?tab=inference&sub=godmode|supported|subscriptions|api-keys|search`.
+
+#### Supported
+
+Supported BYOK keys for DeepSeek, Z.AI, and Qwen feed User Inference · Auto. Free-tier keys under Advanced API keys also feed that pool. GodMode Inference · Auto is separate onboarding supply and is never pooled with personal keys.
+
+#### Advanced subscriptions
 
 Use your plan (billed by the provider):
 
@@ -85,11 +65,11 @@ Use your plan (billed by the provider):
 | Kimi Code | `kimi-code-api-key` | `kimi-code` | [Kimi Code](https://www.kimi.com/code/docs/en/) |
 | Poe | `poe-api-key` | `poe` | [Poe API](https://creator.poe.com/docs/external-applications/openai-compatible-api) |
 
-Z.AI Coding Plan uses the coding-only base URL (`https://api.z.ai/api/coding/paas/v4`), not general payg (`/api/paas/v4`). OpenCode Zen uses `https://opencode.ai/zen/v1` (detect Go `…/zen/go` before Zen). DigitalOcean Inference uses `https://inference.do-ai.run/v1` with a model access key (not account OAuth). Snowflake Cortex uses a PAT plus account URL normalized to `https://<account>.snowflakecomputing.com/api/v2/cortex/v1`. MiniMax Token Plan shares `https://api.minimax.io/v1` with payg but uses a distinct subscription secret id (`minimax-token-api-key`). Kimi Code uses `https://api.kimi.com/coding/v1` (not Moonshot payg). Poe uses `https://api.poe.com/v1` and spends the key owner's subscription points. Per-account Platform Vault keys only. Do not pool consumer subscription tokens across different Cloud users.
+Z.AI Coding Plan uses the coding-only base URL (`https://api.z.ai/api/coding/paas/v4`), not general payg (`/api/paas/v4`). OpenCode Zen uses `https://opencode.ai/zen/v1` (detect Go `…/zen/go` before Zen). DigitalOcean Inference uses `https://inference.do-ai.run/v1` with a model access key (not account OAuth). Snowflake Cortex uses a PAT plus account URL normalized to `https://<account>.snowflakecomputing.com/api/v2/cortex/v1`. MiniMax Token Plan shares `https://api.minimax.io/v1` with payg but uses a distinct subscription secret id (`minimax-token-api-key`). Kimi Code uses `https://api.kimi.com/coding/v1` (not Moonshot payg). Poe uses `https://api.poe.com/v1` and spends the key owner's subscription points. Account-scope keys only. Do not pool consumer subscription tokens across different Cloud users.
 
 Active #355 OAuth residual: GitHub Copilot, GitLab Duo, and xAI SuperGrok / X Premium. ChatGPT Codex OAuth is out of scope (grey ToS). Amazon Q / Kiro is deferred / later. See [Vault OAuth subscription providers](./vault-oauth-subscriptions.md).
 
-### API Keys
+#### Advanced API keys
 
 Metered BYOK with named Connect cards:
 
@@ -98,52 +78,79 @@ Metered BYOK with named Connect cards:
 | OpenAI Platform | `openai-api-key` | `openai` | [Function calling](https://platform.openai.com/docs/guides/function-calling) |
 | Anthropic Console | `anthropic-api-key` | `anthropic` | [Tool use](https://docs.anthropic.com/en/docs/agents-and-tools/tool-use/overview) |
 | OpenRouter | `openrouter-api-key` | `openrouter-*` family (from model slug) | [OpenRouter](https://openrouter.ai/docs) |
-| Groq | `groq-api-key` | `groq-*` family (from model id) | [Groq](https://console.groq.com/docs/openai) |
+| Groq | `groq-api-key` | `groq-*` family (from model id) | [Groq](https://console.groq.com/docs/openai-compatibility) |
 | Together | `together-api-key` | `together-*` family (from model id) | [Together](https://docs.together.ai/docs/inference/openai-compatibility) |
 | Fireworks | `fireworks-api-key` | `fireworks-*` family (from model id) | [Fireworks](https://docs.fireworks.ai/tools-sdks/openai-compatibility) |
 | DeepSeek | `deepseek-api-key` | `deepseek-flash` / `deepseek-pro` / `deepseek-generic` | [DeepSeek](https://api-docs.deepseek.com/) |
-| Google AI Studio | `google-ai-api-key` | `google-ai-flash` / `google-ai-pro` / `google-ai-generic` | [Gemini OpenAI compat](https://ai.google.dev/gemini-api/docs/openai) |
+| Google AI Studio | `google-ai-api-key` | `google-ai-flash` / `google-ai-pro` / `google-ai-generic` | [Gemini OpenAI compat](https://ai.google.dev/gemini-api/docs/api-key) |
 | xAI Console | `xai-api-key` | `xai-grok` / `xai-generic` | [xAI docs](https://docs.x.ai/docs) |
 | Z.AI Platform (payg) | `zai-api-key` | `zai-payg` | [Z.AI OpenAI compat](https://docs.z.ai/guides/develop/openai/python) |
 | MiniMax (payg) | `minimax-api-key` | `minimax-payg` | [MiniMax OpenAI compat](https://platform.minimax.io/docs/api-reference/text-openai-api) |
 | Custom OpenAI-compatible | `custom-openai-api-key` (+ `custom-openai-base-url`) | `custom-openai` | Any OpenAI-compatible `/v1` root |
 
-### Search
+#### Search
 
-**Exa** Connect stores Platform Vault secret `exa_api_key`. No Intelligence harness Apply; Exa is for `web_search` and `fetch_url` only.
+**Exa** Connect stores account-scope secret `exa_api_key`. No Intelligence harness Apply; Exa is for `web_search` and `fetch_url` only.
 
 1. Sign up at [dashboard.exa.ai](https://dashboard.exa.ai) and create an API key.
-2. Connect the key on Platform Vault → Inference → Search → Exa.
+2. Connect the key under Vault → Inference → Search → Exa.
 3. If Exa blocks for exhausted credits, add credits or wait for the monthly free refresh at [Exa billing](https://dashboard.exa.ai/billing).
 
-GodMode Cloud routes agent `web_search` and `fetch_url` through [Exa](https://exa.ai) so egress uses Exa's network instead of the shared VPS IP. Cloud requires **account BYOK** via Platform Vault (no platform shared key).
+GodMode Cloud routes agent `web_search` and `fetch_url` through [Exa](https://exa.ai) so egress uses Exa's network instead of the shared VPS IP. Cloud requires **account BYOK** through Vault (no shared platform Exa key).
 
-Self-host / local: Exa is optional. When `exa_api_key` is present on Agent secrets or Platform Vault, web tools use Exa; otherwise they keep the DuckDuckGo / direct-fetch fallback.
+Self-host / local: Exa is optional. When `exa_api_key` is present on agent secrets or the account scope, web tools use Exa; otherwise they keep the DuckDuckGo / direct-fetch fallback.
 
 See [[cursor-cloud]].
 
-## Agent Vault
+### Integrations
 
-Open from the agent group in the sidebar (**Agent Vault** child row) or the Intelligence panel **Agent Vault** tab. Optional deep link: `/vault?agent=<agentId>`.
+#### GitHub
+
+The **Connect GitHub** card installs and authorizes the GitHub App used for Projects sync, git clone/push/PR, and Cloud sign-in when configured. The token is stored on that account's User database (`owner_kind=user`) and is shared across that user's workspaces. Intelligence uses this Connect token, not the host platform GitHub App.
+
+### Wallets & Accounts
+
+Moralis and PayPal **API credentials** for live sync, plus wallet and account connect flows (crypto wallets, exchanges, bank, PayPal, manual). Bank keeps the ledger view only.
+
+Deep link: `/vault?tab=wallets`.
+
+### Marketplace
+
+Seller **Stripe Connect** for Community payouts. Marketplace → Sell links here for connect; ToS Accept and listing tools stay on Sell.
+
+### All Secrets
+
+Two free-form sections live here:
+
+- **Account secrets**: `owner_kind=platform` on the account User DB, shared across workspaces.
+- **Personal secrets**: `owner_kind=user`, kept with the account identity and never used for LLM or Exa resolution.
+
+Prefer named Connect cards when one exists.
+
+## Agent secrets
+
+Open from the agent group in the sidebar (scoped secret child row) or the Intelligence panel's agent secret tab. Optional deep link: `/vault?agent=<agentId>`.
 
 Tabs:
 
 - **Secrets**: free-form agent secrets (`owner_kind=agent`)
 - **Wallets & Accounts**: wallet and account connects for that agent (`?tab=wallets`)
 
-No Inference UI. Inference Connect lives under Platform Vault. No Select; no Personal Vault tabs (GitHub, Marketplace, etc.).
+No Inference UI. Inference Connect lives on the user-facing Vault. There is no Select, GitHub, or Marketplace tab for agent context.
 
 ## Schema note
 
-`ai_secrets.owner_kind` is `platform` | `user` | `agent`. On the **User** DB, Connect cards use `owner_kind=platform` for Platform Vault. On a **Workspace** DB, the same kind is an optional override (or Agent when `agent_id` is set). Name uniqueness is per `(owner_kind, agent_id)` within each file.
+`ai_secrets.owner_kind` is `platform` | `user` | `agent`. On the **User** DB, Connect cards use `owner_kind=platform` for the account scope and GitHub Connect uses `owner_kind=user`. On a **Workspace** DB, `owner_kind=platform` is an optional override (or `agent` when `agent_id` is set). Name uniqueness is per `(owner_kind, agent_id)` within each file.
 
-## Route
+## Routes
 
-- Personal: `/vault` (tabs: `?tab=integrations|wallets|marketplace|secrets`; default `integrations`)
+- User: `/vault` (tabs: `?tab=cloud|inference|integrations|wallets|marketplace|secrets`; default `integrations`)
+- Inference subtabs: `?tab=inference&sub=godmode|supported|subscriptions|api-keys|search`
 - Agent: `/vault?agent=<id>` (tabs: `secrets|wallets`; default `secrets`)
-- Platform Vault: `/settings/vault?vault=cloud|inference|secrets` (Inference: `&sub=…`)
 - Storage: `/settings/platform?tab=storage` (usage + workspace data; see [[settings]])
-- Legacy `/settings/platform?tab=vault&…` redirects to Platform Vault
-- Legacy `?tab=search` / `?tab=inference` / `?tab=cloud` / `?tab=billing` on `/vault` redirect to Platform Vault
-- Legacy `?tab=storage` on `/vault` redirects to Settings → Storage
+- Legacy `/settings/vault?vault=…` redirects into `/vault`
+- Legacy `/settings/platform?tab=vault&…` redirects into `/vault`
+- Legacy surface ids `platform-vault`, `api-keys`, and `personal-vault` resolve to the unified Vault tabs
+- Agent `?tab=inference` or `?tab=search` redirects to the user Vault
+- `?tab=storage` on `/vault` redirects to Settings → Storage
 - Legacy Bank `?tab=wallets|accounts` redirects to `/vault?tab=wallets`

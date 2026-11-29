@@ -37,6 +37,6 @@ Core depth is still growing (owned email, accounting, robots/IoT, GodMode Infere
 - **Wiki / memory**: durable knowledge + hybrid RAG (knowledge graph is on the roadmap); wiki SoR is per Workspace
 - **Shared**: live grants for your team ([[shared]])
 - **Marketplace**: Official / Community / Local (self-host); real-money commerce, no credits ([[marketplace]])
-- **Data planes**: Cloud (identity/commerce), Users hub (DMs/Support/Notifications), User DB (Platform Vault), Workspace sandboxes (wiki, hooks, agents)
+- **Data planes**: Cloud (identity/commerce), Users hub (DMs/Support/Notifications), User DB (Vault), Workspace sandboxes (wiki, hooks, agents)
 
 See also: [[plugin-pipeline]], [[memory]].

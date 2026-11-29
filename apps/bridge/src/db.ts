@@ -23,6 +23,7 @@ import {
   migrateShellResourceSurfaces,
   migrateShellResourceSurfacesFinal,
   migrateShellNotificationsInHeader,
+  migrateVaultSurfaceConsolidation,
   reorderShellResources,
   seedShellResources,
 } from "./services/structure.js";
@@ -1375,6 +1376,11 @@ export const TENANT_BOOT_MIGRATIONS = [
     version: 46,
     name: "shell_notifications_header_v1",
     up: migrateShellNotificationsInHeader,
+  },
+  {
+    version: 47,
+    name: "vault_surface_consolidation_v1",
+    up: migrateVaultSurfaceConsolidation,
   },
 ] as const;
 

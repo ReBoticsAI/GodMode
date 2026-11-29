@@ -77,7 +77,7 @@ flowchart TB
     Services[Authoritative services and adapters]
     CloudDb[(Cloud.sqlite identity and commerce)]
     HostUsersDb[(Users.sqlite hub)]
-    UserDb[(users/*.sqlite Platform Vault)]
+    UserDb[(users/*.sqlite Vault account scope)]
     TenantDb[(tenants/*.sqlite workspace SoR)]
     Web -->|REST and WebSocket| Bridge
     Bridge --> Kernel

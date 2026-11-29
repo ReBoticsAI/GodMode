@@ -14,9 +14,9 @@ Two **identical** free-provider catalogs. **Separate API key stores.** One Auto 
 | Plane | Where | Keys | Who |
 | --- | --- | --- | --- |
 | GodMode Inference · Auto (`godmode/auto`) | Admin → GodMode Inference | `platform_meta` Admin supply | New users until Vault Inference is ready; **platform Admin is unlimited** (no trial/pack burn) |
-| User Inference · Auto (`user/auto`) | Vault → Inference | Platform Vault Free / Paid slots | That user |
+| User Inference · Auto (`user/auto`) | Vault → Inference | Vault Free / Paid slots | That user |
 
-Keys never cross planes. GodMode Inference exists so Intelligence can Browser-signup free providers into the **User Vault**.
+Keys never cross planes. GodMode Inference exists so Intelligence can Browser-signup free providers into the user's Vault account scope.
 
 ## Handoff
 
@@ -97,10 +97,10 @@ Shared registry under Bridge `free-inference-providers` (Wave A first-party, Wav
 
 ## Agent notes
 
-- Prefer `run_workflow({ workflowId: "fill-user-inference" })` or `signup-groq` to fill User Vault Free Inference.
+- Prefer `run_workflow({ workflowId: "fill-user-inference" })` or `signup-groq` to fill Vault Free Inference.
 - **HITL + Auto accept:** first capture of site/mail logins uses `ask_user_secure` → Agent Vault (`vault:agent:…`). With tool Auto accept (free roam), gated tools auto-approve and the agent continues. Turning Auto off returns to manual Approve.
 - CAPTCHA: attempt first; escalate with `ask_user_secure` (`blockerKind: captcha`) only if stuck. Email verify: Browser + Vaulted mail login; escalate only if mail blocks.
-- Use `ask_user_secure` with `connect:…` for User Vault and `admin:…` only for Admin supply.
+- Use `ask_user_secure` with `connect:…` for Vault and `admin:…` only for Admin supply.
 - Do not echo API keys or passwords in chat.
 - Watchable Interactive mission: `mission-signup-free-inference` (Auto accept on; Open chat + Canvas Browser). Keep `mission-fill-inference-plan` as the cheap explain-only canary.
 - After Vault keys exist, switch the footer to **User Inference · Auto**.

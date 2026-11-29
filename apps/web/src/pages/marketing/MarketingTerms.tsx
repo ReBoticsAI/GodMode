@@ -224,7 +224,7 @@ export default function MarketingTerms() {
 
               <h3>B6. Data deletion</h3>
               <p>
-                On GodMode Cloud you may request deletion in Platform Vault (GodMode Cloud
+                On GodMode Cloud you may request deletion in Vault (GodMode Cloud
                 settings), or email{" "}
                 <a href="mailto:support@godmode.software">support@godmode.software</a>.
                 Self-serve deletion soft-deletes your account immediately (login blocked). We

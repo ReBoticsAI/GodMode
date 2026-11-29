@@ -12,7 +12,7 @@ On SaaS, unverified users cannot call product APIs (`403 EMAIL_NOT_VERIFIED`). T
 
 Flags live in the tenant SQLite `ai_settings` table (`onboarding.completed`, `onboarding.llm_ready`). Browser `localStorage` is updated when the wizard finishes but is **not** the source of truth for showing it.
 
-On multi-tenant hubs, a process-wide `CURSOR_API_KEY` does **not** mark every workspace `llmReady`. Only a Platform Vault Cursor key (or an explicit `onboarding.llm_ready` flag) does.
+On multi-tenant hubs, a process-wide `CURSOR_API_KEY` does **not** mark every workspace `llmReady`. Only a Vault account-scope Cursor key (or an explicit `onboarding.llm_ready` flag) does.
 
 ## Steps
 
@@ -78,7 +78,7 @@ Route: `GET /api/graph/projection?focusType=architecture`.
 
 1. Land / open GodMode → The Graph (You → Intelligence spine).
 2. Click Intelligence → Information; click Intelligence Chat bubble → Chat.
-3. Expand Workspaces for Personal / Project Agents; explore Vaults and owner surfaces.
+3. Expand Workspaces for Personal / Project Agents; explore Vault and owner surfaces.
 4. Click You → finish profile / signup.
 
 ## First-land Intelligence + GodMode Inference
@@ -86,11 +86,11 @@ Route: `GET /api/graph/projection?focusType=architecture`.
 **Product decision:** Two Auto planes, never pooled. One Auto router engine; two key stores.
 
 1. **GodMode Inference · Auto** (`godmode/auto`): Admin platform onboarding supply (Admin/env keys + optional `LLAMA_EXTERNAL` local GGUF). Used so Intelligence can drive Browser signup into the user's own Vault. Burns GodMode Inference grants (welcome allowance, then packs / Cloud with Inference seats).
-2. **User Inference · Auto** (`user/auto`): the caller's Platform Vault keys only. Free Inference (Groq, OpenRouter, Google AI, OpenCode, Together, Fireworks, plus Wave B seeds) and paid Supported keys (DeepSeek, Z.AI, Qwen). No platform grant burn; never uses Admin keys.
+2. **User Inference · Auto** (`user/auto`): the caller's Vault account-scope keys only. Free Inference (Groq, OpenRouter, Google AI, OpenCode, Together, Fireworks, plus Wave B seeds) and paid Supported keys (DeepSeek, Z.AI, Qwen). No platform grant burn; never uses Admin keys.
 
 **Handoff:** Once a user has their own Vault Free/Paid Inference keys, GodMode Inference · Auto is disabled for that user. Admins may keep using both. Shared `LLAMA_EXTERNAL` alone does not trigger handoff.
 
-**Onboarding (Intelligence):** confirm email → Browser Use signs up free providers under **HITL + Auto accept** (prefer Sign in with Google / SSO). Capture site/mail logins once via `ask_user_secure` into Agent Vault; with tool Auto accept the agent reuses them and continues without waiting. Attempt CAPTCHA first; escalate only if stuck. Verify email in Browser with Vaulted mail login. Paste keys into User Vault via `ask_user_secure` (`connect:…`). Never echo secrets in transcript. OpenCode Zen is retired; use Console and Go.
+**Onboarding (Intelligence):** confirm email → Browser Use signs up free providers under **HITL + Auto accept** (prefer Sign in with Google / SSO). Capture site/mail logins once via `ask_user_secure` into Agent Vault; with tool Auto accept the agent reuses them and continues without waiting. Attempt CAPTCHA first; escalate only if stuck. Verify email in Browser with Vaulted mail login. Paste keys into Vault via `ask_user_secure` (`connect:…`). Never echo secrets in transcript. OpenCode Zen is retired; use Console and Go.
 
 Both Autos use **Systems‑1** (EmbeddingGemma 2 on `:8082`) for band, thinking, **toolSet packs**, and rosterFit model pick, with Friend heuristics as the fail-open floor. Auto advertises only the pack’s tools plus `request_tools` (mid-turn expand, capped). Harness profiles apply after the roster model is chosen. Knowledge RAG shares the same embedder. Optional LLM band raise needs `GODMODE_ROUTER_LLM_CLASSIFIER=1`. Admin **Sync roster from catalog** after Probe feeds free models into Auto. Other providers remain Advanced BYOK. Local models stay first-class (pinned GGUF or Auto local supply).
 
@@ -105,7 +105,7 @@ Background ensure flow:
 3. Run `fill-user-inference` (or `signup-groq` then `signup-opencode-console`): user Vault Free Inference starts with Groq, then OpenCode Console Big Pickle, then Google / OpenRouter. Switch chat to User Inference · Auto (`user/auto`).
 4. Optional legacy OpenRouter Management API / platform shared paths only when listed in `TRIAL_PROVISION_ORDER`.
 5. Supported / paid BYOK: Vault → Inference → Supported. Full list: Advanced API keys (Free Inference section first).
-6. Buy more platform credit: Vault → Inference → GodMode Inference (`/platform-vault?vault=inference&sub=godmode`).
+6. Buy more platform credit: Vault → Inference → GodMode Inference (`/vault?tab=inference&sub=godmode`).
 
 **Primary CTAs:** Continue on GodMode Inference. When the free allowance runs out, buy a prepaid pack (`payGodModePath`) or subscribe to Cloud with Inference.
 

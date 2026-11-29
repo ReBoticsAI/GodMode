@@ -26,7 +26,7 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   first), **User ${firstName}** (brain icon), **Platform**, **Marketplace**,
   **People**, **Agents**, **Cloud Chat**, and **Local Chat**.
   **User ${firstName}** holds Dashboard, **Digital ${firstName}** (bot icon),
-  Tasks, Calendar, Personal Vault, Coding, Browser, Bank, and Contacts. The
+  Tasks, Calendar, Vault, Coding, Browser, Bank, and Contacts. The
   Digital subtree holds Workflows, Hooks, Schedules, Events,
   Benchmarks, and Knowledge. Real Wiki sits under Intelligence in Platform;
   Platform ends with Shared immediately above Settings. Marketplace lists the
@@ -46,9 +46,10 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   combines durable hub notifications with a local mirror of every toast, and
   the bell badge counts unread rows from both. Server notification toasts carry
   their row id so they are not counted twice.
-- Boot migrations v40-v46 backfill owners and converge existing workspaces on
+- Boot migrations v40-v47 backfill owners and converge existing workspaces on
   the canonical tree. v45 reapplies the final reshape for tenants that
-  recorded v44 early; v46 retires the old Notifications Directory row.
+  recorded v44 early; v46 retires the old Notifications Directory row. v47
+  folds the account vault row into the single Vault row under User.
 - The drawer **Canvas** tab exposes kind tabs for Document, Code, Image, Video,
   Audio, Browser, Computer, and Terminal, plus tabs opened by chat actions.
 - The drawer **Canvas → Browser** embeds Browser stage (Playwright). The drawer
@@ -57,12 +58,12 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
 - Wiki in the drawer opens articles in-panel (not a full route). Expand opens a
   closable fullscreen modal.
 - Kernel-owned Directory rows open product surfaces in the same drawer via
-  `ChatShellSurfaceHost`. Platform Vault, API keys, Inference supply, Shared,
-  Records, the Agents overview, Workflows, Hooks, Schedules, Events,
-  Benchmarks, and Knowledge are durable rows. `godmode:open-*` events and deep
-  links resolve to those same surfaces. Calendar, Tasks, and Personal Vault
-  are top-level rows under User. Workflows, Hooks, Schedules, and Events open
-  the Automations surface on the matching subtab scoped to the persona agent.
+  `ChatShellSurfaceHost`. API keys, Inference supply, Shared, Records, the
+  Agents overview, Workflows, Hooks, Schedules, Events, Benchmarks, and
+  Knowledge are durable rows. `godmode:open-*` events and deep links resolve
+  to those same surfaces. Calendar, Tasks, and Vault are top-level rows under
+  User. Workflows, Hooks, Schedules, and Events open the Automations surface
+  on the matching subtab scoped to the persona agent.
 
 ## Visitor shell
 
@@ -73,7 +74,7 @@ no channel listings, model picker, or chat history surface.
 
 Visitors do not get the owner tree, the Digital You persona, coding agents,
 channels, channel-agent chat, model switching, chat history, People, private
-DMs, Canvas, chat Profile tabs, the notification bell, Vaults, Settings,
+DMs, Canvas, chat Profile tabs, the notification bell, Vault, Settings,
 Admin, seller flows, or general write controls. Onboarding uses a dedicated host-restricted Browser stage and
 secure key capture, not the general Canvas or Vault surfaces. Wiki and
 Marketplace use existing shell renderers when they can be read-only.

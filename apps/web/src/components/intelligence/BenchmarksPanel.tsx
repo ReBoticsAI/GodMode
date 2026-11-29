@@ -1371,9 +1371,8 @@ export function BenchmarksPanel() {
                 <EmptyHeader>
                   <EmptyTitle>No Vault-keyed free models</EmptyTitle>
                   <EmptyDescription>
-                    Add provider keys under Profile → Agent Vault → Inference,
-                    then refresh. User benches only run against your Vault
-                    supply.
+                    Add provider keys under Vault → Inference, then refresh.
+                    User benches only run against your Vault supply.
                   </EmptyDescription>
                 </EmptyHeader>
               </Empty>

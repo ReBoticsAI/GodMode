@@ -1,6 +1,7 @@
 import {
   floatingSurfaceForTab,
   type GraphFloatingSurface,
+  type ShellSurfaceDetail,
 } from "@/lib/graph-floating-surfaces";
 import type { StructureNode } from "@/lib/navigation";
 import { isPublicResourceId } from "@/lib/public-resources";
@@ -13,7 +14,11 @@ export type ShellResourceTarget =
 
 export type ShellDeepLink =
   | { kind: "dashboard" }
-  | { kind: "surface"; surface: GraphFloatingSurface }
+  | {
+      kind: "surface";
+      surface: GraphFloatingSurface;
+      detail?: ShellSurfaceDetail;
+    }
   | { kind: "agent"; agentId: string }
   | { kind: "public-resource"; resourceId: string };
 
@@ -77,7 +82,23 @@ export function resolveShellDeepLink(
   if (agentId) return { kind: "agent", agentId };
   const tab = params.get("tab")?.trim();
   const surface = tab ? floatingSurfaceForTab(tab) : undefined;
-  return surface ? { kind: "surface", surface } : null;
+  if (!surface) return null;
+  const detail: ShellSurfaceDetail = {};
+  const vault = params.get("vault");
+  const sub = params.get("sub");
+  if (vault) detail.vault = vault;
+  if (sub) detail.sub = sub;
+  if (
+    vault &&
+    (surface.tab === "platform-vault" ||
+      surface.tab === "api-keys" ||
+      surface.tab === "personal-vault")
+  ) {
+    detail.tab = null;
+  }
+  return Object.keys(detail).length > 0
+    ? { kind: "surface", surface, detail }
+    : { kind: "surface", surface };
 }
 
 /** Display label for a shell row. The stored persona label stays a sentinel. */

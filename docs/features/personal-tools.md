@@ -3,7 +3,7 @@ slug: personal-tools
 title: "Personal tools"
 section: "Hubs"
 location: "Directory → User <firstName>"
-summary: "Calendar, Tasks, Personal Vault, Bank and related personal surfaces are top-level rows under User. Workflows through Knowledge live under Digital <firstName>. Wiki stays under Intelligence."
+summary: "Calendar, Tasks, Vault, Bank and related personal surfaces are top-level rows under User. Workflows through Knowledge live under Digital <firstName>. Wiki stays under Intelligence."
 ---
 # Personal tools
 
@@ -18,7 +18,7 @@ Top-level rows under **User <firstName>** open in the unified drawer:
 - **Dashboard**: full activity view ([[dashboard]])
 - **Tasks**: Kanban boards; tag tasks `auto` for autonomous work ([[tasks]])
 - **Calendar**: events and schedules ([[calendar]])
-- **Personal Vault**: user-owned secrets, wallets and integrations ([[vault]])
+- **Vault**: cloud, subscriptions, integrations, wallets, marketplace, and secrets ([[vault]])
 - **Bank**: personal ledger ([[bank]])
 - **Contacts**: personal contacts, distinct from workspace People
 
@@ -34,6 +34,6 @@ The persona agent (`user-{id}`, shown as **Digital <firstName>**) uses **`shares
 
 ## Platform surfaces
 
-Real **Wiki** sits under **Platform → Intelligence**. **Marketplace**, **Shared**, **Settings**, **Records**, **Platform Vault** and **API keys** are owner rows in the Directory. **Admin** is first for admins. Structure and Support UI are retired; the left Directory tree is the canonical structure tree, and `#support` plus the Support agent remain chat data.
+Real **Wiki** sits under **Platform → Intelligence**. **Marketplace**, **Shared**, **Settings**, **Records**, and **API keys** are owner rows in the Directory. Vault is a top-level row under User. **Admin** is first for admins. Structure and Support UI are retired; the left Directory tree is the canonical structure tree, and `#support` plus the Support agent remain chat data.
 
-Add API keys in **Platform Vault → Inference**, then point Intelligence at a cloud provider under **Agents → Pipeline → Backend** if you are not using a local model.
+Add API keys in **Vault → Inference**, then point Intelligence at a cloud provider under **Agents → Pipeline → Backend** if you are not using a local model.

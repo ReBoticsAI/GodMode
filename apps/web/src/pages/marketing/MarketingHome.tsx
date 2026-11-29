@@ -159,7 +159,7 @@ const SURFACE_FEATURES = [
   {
     title: "Vault",
     description:
-      "Platform Vault keeps your Connect keys with your account across workspaces. Personal and Agent vaults hold the rest.",
+      "Vault keeps Connect keys with your account across workspaces. Agent secrets stay scoped to each agent.",
     Icon: VaultIcon,
     slug: "vault",
   },

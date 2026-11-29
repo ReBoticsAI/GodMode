@@ -37,7 +37,7 @@ export type SellerPayoutsCardProps = {
 
 /**
  * Marketplace seller Stripe Connect + advanced payout fields.
- * Connect home: Personal Vault → Marketplace. Marketplace → Sell links here.
+ * Connect home: Vault → Marketplace. Marketplace → Sell links here.
  */
 export function SellerPayoutsCard({
   returnUrl,

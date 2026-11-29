@@ -40,4 +40,4 @@ Architecture projection adds safe `status.attention` / `attentionCount` for glyp
 
 ## MVP missions
 
-Claim You, Connect LLM keys, Open User Vault, Meet Intelligence, Open Structure, Open Knowledge, Hub check.
+Claim You, Connect LLM keys, Open Vault, Meet Intelligence, Open Structure, Open Knowledge, Hub check.

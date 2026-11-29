@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { StructureNode } from "@/lib/navigation";
+import {
+  legacySettingsVaultHref,
+  normalizeVaultInferenceSub,
+  normalizeVaultTab,
+  platformVaultHref,
+  VAULT_PATH,
+  type StructureNode,
+} from "@/lib/navigation";
 import {
   buildShellResourceGroups,
   findDashboardNode,
@@ -108,7 +115,7 @@ const OWNED_TREE: StructureNode[] = [
       ...[
         ["you-tasks", "Tasks", "tasks", 2],
         ["you-calendar", "Calendar", "calendar", 3],
-        ["you-personal-vault", "Personal Vault", "personal-vault", 4],
+        ["you-personal-vault", "Vault", "personal-vault", 4],
         ["you-coding", "Coding", "coding", 5],
         ["you-browser", "Browser", "browser", 6],
         ["you-contacts", "Contacts", "contacts", 7],
@@ -168,11 +175,10 @@ const OWNED_TREE: StructureNode[] = [
         ],
       }),
       ...[
-        ["platform-vault", "Platform Vault", "platform-vault", 2],
-        ["platform-api-keys", "API keys", "api-keys", 3],
-        ["platform-records", "Records", "records", 4],
-        ["platform-shared", "Shared", "shared", 5],
-        ["platform-settings", "Settings", "settings", 6],
+        ["platform-api-keys", "API keys", "api-keys", 1],
+        ["platform-records", "Records", "records", 2],
+        ["platform-shared", "Shared", "shared", 3],
+        ["platform-settings", "Settings", "settings", 4],
       ].map(([id, label, kind, sortOrder]) =>
         node({
           id: id as string,
@@ -269,14 +275,13 @@ describe("owner-derived shell resources", () => {
       "Digital You",
       "Tasks",
       "Calendar",
-      "Personal Vault",
+      "Vault",
       "Coding",
       "Browser",
       "Contacts",
     ]);
     expect(groups[1].nodes.map((n) => n.label)).toEqual([
       "Intelligence",
-      "Platform Vault",
       "API keys",
       "Records",
       "Shared",
@@ -434,7 +439,7 @@ describe("owner-derived shell resources", () => {
       kind: "surface",
       surface: expect.objectContaining({
         tab: "api-keys",
-        detail: { vault: "inference", sub: "api-keys" },
+        detail: { tab: "inference", sub: "api-keys" },
       }),
     });
 
@@ -508,5 +513,56 @@ describe("shell deep links", () => {
 
   it("does not treat internal tabs as top-level surfaces", () => {
     expect(resolveShellDeepLink(new URLSearchParams("tab=seller"))).toBeNull();
+  });
+
+  it("preserves Vault inner-tab detail for shell surfaces", () => {
+    expect(
+      resolveShellDeepLink(
+        new URLSearchParams("tab=platform-vault&vault=inference&sub=api-keys")
+      )
+    ).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "platform-vault" }),
+      detail: { vault: "inference", sub: "api-keys", tab: null },
+    });
+  });
+});
+
+describe("vault deep-link normalization", () => {
+  it("maps legacy surface and tab ids to unified Vault tabs", () => {
+    expect(normalizeVaultTab("platform-vault")).toBe("cloud");
+    expect(normalizeVaultTab("personal-vault")).toBe("integrations");
+    expect(normalizeVaultTab("api-keys")).toBe("inference");
+    expect(normalizeVaultTab("billing")).toBe("cloud");
+    expect(normalizeVaultTab("accounts")).toBe("wallets");
+    expect(normalizeVaultTab("search")).toBe("inference");
+    expect(normalizeVaultTab(null)).toBe("integrations");
+  });
+
+  it("maps legacy inference subtabs and builds unified hrefs", () => {
+    expect(normalizeVaultInferenceSub("optimized")).toBe("supported");
+    expect(normalizeVaultInferenceSub(null, "api-keys")).toBe("api-keys");
+    expect(normalizeVaultInferenceSub(null, "search")).toBe("search");
+    expect(platformVaultHref("cloud")).toBe(`${VAULT_PATH}?tab=cloud`);
+    expect(platformVaultHref("api-keys")).toBe(
+      `${VAULT_PATH}?tab=inference&sub=api-keys`
+    );
+  });
+
+  it("redirects legacy Settings Vault URLs without touching other tabs", () => {
+    expect(
+      legacySettingsVaultHref(new URLSearchParams("tab=vault"))
+    ).toBe(`${VAULT_PATH}?tab=inference&sub=subscriptions`);
+    expect(
+      legacySettingsVaultHref(
+        new URLSearchParams("tab=vault&vault=inference&sub=api-keys")
+      )
+    ).toBe(`${VAULT_PATH}?tab=inference&sub=api-keys`);
+    expect(
+      legacySettingsVaultHref(new URLSearchParams("vault=cloud"))
+    ).toBe(`${VAULT_PATH}?tab=cloud`);
+    expect(
+      legacySettingsVaultHref(new URLSearchParams("tab=storage"))
+    ).toBeNull();
   });
 });

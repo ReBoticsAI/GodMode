@@ -429,7 +429,7 @@ export default function MarketingPrivacy() {
           <AccordionTrigger className={privacyAccordionTriggerClass}>
             <SectionTrigger
               title="Retention and deletion"
-              overview="Request Cloud account deletion in Platform Vault or email support@godmode.software. Soft-delete blocks login; default 30-day retention then hard wipe. Payment records may be kept where required. Do not rely on Cloud as your only backup."
+              overview="Request Cloud account deletion in Vault or email support@godmode.software. Soft-delete blocks login; default 30-day retention then hard wipe. Payment records may be kept where required. Do not rely on Cloud as your only backup."
             />
           </AccordionTrigger>
           <AccordionContent className="text-base">
@@ -442,7 +442,7 @@ export default function MarketingPrivacy() {
                 does not by itself delete your workspace.
               </p>
               <p>
-                You may request deletion in Platform Vault (GodMode Cloud) or email{" "}
+                You may request deletion in Vault (GodMode Cloud) or email{" "}
                 <a href="mailto:support@godmode.software">support@godmode.software</a>.
                 Self-serve deletion soft-deletes immediately (login blocked). By default we
                 retain workspace data for thirty (30) days, then hard-delete tenant workspaces

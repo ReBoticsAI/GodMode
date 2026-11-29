@@ -9,12 +9,12 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 - [GodMode overview](features/godmode-overview.md) - Digital body, self-expansion, Digital You, Connect.
 - [Workspace structure](features/workspace-structure.md) - Left Directory tree: durable owner rows, with domain pages added by users or Intelligence.
 - [Shared and Marketplace](features/shared-and-marketplace.md) - Live grants and the pack marketplace at a glance.
-- [Personal tools](features/personal-tools.md) - Calendar, Tasks, Personal Vault, Bank, Notifications, and the Digital subtree.
+- [Personal tools](features/personal-tools.md) - Calendar, Tasks, Vault, Bank, header notifications, and the Digital subtree.
 
 ## Platform and agents
 
 - [Admin Updates](features/admin-updates.md) - Stable/nightly channels, signed release checks, defer/skip, host-supervisor apply.
-- [Home hub](features/home-hub.md) - Dashboard drawer with quick links to Calendar, Tasks, Personal Vault, Wiki, Shared, and Marketplace.
+- [Home hub](features/home-hub.md) - Dashboard drawer with quick links to Calendar, Tasks, Vault, Wiki, Shared, and Marketplace.
 - [Intelligence](features/intelligence.md) - Nervous system: grow GodMode and its anatomy from chat.
 - [Digital You](features/digital-you.md) - Twin: learns your voice, guides you here and stands in when you are not.
 - [Chat panel](features/chat-panel.md) - Primary chat pane with agent chat, history, model picker, tools, and one unified drawer.
@@ -44,7 +44,7 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 - [Publisher / store connectors](features/publisher-store-connector-pattern.md) - Catalog pattern so Intelligence installs store/channel consoles as plugins, not Core identity.
 - [Calendar](features/calendar.md) - Personal events and activity feed; agents have Chat calendar tabs too.
 - [Notifications](features/notifications.md) - Platform alerts, including signed-release availability.
-- [Vault](features/vault.md) - User connect hub: Integrations, Wallets & Accounts, Marketplace, and secrets (Platform Vault and Storage live under Settings).
+- [Vault](features/vault.md) - One user-facing hub for cloud, inference, integrations, wallets, marketplace, and secrets (storage lives under Settings).
 - [Bank](features/bank.md) - Ledger across connected wallets and accounts (connect holdings under Vault).
 - [Support](features/support.md) - Agent-first reports to GitHub or shared owners; `#support` channel remains, standalone UI retired.
 
@@ -52,7 +52,7 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 
 - [Contacts](features/contacts.md) - Social graph for people, groups, and relationships.
 - [Shared](features/shared.md) - Live resources another user granted you; federation tooling.
-- [Settings](features/settings.md) - Account, Platform Vault, storage, appearance, and session settings.
+- [Settings](features/settings.md) - Account, storage, appearance, session, and a link to Vault.
 - [Marketplace](features/marketplace.md) - Official, Local, Community, Installed, and Sell tabs with real checkout.
 - [Intelligence plugin pipeline](features/plugin-pipeline.md) - scaffold_plugin → build_plugin → install_plugin for local and hub authoring.
 - [Git and GitHub plugins](features/git-github-plugins.md) - Core local git cycle plus optional Official host and review-request tools.

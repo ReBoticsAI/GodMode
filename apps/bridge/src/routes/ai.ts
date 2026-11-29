@@ -1576,7 +1576,7 @@ export function createAiRouter(
       if (!key) {
         res.status(400).json({
           error:
-            "Cursor is not connected. Paste your API key in Platform Vault → Cursor subscription.",
+            "Cursor is not connected. Paste your API key in Vault → Inference → Subscriptions.",
         });
         return;
       }

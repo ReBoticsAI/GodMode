@@ -18,6 +18,6 @@ GodMode organizes work as anatomy:
 
 New workspaces start with the built-in owner tree: User, Platform, Marketplace, Agents, People, Cloud Chat, and Local Chat. Ask Intelligence to grow domain pages into it, or add and rename rows in the left Directory tree. The standalone Structure editor is retired.
 
-Personal items (Calendar, Tasks, Personal Vault, Bank) are top-level User rows. Digital <firstName> owns Workflows, Hooks, Schedules, Events, Benchmarks, and Knowledge. Real Wiki sits under Platform → Intelligence.
+Personal items (Calendar, Tasks, Vault, Bank) are top-level User rows. Digital <firstName> owns Workflows, Hooks, Schedules, Events, Benchmarks, and Knowledge. Real Wiki sits under Platform → Intelligence.
 
 See [[structure]] for the current tree contract.

@@ -5,7 +5,6 @@ import { migrateTenantDb } from "../../db.js";
 const EXPECTED_IDS = [
   "agents-overview",
   "admin-inference",
-  "platform-vault",
   "platform-api-keys",
   "platform-shared",
   "platform-records",
@@ -23,6 +22,7 @@ const RETIRED_IDS = [
   "platform-support",
   "platform-structure",
   "you-notifications",
+  "platform-vault",
 ];
 
 describe("shell resource surfaces (#873)", () => {
@@ -98,6 +98,20 @@ describe("shell resource surfaces (#873)", () => {
       )?.name
     ).toBe("shell_notifications_header_v1");
 
+    expect(
+      (
+        db
+          .prepare("SELECT name FROM schema_version WHERE version = 47")
+          .get() as { name: string } | undefined
+      )?.name
+    ).toBe("vault_surface_consolidation_v1");
+
+    const vault = db
+      .prepare(`SELECT label, sort_order FROM structure_nodes WHERE id='you-personal-vault'`)
+      .get() as { label: string; sort_order: number };
+    expect(vault.label).toBe("Vault");
+    expect(vault.sort_order).toBe(4);
+
     const contacts = db
       .prepare(`SELECT sort_order FROM structure_nodes WHERE id='you-contacts'`)
       .get() as { sort_order: number };
@@ -110,6 +124,7 @@ describe("shell resource surfaces (#873)", () => {
 
     db.prepare("DELETE FROM schema_version WHERE version = 45").run();
     db.prepare("DELETE FROM schema_version WHERE version = 46").run();
+    db.prepare("DELETE FROM schema_version WHERE version = 47").run();
     db.prepare(
       `INSERT INTO structure_nodes
          (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
@@ -119,6 +134,16 @@ describe("shell resource surfaces (#873)", () => {
       `INSERT INTO structure_nodes
          (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
        VALUES ('you-notifications', 'you', 'Notifications', 'bell', 'notifications', 'notifications', 'person', 'self', 1, 8)`
+    ).run();
+    db.prepare(
+      `INSERT INTO structure_nodes
+         (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
+       VALUES ('platform-vault', 'platform', 'Platform Vault', 'vault', 'vault', 'platform-vault', 'agent', 'intelligence', 1, 2)`
+    ).run();
+    db.prepare(
+      `INSERT INTO structure_nodes
+         (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
+       VALUES ('custom-vault-note', 'platform-vault', 'Vault notes', 'file', 'vault-notes', 'placeholder', 'agent', 'intelligence', 0, 0)`
     ).run();
     db.prepare(
       `INSERT INTO structure_nodes
@@ -180,5 +205,14 @@ describe("shell resource surfaces (#873)", () => {
     expect(
       (db.prepare(`SELECT sort_order FROM structure_nodes WHERE id='you-contacts'`).get() as { sort_order: number }).sort_order
     ).toBe(8);
+    expect(
+      (db.prepare(`SELECT label FROM structure_nodes WHERE id='you-personal-vault'`).get() as { label: string }).label
+    ).toBe("Vault");
+    expect(
+      (db.prepare(`SELECT parent_id FROM structure_nodes WHERE id='custom-vault-note'`).get() as { parent_id: string }).parent_id
+    ).toBe("you-personal-vault");
+    expect(
+      (db.prepare(`SELECT sort_order FROM structure_nodes WHERE id='platform-settings'`).get() as { sort_order: number }).sort_order
+    ).toBe(4);
   });
 });

@@ -31,9 +31,8 @@ import {
 } from "@/api";
 import { useTenant } from "@/lib/tenant-context";
 import {
-  isLegacySettingsVaultDeepLink,
+  legacySettingsVaultHref,
   normalizeSettingsTab,
-  PLATFORM_VAULT_PATH,
   USERS_PATH,
   type SettingsTab,
 } from "@/lib/navigation";
@@ -141,17 +140,17 @@ function AccountCard() {
   );
 }
 
-function PlatformVaultLinkCard() {
+function VaultLinkCard() {
   return (
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <KeyRoundIcon className="size-4" />
-          Platform Vault
+          Vault
         </CardTitle>
         <CardDescription>
-          GodMode Cloud, Inference keys, and platform secrets open in a window
-          over the Graph (Platform Vault node under Hub).
+          Cloud, subscriptions, connections, wallets, marketplace, and secrets
+          live together in one place under your User section.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -160,13 +159,13 @@ function PlatformVaultLinkCard() {
           className="inline-flex h-8 items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-2.5 text-sm font-medium hover:bg-muted"
           onClick={() => {
             window.dispatchEvent(
-              new CustomEvent("godmode:open-platform-vault", {
-                detail: { vault: "inference", sub: "subscriptions" },
+              new CustomEvent("godmode:open-personal-vault", {
+                detail: { tab: "cloud" },
               })
             );
           }}
         >
-          Open Platform Vault
+          Open Vault
         </button>
       </CardContent>
     </Card>
@@ -401,23 +400,14 @@ export function SettingsContent({
 }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const vaultSectionRaw = searchParams.get("vault");
   const tabRaw = searchParams.get("tab");
+  const legacyVaultTarget = legacySettingsVaultHref(searchParams);
 
-  // Retired Settings → Vault tab: send deep links to Platform Vault.
+  // Retired Settings -> Vault tab: send deep links into the unified Vault.
   useEffect(() => {
-    if (!isLegacySettingsVaultDeepLink(tabRaw, vaultSectionRaw)) return;
-    const p = new URLSearchParams();
-    const section = vaultSectionRaw?.trim() || "inference";
-    p.set("vault", section);
-    const sub = searchParams.get("sub");
-    if (section === "inference") {
-      p.set("sub", sub?.trim() || "subscriptions");
-    } else if (sub) {
-      p.set("sub", sub);
-    }
-    navigate(`${PLATFORM_VAULT_PATH}?${p.toString()}`, { replace: true });
-  }, [navigate, searchParams, tabRaw, vaultSectionRaw]);
+    if (!legacyVaultTarget) return;
+    navigate(legacyVaultTarget, { replace: true });
+  }, [legacyVaultTarget, navigate]);
 
   const settingsTab = normalizeSettingsTab(tabRaw);
 
@@ -435,9 +425,7 @@ export function SettingsContent({
     );
   };
 
-  if (isLegacySettingsVaultDeepLink(tabRaw, vaultSectionRaw)) {
-    return null;
-  }
+  if (legacyVaultTarget) return null;
 
   return (
     <Tabs
@@ -460,7 +448,7 @@ export function SettingsContent({
       <TabsContent value="general" className="mt-4">
         <div className="flex flex-col gap-4">
           <AccountCard />
-          <PlatformVaultLinkCard />
+          <VaultLinkCard />
           <OnboardingCard />
           <MfaCard />
           <AppearanceCard />

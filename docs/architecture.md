@@ -98,7 +98,7 @@ Cross-account hub (`getHostUsersDb`):
 
 Per signed-up account:
 
-- **Platform Vault** — Connect secrets (Cursor, LLM keys, Exa) shared across that account’s workspaces
+- **Vault account scope** (`owner_kind=platform`) — Connect secrets (Cursor, LLM keys, Exa) shared across that account’s workspaces
 
 ### Workspace database (`tenants/<id>.sqlite`)
 

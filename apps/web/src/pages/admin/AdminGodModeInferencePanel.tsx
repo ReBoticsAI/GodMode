@@ -96,7 +96,7 @@ function statusFor(
 
 /**
  * Admin → GodMode Inference supply: dense ops surface.
- * Keys never mix with User Vault. Probe hits live /models + rate-limit headers.
+ * Keys never mix with the Vault user scope. Probe hits live /models + rate-limit headers.
  */
 export function AdminGodModeInferencePanel() {
   const [cfg, setCfg] = useState<GodModeInferenceConfig | null>(null);
@@ -372,7 +372,7 @@ export function AdminGodModeInferencePanel() {
             GodMode Inference · Admin supply
           </CardTitle>
           <CardDescription className="text-xs">
-            Onboarding pool only. Keys never mix with User Vault. Same catalog,
+            Onboarding pool only. Keys never mix with the Vault user scope. Same catalog,
             separate store. Probe uses live{" "}
             <code className="text-[10px]">/models</code>, then a tiny chat
             accept ping per free model (durable fails quarantine before dogfood).

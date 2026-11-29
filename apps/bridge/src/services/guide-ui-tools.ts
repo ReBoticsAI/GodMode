@@ -32,7 +32,7 @@ export type SecureCaptureField = {
   inputType: "password" | "text" | "otp";
   /**
    * Where the value is written (never into chat history):
-   * - connect:<provider> → Platform Vault ProviderCredential
+   * - connect:<provider> → account-scope ProviderCredential
    * - admin:<key> → GodMode Inference Admin supply (typed + registry bag ids, e.g. openrouter|opencode_console)
    * - vault:<ownerKind>:<name> → VaultSecret (platform|user|agent)
    */
@@ -137,7 +137,7 @@ export const GUIDE_SURFACES: readonly GuideSurfaceDef[] = [
     ],
     label: "GodMode Inference (buy more)",
     description:
-      "Platform Vault → Inference → GodMode packs and subscriptions (live prices).",
+      "Vault → Inference → GodMode packs and subscriptions (live prices).",
     action: {
       type: "open_surface",
       tab: "platform-vault",
@@ -160,7 +160,7 @@ export const GUIDE_SURFACES: readonly GuideSurfaceDef[] = [
     ],
     label: "Supported BYOK keys",
     description:
-      "Platform Vault → Inference → Supported (paste DeepSeek / Z.AI / Qwen keys).",
+      "Vault → Inference → Supported (paste DeepSeek / Z.AI / Qwen keys).",
     action: {
       type: "open_surface",
       tab: "platform-vault",
@@ -171,24 +171,24 @@ export const GUIDE_SURFACES: readonly GuideSurfaceDef[] = [
   },
   {
     id: "platform_vault",
-    aliases: ["platform vault", "cloud vault"],
-    label: "Platform Vault",
-    description: "Account Connect secrets and Inference settings.",
+    aliases: ["platform vault", "cloud vault", "account vault"],
+    label: "Vault",
+    description: "Account secrets, inference keys, and GodMode Cloud settings.",
     action: {
       type: "open_surface",
       tab: "platform-vault",
-      label: "Platform Vault",
+      label: "Vault",
     },
   },
   {
     id: "personal_vault",
     aliases: ["personal vault", "user vault", "vault"],
-    label: "Personal Vault",
-    description: "Your personal Vault (integrations and secrets).",
+    label: "Vault",
+    description: "Your Vault (subscriptions, connections, wallets, and secrets).",
     action: {
       type: "open_surface",
       tab: "personal-vault",
-      label: "Personal Vault",
+      label: "Vault",
     },
   },
   {
@@ -246,14 +246,14 @@ export const GUIDE_GRAPH_NODES: readonly GuideNodeDef[] = [
   },
   {
     id: "platform_vault",
-    aliases: ["platform vault", "cloud vault"],
-    label: "Platform Vault",
-    nodeId: "hub:vault-platform",
+    aliases: ["platform vault", "cloud vault", "account vault"],
+    label: "Vault",
+    nodeId: "hub:vault-you",
   },
   {
     id: "personal_vault",
     aliases: ["personal vault", "user vault", "vault"],
-    label: "Personal Vault",
+    label: "Vault",
     nodeId: "hub:vault-you",
   },
   {

@@ -3684,7 +3684,7 @@ export async function executeTool(
       } catch (err) {
         const raw = err instanceof Error ? err.message : String(err);
         const detail = isGithubIntegrationPermissionError(raw)
-          ? `${raw}. Reconnect GitHub in Personal Vault → Integrations and accept Administration plus Contents on your personal install (not the platform org).`
+          ? `${raw}. Reconnect GitHub in Vault → Integrations and accept Administration plus Contents on your personal install (not the platform org).`
           : raw;
         createNotification({
           recipientKind: "user",

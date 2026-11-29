@@ -199,7 +199,7 @@ describe("applyGuideUiAction", () => {
     applyGuideUiAction({
       type: "open_surface",
       tab: "platform-vault",
-      label: "Platform Vault",
+      label: "Vault",
     });
     applyGuideUiAction({ type: "focus_node", nodeId: "hub:intelligence" });
     const names = dispatchEvent.mock.calls.map(

@@ -1498,12 +1498,12 @@ export function listArchitectureCatalogNodes(): ArchitectureCatalogNode[] {
       refId: "local",
       position: youPos,
       description:
-        "You are the root of this GodMode instance. User Vault holds personal connects and Bank. Admin, Settings, Agents, and Profile are operator/account surfaces under You. Structure, Knowledge, Automations, and Calendar fan off your plane. Hub (Bridge) is the only Graph link to Intelligence, and independently parents Support, Shared, Marketplace, Workspaces, Wiki, Coding, Releases, and Platform Vault.",
+        "You are the root of this GodMode instance. Vault holds connects and Bank. Admin, Settings, Agents, and Profile are operator/account surfaces under You. Structure, Knowledge, Automations, and Calendar fan off your plane. Hub (Bridge) is the only Graph link to Intelligence, and independently parents Support, Shared, Marketplace, Workspaces, Wiki, Coding, Releases, and Vault account scope.",
       securityNote:
         "Credentials and LLM key values live in Vault APIs. This node never exposes passwords, tokens, or key material.",
       connectionLabels: [
         "Hub",
-        "User Vault",
+        "Vault",
         "Admin",
         "Structure",
         "Knowledge",
@@ -1555,9 +1555,9 @@ export function listArchitectureCatalogNodes(): ArchitectureCatalogNode[] {
       refId: "bridge",
       position: hubPos,
       description:
-        "The Bridge process between You and Intelligence: HTTP API, kernel ObjectTypes, plugins, and IPC. On The Graph, Hub is the only edge between You and Intelligence, and the land cutoff for the platform fan. Default land keeps Hub expanded so Support, Shared, Marketplace, Workspaces, Wiki, and Platform Vault are each visible as Hub children, with one Personal → Structure → Pages depth reveal. Chevrons on Support / Shared / Marketplace open side trees only. Research and Ops each have their own Hub edge. Hub's SQLite holds ops/logs only, not your chat bodies.",
+        "The Bridge process between You and Intelligence: HTTP API, kernel ObjectTypes, plugins, and IPC. On The Graph, Hub is the only edge between You and Intelligence, and the land cutoff for the platform fan. Default land keeps Hub expanded so Support, Shared, Marketplace, Workspaces, Wiki, and Vault account scope are each visible as Hub children, with one Personal → Structure → Pages depth reveal. Chevrons on Support / Shared / Marketplace open side trees only. Research and Ops each have their own Hub edge. Hub's SQLite holds ops/logs only, not your chat bodies.",
       securityNote:
-        "All product mutations go through Bridge auth and tenant middleware. Hub is structural, not a secret store. Platform Vault Connect values stay in Vault APIs.",
+        "All product mutations go through Bridge auth and tenant middleware. Hub is structural, not a secret store. Vault Connect values stay in Vault APIs.",
       connectionLabels: [
         "You",
         "Intelligence",
@@ -1568,7 +1568,7 @@ export function listArchitectureCatalogNodes(): ArchitectureCatalogNode[] {
         "Marketplace",
         "Workspaces",
         "Wiki",
-        "Platform Vault",
+        "Vault",
       ],
       ctaLabel: "Learn about Hub",
       cta: { type: "none" },
@@ -1579,7 +1579,7 @@ export function listArchitectureCatalogNodes(): ArchitectureCatalogNode[] {
     {
       id: "hub:vault-you",
       kind: "system",
-      label: "User Vault",
+      label: "Vault",
       objectType: "VaultSecret",
       refId: "vault-user",
       position: youVaultPos,
@@ -1588,7 +1588,7 @@ export function listArchitectureCatalogNodes(): ArchitectureCatalogNode[] {
       securityNote:
         "The Graph only shows connected / not connected. Secret values never leave Vault APIs.",
       connectionLabels: ["You", "Bank (You)"],
-      ctaLabel: "Open Personal Vault",
+      ctaLabel: "Open Vault",
       cta: { type: "open_panel", tab: "personal-vault" },
       openImmediate: true,
       windows: INFO_ONLY,
@@ -1596,16 +1596,16 @@ export function listArchitectureCatalogNodes(): ArchitectureCatalogNode[] {
     {
       id: "hub:vault-platform",
       kind: "system",
-      label: "Platform Vault",
+      label: "Vault (account scope)",
       objectType: "VaultSecret",
       refId: "vault-platform",
       position: platformVaultPos,
       description:
-        "Account Connect credentials: GodMode Cloud seats, LLM subscriptions, API keys, and Exa. Shared across your workspaces on the User database. Lives under Hub (Bridge) on The Graph. Distinct from User Vault (personal connects under You) and Agent Vaults.",
+        "Account Connect credentials: GodMode Cloud seats, LLM subscriptions, API keys, and Exa. Shared across your workspaces on the User database. The single Vault surface under User opens this account scope. User (`owner_kind=user`) and agent (`owner_kind=agent`) secrets stay separate.",
       securityNote:
-        "The Graph only shows connected / not connected. Platform secret values never leave Vault APIs.",
+        "The Graph only shows connected / not connected. Account secret values never leave Vault APIs.",
       connectionLabels: ["Hub"],
-      ctaLabel: "Open Platform Vault",
+      ctaLabel: "Open Vault",
       cta: { type: "open_panel", tab: "platform-vault" },
       openImmediate: true,
       windows: INFO_ONLY,
@@ -1618,7 +1618,7 @@ export function listArchitectureCatalogNodes(): ArchitectureCatalogNode[] {
       refId: "admin",
       position: adminPos,
       description:
-        "Operator Admin for the signed-in user account: GodMode Inference supply, billing, authority, observability, updates, workspace template, users, and support. Lives under You on The Graph (not Hub). Opens in a floating window over the Graph (same pattern as Platform Vault).",
+        "Operator Admin for the signed-in user account: GodMode Inference supply, billing, authority, observability, updates, workspace template, users, and support. Lives under You on The Graph (not Hub). Opens in a floating window over the Graph (same pattern as Vault).",
       securityNote:
         "Admin requires platform administrator (isAdmin). Non-admins cannot open the panel body.",
       connectionLabels: ["You"],
@@ -1635,7 +1635,7 @@ export function listArchitectureCatalogNodes(): ArchitectureCatalogNode[] {
       refId: "wiki-platform",
       position: wikiPos,
       description:
-        "Shared Hub knowledge base: markdown spaces, visibility, backlinks, and RAG. Lives under Hub on The Graph (not under You Knowledge). Opens in a floating window over the Graph (same pattern as Platform Vault).",
+        "Shared Hub knowledge base: markdown spaces, visibility, backlinks, and RAG. Lives under Hub on The Graph (not under You Knowledge). Opens in a floating window over the Graph (same pattern as Vault).",
       securityNote: "Wiki bodies stay in surface / workspace stores.",
       connectionLabels: ["Hub"],
       ctaLabel: "Open Wiki",
@@ -1651,10 +1651,10 @@ export function listArchitectureCatalogNodes(): ArchitectureCatalogNode[] {
       refId: "bank-user",
       position: offset(youVaultPos, -1.0, 0, -1.2),
       description:
-        "Your finance connections and holdings under User Vault. Wallet sits under Bank.",
+        "Your finance connections and holdings under Vault. Wallet sits under Bank.",
       securityNote:
         "No account numbers or balances on the public graph. Open Bank after sign-in for live data.",
-      connectionLabels: ["User Vault", "Wallet"],
+      connectionLabels: ["Vault", "Wallet"],
       ctaLabel: "Open Bank",
       cta: { type: "open_panel", tab: "bank" },
       windows: INFO_ONLY,
@@ -1738,7 +1738,7 @@ export function listArchitectureCatalogNodes(): ArchitectureCatalogNode[] {
       refId: "workspace",
       position: workspacesPos,
       description:
-        "Workspaces you own as a Hub child. Chevron opens exemplar Personal, Project Alpha, and Family trees (Agents and Structure). Ownership is yours; Hub is how you reach them through Bridge. They may retrieve approved secrets from User Vault (no Vault edge on the map).",
+        "Workspaces you own as a Hub child. Chevron opens exemplar Personal, Project Alpha, and Family trees (Agents and Structure). Ownership is yours; Hub is how you reach them through Bridge. They may retrieve approved secrets from Vault (no Vault edge on the map).",
       securityNote:
         "Workspace rows stay in tenant / surface files. This hub is the map pin for the set.",
       connectionLabels: ["Hub", "Personal", "Project Alpha", "Family"],

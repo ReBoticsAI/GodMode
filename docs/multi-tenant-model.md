@@ -18,10 +18,10 @@ DATA_ISOLATION for where those planes live relative to the user box.
 |-------|------|--------|
 | **Cloud** (host) | `Cloud.sqlite` via `getCloudDb()` (boot-migrates from legacy `core.sqlite`; archives still include both names; kernel `database: "cloud"`) | Identity, workspace registry, billing, marketplace registry, shares, releases |
 | **Users** (host hub) | `Users.sqlite` | Cross-account hub: DMs, Support, Notifications, platform groups |
-| **User** (per account) | `users/<userId>.sqlite` | **Platform Vault** Connect keys and future personal-layer continuity |
+| **User** (per account) | `users/<userId>.sqlite` | Vault account-scope (`owner_kind=platform`) Connect keys, GitHub Connect (`owner_kind=user`), and future personal-layer continuity |
 | **Workspace** | `tenants/<workspaceId>.sqlite` | Per project sandbox: Structure, agents/chats, plugins, wiki (SoR), hooks / `hook_runs` (SoR), `platform_events` (SoR; Workspace id required), optional workspace key override |
 
-Mental model: host Cloud + host Users, then each account gets a **User** DB plus one or more **Workspace** DBs. Consumer Connect secrets live on the per-account User DB (Platform Vault chrome), not on Cloud or host Users.
+Mental model: host Cloud + host Users, then each account gets a **User** DB plus one or more **Workspace** DBs. Consumer Connect secrets live on the per-account User DB through the unified Vault surface, not on Cloud or host Users.
 
 ## Host Cloud (`Cloud.sqlite`)
 
@@ -64,10 +64,10 @@ One SQLite file per signed-up account (created on signup / first workspace).
 
 | Table group | Purpose |
 |-------------|---------|
-| `ai_secrets` (`owner_kind=platform`) | **Platform Vault** Connect secrets (Cursor, LLM keys, Exa, etc.), shared across that account’s workspaces |
-| `ai_secrets` (`owner_kind=user`, GitHub Connect) | **Personal Vault** GitHub Connect (`github-projects-oauth`), shared across that account’s workspaces |
+| `ai_secrets` (`owner_kind=platform`) | Vault account-scope Connect secrets (Cursor, LLM keys, Exa, etc.), shared across that account’s workspaces |
+| `ai_secrets` (`owner_kind=user`, GitHub Connect) | Vault user-scope GitHub Connect (`github-projects-oauth`), shared across that account’s workspaces |
 
-Other Personal Vault free-form secrets and Agent Vault remain workspace-scoped today.
+Other user-scope free-form secrets and agent-scope secrets remain workspace-scoped today.
 
 ### Workspace database (`tenants/<uuid>.sqlite`)
 
@@ -78,7 +78,7 @@ One SQLite file per workspace. Physical file selection provides isolation; most 
 | `structure_nodes` | Navigation structure and generic Record page metadata |
 | `ai_agents`, `ai_chats`, `ai_messages`, `ai_memories`, … | AI workspace |
 | `holdings_*` | Financial connections |
-| Wiki, kanban, calendar, Personal/Agent vault tables | Productivity (wiki SoR lives on Workspace; Platform Vault Connect keys and Personal Vault GitHub Connect live on the User DB) |
+| Wiki, kanban, calendar, user/agent vault tables | Productivity (wiki SoR lives on Workspace; account-scope Connect keys and user-scope GitHub Connect live on the User DB) |
 | `hooks`, `hook_runs` | Automations hooks SoR (migrated from Cloud by `owner_tenant_id`) |
 | `platform_events` | PlatformEvent trigger log SoR (`tenant_id` required; not the outbox `events` table) |
 | `ai_secrets` workspace override | Optional project-specific Connect keys (`owner_kind=platform`) |
@@ -89,9 +89,9 @@ One SQLite file per workspace. Physical file selection provides isolation; most 
 
 Domain-specific tables (trading, external integrations) are added by **plugins** when installed.
 
-### Platform Vault resolve order
+### Vault resolve order
 
-For LLM / Exa Connect secrets: process env (when checked) → Agent Vault (workspace) → workspace platform override → **Platform Vault** (account User DB). Personal Vault never feeds LLM/Exa. Different accounts never share Platform Vault rows.
+For LLM / Exa Connect secrets: process env (when checked) → agent scope (workspace) → workspace platform override → account scope (`owner_kind=platform` on the account User DB). User scope (`owner_kind=user`) never feeds LLM/Exa. Different accounts never share account-scope rows.
 
 ## Tenant export (Cloud to local)
 

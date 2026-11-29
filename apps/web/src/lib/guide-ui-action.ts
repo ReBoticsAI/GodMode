@@ -384,12 +384,23 @@ export function applyGuideUiAction(action: GuideUiAction): void {
   }
 
   const eventName = `godmode:open-${action.tab}` as const;
+  const vaultSurface =
+    action.tab === "platform-vault" ||
+    action.tab === "api-keys" ||
+    action.tab === "personal-vault";
+  const innerVaultTab = action.vault?.trim();
   window.dispatchEvent(
     new CustomEvent(eventName, {
       detail: {
         vault: action.vault ?? null,
         sub: action.sub ?? null,
-        tab: action.tab,
+        // Vault events use `tab` for the inner Vault subtab; other surfaces
+        // keep the surface id. Legacy `vault` remains for older listeners.
+        ...(vaultSurface
+          ? innerVaultTab
+            ? { tab: innerVaultTab }
+            : {}
+          : { tab: action.tab }),
       },
     })
   );

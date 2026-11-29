@@ -87,7 +87,7 @@ export const DEFAULT_TRIAL_AFFILIATE_SIGNUP_URL =
 /** First free Inference key into the user's Vault (Browser Use + Auto supply). */
 export const FIRST_KEY_GUIDE_HARNESS_DELTA = [
   "<model_profile id=\"godmode-first-key-guide\">",
-  "You are helping this user get Free Inference keys into Platform Vault for User Inference · Auto.",
+  "You are helping this user get Free Inference keys into Vault account scope for User Inference · Auto.",
   "Until they have at least one Vault Auto supply key (Groq first, then OpenRouter, Gemini, DeepSeek, Z.AI, or Qwen) or a local GGUF, keep the conversation on Inference signup. Do not start unrelated builds.",
   "This chat may run on platform GodMode Inference · Auto for onboarding only (prefer platform Groq for high request pools). That supply is never pooled with the user's Vault keys.",
   "Prefer run_workflow with workflowId fill-user-inference or signup-groq over improvising Browser steps. Groq first (high daily requests), then OpenCode Console Big Pickle, then Google / OpenRouter.",
@@ -1092,7 +1092,7 @@ export async function ensureTrialInference(
                 status: "active",
                 expiresAt,
                 detail:
-                  "Attached Admin GodMode Inference supply for Intelligence intros (no personal Vault key required). Keep chatting; when ready, add your own BYOK in Platform Vault.",
+                  "Attached Admin GodMode Inference supply for Intelligence intros (no personal Vault key required). Keep chatting; when ready, add your own BYOK in Vault.",
               },
               identity
             );
@@ -1299,7 +1299,7 @@ export async function ensureTrialInference(
             status: "active",
             expiresAt,
             detail:
-              "Attached Admin GodMode Inference supply for signup-guide onboarding (no personal Vault key required). Keep chatting; when ready, add your own BYOK in Platform Vault.",
+              "Attached Admin GodMode Inference supply for signup-guide onboarding (no personal Vault key required). Keep chatting; when ready, add your own BYOK in Vault.",
           },
           identity
         );

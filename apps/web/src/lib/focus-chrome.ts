@@ -84,13 +84,8 @@ export function focusChromeForLeftTab(
         Icon: ShieldCheckIcon,
       };
     case "platform-vault":
-      return { label: "Platform Vault", accent: "#fbbf24", Icon: KeyRoundIcon };
     case "personal-vault":
-      return {
-        label: "Personal Vault",
-        accent: "#f87171",
-        Icon: ShieldCheckIcon,
-      };
+      return { label: "Vault", accent: "#fbbf24", Icon: KeyRoundIcon };
     case "admin":
       return { label: "Admin", accent: "#a78bfa", Icon: ShieldIcon };
     case "wiki":
