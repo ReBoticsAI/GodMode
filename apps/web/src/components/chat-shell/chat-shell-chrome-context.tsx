@@ -9,8 +9,12 @@ import {
   type ReactNode,
 } from "react";
 import { MOBILE_BREAKPOINT } from "@/hooks/use-mobile";
-import type { AgentDrawerSection } from "@/lib/agent-drawer-sections";
+import {
+  AGENT_DRAWER_SECTIONS,
+  type AgentDrawerSection,
+} from "@/lib/agent-drawer-sections";
 import type { GraphFloatingSurface } from "@/lib/graph-floating-surfaces";
+import { useIntelligence } from "@/lib/intelligence-context";
 import { DEFAULT_PUBLIC_RESOURCE_ID } from "@/lib/public-resources";
 import { useTenant } from "@/lib/tenant-context";
 import { isVisitorUser } from "@/lib/visitor-capabilities";
@@ -75,6 +79,55 @@ function readStoredDrawerWidth(): ShellDrawerWidthPercent {
   return 50;
 }
 
+const LAST_AGENT_DRAWER_STORAGE_KEY = "godmode.shell.lastAgentDrawer";
+
+function readStoredAgentDrawer(): ShellDrawerAgentOccupant | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(LAST_AGENT_DRAWER_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as {
+      agentId?: unknown;
+      label?: unknown;
+      section?: unknown;
+    };
+    const agentId =
+      typeof parsed.agentId === "string" ? parsed.agentId.trim() : "";
+    if (!agentId) return null;
+    const section = AGENT_DRAWER_SECTIONS.find(
+      (item) => item.id === parsed.section
+    )?.id;
+    const label =
+      typeof parsed.label === "string" && parsed.label.trim()
+        ? parsed.label.trim()
+        : null;
+    return {
+      kind: "agent",
+      agentId,
+      ...(label ? { label } : {}),
+      ...(section ? { section } : {}),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeStoredAgentDrawer(occupant: ShellDrawerAgentOccupant): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      LAST_AGENT_DRAWER_STORAGE_KEY,
+      JSON.stringify({
+        agentId: occupant.agentId,
+        ...(occupant.label ? { label: occupant.label } : {}),
+        ...(occupant.section ? { section: occupant.section } : {}),
+      })
+    );
+  } catch {
+    // ignore
+  }
+}
+
 type ChatShellChromeContextValue = {
   directoryOpen: boolean;
   setDirectoryOpen: (open: boolean) => void;
@@ -119,6 +172,7 @@ function initialDirectoryOpen(): boolean {
 
 export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
   const { user, authenticated, loading } = useTenant();
+  const { activeAgentId } = useIntelligence();
   // Desktop: rail visible by default. Mobile: sheet starts closed.
   const [directoryOpen, setDirectoryOpen] = useState(initialDirectoryOpen);
   // Wait for the session before painting a landing page. A real user must not
@@ -134,6 +188,7 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
     useState<ShellDrawerWidthPercent>(50);
   const landingApplied = useRef(false);
   const interacted = useRef(false);
+  const agentRestoreApplied = useRef(false);
   const lastDrawer = useRef<ShellDrawerOccupant>({
     kind: "public-resource",
     resourceId: DEFAULT_PUBLIC_RESOURCE_ID,
@@ -145,6 +200,18 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setDrawerWidthPercentState(readStoredDrawerWidth());
   }, []);
+
+  // The drawer remounts on deep-route navigation. Keep the Agent tab backed by
+  // the last selected agent so it does not turn gray after a reload.
+  useEffect(() => {
+    if (agentRestoreApplied.current || loading) return;
+    agentRestoreApplied.current = true;
+    if (isVisitorUser(user) || user?.temporary === true) return;
+    const stored = readStoredAgentDrawer();
+    if (!stored) return;
+    if (activeAgentId && stored.agentId !== activeAgentId) return;
+    setAgentDrawer(stored);
+  }, [activeAgentId, loading, user]);
 
   useEffect(() => {
     if (
@@ -242,8 +309,11 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
       };
       setAgentDrawer(next);
       setDrawer(next);
+      if (!isVisitorUser(user) && user?.temporary !== true) {
+        writeStoredAgentDrawer(next);
+      }
     },
-    []
+    [user]
   );
 
   const openCanvasDrawer = useCallback(() => {

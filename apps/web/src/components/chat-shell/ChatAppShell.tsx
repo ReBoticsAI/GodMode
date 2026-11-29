@@ -142,6 +142,7 @@ export function ChatAppShell() {
     setPanelMinimized,
     setPanelMaximized,
     setChatTarget,
+    activeAgentId,
   } = useIntelligence();
   const { user, authenticated } = useTenant();
   const landingApplied = useRef(false);
@@ -152,8 +153,8 @@ export function ChatAppShell() {
     setPanelMaximized(false);
   }, [setPanelOpen, setPanelMinimized, setPanelMaximized]);
 
-  // Signed-in users land on their Digital You persona. Deliberate switches
-  // during this session are preserved after the first resolved session.
+  // Signed-in users land on their Digital You persona. A URL agent choice or
+  // a previously selected agent wins so deep-route reloads keep that scope.
   useEffect(() => {
     if (landingApplied.current) return;
     if (isVisitorUser(user) || user?.temporary === true) {
@@ -165,11 +166,21 @@ export function ChatAppShell() {
       landingApplied.current = true;
       return;
     }
-    if (authenticated && user?.id) {
+    const personaAgentId = user?.id ? `user-${user.id}` : null;
+    if (
+      personaAgentId &&
+      activeAgentId &&
+      activeAgentId !== "intelligence" &&
+      activeAgentId !== personaAgentId
+    ) {
       landingApplied.current = true;
-      setChatTarget({ kind: "agent", agentId: `user-${user.id}` });
+      return;
     }
-  }, [authenticated, setChatTarget, user]);
+    if (authenticated && personaAgentId) {
+      landingApplied.current = true;
+      setChatTarget({ kind: "agent", agentId: personaAgentId });
+    }
+  }, [activeAgentId, authenticated, setChatTarget, user]);
 
   return (
     <ChatShellChromeProvider>

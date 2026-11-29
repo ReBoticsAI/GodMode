@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useMemo } from "react";
 import { Columns2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -6,13 +6,16 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PublicResourcePanel } from "@/components/directory/PublicResourcePanel";
 import { useShellPortrait } from "@/hooks/use-shell-aspect";
 import { homeLabelFromUser } from "@/components/intelligence/ChatDirectorySidebar";
-import { flattenStructureNodes } from "@/lib/structure-adapters";
+import type { AgentDrawerSwitchOption } from "@/lib/agent-drawer-switcher";
+import { displayNameForAgent } from "@/lib/focus-chrome";
 import { useIntelligence } from "@/lib/intelligence-context";
 import { resourceLabelForId } from "@/lib/public-resources";
 import {
   personalAgentDrawerSection,
+  shellResourceLabel,
   shellResourceTarget,
 } from "@/lib/shell-resources";
+import { flattenStructureNodes } from "@/lib/structure-adapters";
 import { userAgentIdForUser } from "@/lib/structure-agents";
 import { useStructure } from "@/lib/structure-context";
 import { useTenant } from "@/lib/tenant-context";
@@ -21,8 +24,10 @@ import { isVisitorUser } from "@/lib/visitor-capabilities";
 import {
   isShellDrawerPage,
   useChatShellChrome,
+  type ShellDrawerAgentOccupant,
   type ShellDrawerOccupant,
 } from "./chat-shell-chrome-context";
+import { AgentDrawerSwitcher } from "./AgentDrawerSwitcher";
 import { ChatCollaborationCanvas } from "./ChatCollaborationCanvas";
 import { ChatContextPanel } from "./ChatContextRail";
 import {
@@ -77,13 +82,28 @@ export function ChatShellDrawer({ className }: { className?: string }) {
   } = useChatShellChrome();
   const collaborationCanvas = useOptionalCollaborationCanvas();
   const { nodes } = useStructure();
-  const { setChatTarget } = useIntelligence();
+  const { activeAgentId, setActiveAgentId, setChatTarget } = useIntelligence();
   const { user } = useTenant();
   const portrait = useShellPortrait();
   const isVisitor = isVisitorUser(user);
   const homeAgentId =
     !isVisitor && user?.id ? userAgentIdForUser(user.id) : null;
   const homeLabel = homeLabelFromUser(user);
+  const flatNodes = useMemo(() => flattenStructureNodes(nodes), [nodes]);
+  const fallbackAgentTab = useMemo<ShellDrawerAgentOccupant | null>(() => {
+    if (isVisitor || !activeAgentId) return null;
+    const node = flatNodes.find((candidate) => {
+      const target = shellResourceTarget(candidate);
+      return target?.kind === "agent" && target.agentId === activeAgentId;
+    });
+    const label =
+      activeAgentId === homeAgentId
+        ? homeLabel
+        : node
+          ? shellResourceLabel(node, homeLabel)
+          : displayNameForAgent(activeAgentId);
+    return { kind: "agent", agentId: activeAgentId, label };
+  }, [activeAgentId, flatNodes, homeAgentId, homeLabel, isVisitor]);
 
   if (!drawer) return null;
 
@@ -98,7 +118,17 @@ export function ChatShellDrawer({ className }: { className?: string }) {
         : drawer.kind === "canvas"
           ? "canvas"
           : "page";
-  const agentTab = drawer.kind === "agent" ? drawer : agentDrawer;
+  const agentTab =
+    drawer.kind === "agent" ? drawer : agentDrawer ?? fallbackAgentTab;
+
+  const switchAgent = (option: AgentDrawerSwitchOption) => {
+    setChatTarget({ kind: "agent", agentId: option.id });
+    setActiveAgentId(option.id);
+    openAgentDrawer(option.id, {
+      label: option.label,
+      ...(agentTab?.section ? { section: agentTab.section } : {}),
+    });
+  };
 
   const onClose = () => {
     if (drawer.kind === "canvas") {
@@ -108,7 +138,7 @@ export function ChatShellDrawer({ className }: { className?: string }) {
   };
 
   const openResourceById = (nodeId: string) => {
-    const node = flattenStructureNodes(nodes).find((n) => n.id === nodeId);
+    const node = flatNodes.find((n) => n.id === nodeId);
     if (!node) return;
     const target = shellResourceTarget(node);
     if (!target) return;
@@ -256,24 +286,32 @@ export function ChatShellDrawer({ className }: { className?: string }) {
             className="m-0 flex min-h-0 flex-1 flex-col overflow-hidden"
           >
             {agentTab ? (
-              <Suspense
-                fallback={
-                  <p className="p-4 text-sm text-muted-foreground">
-                    Loading agent surfaces…
-                  </p>
-                }
-              >
-                <AgentDrawerPanel
-                  agentId={agentTab.agentId}
-                  section={agentTab.section}
-                  onSectionChange={(section) =>
-                    openAgentDrawer(agentTab.agentId, {
-                      label: agentTab.label,
-                      section,
-                    })
-                  }
+              <>
+                <AgentDrawerSwitcher
+                  currentAgentId={agentTab.agentId}
+                  homeAgentId={homeAgentId}
+                  homeLabel={homeLabel}
+                  onSelect={switchAgent}
                 />
-              </Suspense>
+                <Suspense
+                  fallback={
+                    <p className="p-4 text-sm text-muted-foreground">
+                      Loading agent surfaces…
+                    </p>
+                  }
+                >
+                  <AgentDrawerPanel
+                    agentId={agentTab.agentId}
+                    section={agentTab.section}
+                    onSectionChange={(section) =>
+                      openAgentDrawer(agentTab.agentId, {
+                        label: agentTab.label,
+                        section,
+                      })
+                    }
+                  />
+                </Suspense>
+              </>
             ) : (
               <p className="p-4 text-sm text-muted-foreground">
                 Select an agent to open its surfaces.
