@@ -142,18 +142,6 @@ const OWNED_TREE: StructureNode[] = [
         ownerKind: "person",
         ownerId: "self",
         sortOrder: 5,
-        children: [
-          node({
-            id: "you-write",
-            label: "Write",
-            kind: "write",
-            icon: "code",
-            parentId: "you-canvas",
-            ownerKind: "person",
-            ownerId: "self",
-            sortOrder: 0,
-          }),
-        ],
       }),
       node({
         id: "you-contacts",
@@ -309,7 +297,6 @@ describe("owner-derived shell resources", () => {
       "Canvas",
       "Contacts",
     ]);
-    expect(groups[0].nodes[5]?.children.map((n) => n.label)).toEqual(["Write"]);
     expect(groups[1].nodes.map((n) => n.label)).toEqual([
       "Intelligence",
       "Wiki",
@@ -619,10 +606,6 @@ describe("owner-derived shell resources", () => {
       surface: expect.objectContaining({ tab: "personal-vault" }),
     });
     expect(shellResourceTarget(findNode(OWNED_TREE, "you-canvas")!)).toBeNull();
-    expect(shellResourceTarget(findNode(OWNED_TREE, "you-write")!)).toEqual({
-      kind: "surface",
-      surface: expect.objectContaining({ tab: "write" }),
-    });
     expect(
       shellResourceTarget(findNode(OWNED_TREE, "you-digital-workflows")!)
     ).toEqual({

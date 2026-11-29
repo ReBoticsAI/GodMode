@@ -12,6 +12,7 @@ export type CollaborationCanvasKind =
   | "image"
   | "video"
   | "audio"
+  | "write"
   | "browser"
   | "computer"
   | "terminal";
@@ -21,7 +22,7 @@ export type CollaborationCanvasTab = {
   kind: CollaborationCanvasKind;
   title: string;
   body: string;
-  /** Browser, computer, or terminal session id when the tab mirrors a live stage. */
+  /** Session id when the tab mirrors a live browser, computer, or terminal stage. */
   sessionId?: string | null;
 };
 
@@ -125,6 +126,7 @@ export function CollaborationCanvasProvider({
         }
 
         if (
+          opts?.kind === "write" ||
           opts?.kind === "browser" ||
           opts?.kind === "computer" ||
           opts?.kind === "terminal"
@@ -159,13 +161,15 @@ export function CollaborationCanvasProvider({
           kind: opts?.kind ?? "image",
           title:
             opts?.title ??
-            (opts?.kind === "browser"
-              ? "Browser"
-              : opts?.kind === "computer"
-                ? "Computer"
-                : opts?.kind === "terminal"
-                  ? "Terminal"
-                  : "Untitled"),
+            (opts?.kind === "write"
+              ? "Write"
+              : opts?.kind === "browser"
+                ? "Browser"
+                : opts?.kind === "computer"
+                  ? "Computer"
+                  : opts?.kind === "terminal"
+                    ? "Terminal"
+                    : "Untitled"),
           body: opts?.body ?? "",
           sessionId: opts?.sessionId ?? null,
         };

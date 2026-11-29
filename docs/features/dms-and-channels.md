@@ -11,7 +11,7 @@ summary: "Discord-style Directory: the personal plane named for the signed-in us
 
 The chat shell uses a Discord-style Directory with these planes:
 
-1. **<firstName>** (personal plane). Dashboard, **Digital <firstName>** (persona twin chat plus Workflows / Hooks / Schedules / Events / Benchmarks / Knowledge), Tasks, Calendar, Vault, Canvas with Write, and Contacts. Notifications open from the header bell.
+1. **<firstName>** (personal plane). Dashboard, **Digital <firstName>** (persona twin chat plus Workflows / Hooks / Schedules / Events / Benchmarks / Knowledge), Tasks, Calendar, Vault, Canvas, and Contacts. Canvas exposes Write as a kind beside Image, Video, and Audio. Notifications open from the header bell.
 2. **Platform**. **Intelligence**, top-level **Wiki** beside Settings, and the remaining platform pages.
 3. **Cloud Chat**. Shared public channels on GodMode Cloud: `#general`, `#dev`, `#roadmap`, and `#support`. Each channel nests its built-in agent as a tree child with the same slug and a robot icon. The old `#thegame` channel and its bot are deleted.
 4. **Local Chat**. Per-machine public room `#local`, with nested `local` agent (robot icon).

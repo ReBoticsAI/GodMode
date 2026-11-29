@@ -18,6 +18,7 @@ import { ensureWikiWorkspaceSchema } from "./services/wiki-workspace-migrate.js"
 import { ensureHooksWorkspaceSchema } from "./services/hooks-workspace-migrate.js";
 import { ensurePlatformEventsWorkspaceSchema } from "./services/platform-events-workspace-migrate.js";
 import {
+  migrateCanvasWriteKindV51,
   migrateChatFirstShellTreeV48,
   migrateMarketplaceCategory,
   migrateOwnerBasedShellTreeV50,
@@ -1399,6 +1400,11 @@ export const TENANT_BOOT_MIGRATIONS = [
     version: 50,
     name: "owner_based_shell_tree_v1",
     up: migrateOwnerBasedShellTreeV50,
+  },
+  {
+    version: 51,
+    name: "canvas_write_kind_v1",
+    up: migrateCanvasWriteKindV51,
   },
 ] as const;
 

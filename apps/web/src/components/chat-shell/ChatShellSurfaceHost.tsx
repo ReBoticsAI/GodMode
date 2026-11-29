@@ -199,6 +199,7 @@ export function ChatShellSurfaceHost() {
         return;
       }
 
+      const writeCanvas = next.tab === "write" && Boolean(canvasApi);
       const params = new URLSearchParams(searchParams);
       const mergedDetail: ShellSurfaceDetail = {
         ...next.detail,
@@ -213,7 +214,7 @@ export function ChatShellSurfaceHost() {
 
       // Notifications are a transient drawer overlay. Keeping a tab param
       // would reopen them after the drawer restores the previous surface.
-      if (next.tab !== "notifications") {
+      if (next.tab !== "notifications" && !writeCanvas) {
         params.set("tab", next.tab);
 
         const vault =
@@ -244,10 +245,16 @@ export function ChatShellSurfaceHost() {
         setSearchParams(params, { replace: true });
       }
 
+      if (writeCanvas && canvasApi) {
+        canvasApi.openCanvas({ kind: "write", title: "Write" });
+        return;
+      }
+
       openAppDrawer(next, { transient: next.tab === "notifications" });
     },
     [
       authenticated,
+      canvasApi,
       navigate,
       openAppDrawer,
       searchParams,

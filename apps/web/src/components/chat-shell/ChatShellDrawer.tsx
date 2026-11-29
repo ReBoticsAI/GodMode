@@ -137,6 +137,10 @@ export function ChatShellDrawer({ className }: { className?: string }) {
   const openResourceById = (nodeId: string) => {
     const node = flatNodes.find((n) => n.id === nodeId);
     if (!node) return;
+    if (node.kind === "canvas") {
+      window.dispatchEvent(new CustomEvent("godmode:open-canvas"));
+      return;
+    }
     const target = shellResourceTarget(node);
     if (!target) return;
     if (homeAgentId) {

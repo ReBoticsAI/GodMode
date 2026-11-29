@@ -3,6 +3,7 @@ import {
   ImageIcon,
   MonitorIcon,
   MusicIcon,
+  PenLineIcon,
   TerminalIcon,
   VideoIcon,
 } from "lucide-react";
@@ -34,6 +35,9 @@ const CodingTerminalPanel = lazy(() =>
     default: m.CodingTerminalPanel,
   }))
 );
+const CodingWorkspacePage = lazy(
+  () => import("@/pages/coding/CodingWorkspacePage")
+);
 
 const KINDS: Array<{
   id: CollaborationCanvasKind;
@@ -58,6 +62,12 @@ const KINDS: Array<{
     label: "Audio",
     icon: MusicIcon,
     hint: "Transcripts, voice notes, and audio drafts.",
+  },
+  {
+    id: "write",
+    label: "Write",
+    icon: PenLineIcon,
+    hint: "Browse and edit files in the active coding workspace.",
   },
   {
     id: "browser",
@@ -94,6 +104,20 @@ function CanvasBody({ canvas }: { canvas: CollaborationCanvasState }) {
           />
         </div>
       </ScrollArea>
+    );
+  }
+
+  if (canvas.kind === "write") {
+    return (
+      <Suspense
+        fallback={
+          <p className="p-4 text-sm text-muted-foreground">Loading Write…</p>
+        }
+      >
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          <CodingWorkspacePage embedded />
+        </div>
+      </Suspense>
     );
   }
 

@@ -12,7 +12,6 @@ const EXPECTED_IDS = [
   "platform-shared",
   "platform-records",
   "you-canvas",
-  "you-write",
   "you-digital",
   "you-digital-workflows",
   "you-digital-hooks",
@@ -33,6 +32,7 @@ const RETIRED_IDS = [
   "you-browser",
   "you-bank",
   "platform-api-keys",
+  "you-write",
 ];
 
 function migrationName(db: Database.Database, version: number): string | undefined {
@@ -55,6 +55,7 @@ describe("chat-first shell resource tree (#875)", () => {
     expect(migrationName(db, 48)).toBe("chat_first_shell_tree_v1");
     expect(migrationName(db, 49)).toBe("plugin_contribution_registry_v1");
     expect(migrationName(db, 50)).toBe("owner_based_shell_tree_v1");
+    expect(migrationName(db, 51)).toBe("canvas_write_kind_v1");
 
     const rows = db
       .prepare(
@@ -100,12 +101,6 @@ describe("chat-first shell resource tree (#875)", () => {
     expect(canvas.parent_id).toBe("you");
     expect(canvas.sort_order).toBe(5);
 
-    const write = db
-      .prepare(`SELECT parent_id, kind FROM structure_nodes WHERE id='you-write'`)
-      .get() as { parent_id: string; kind: string };
-    expect(write.parent_id).toBe("you-canvas");
-    expect(write.kind).toBe("write");
-
     const retired = db
       .prepare(
         `SELECT id FROM structure_nodes WHERE id IN (${RETIRED_IDS.map(() => "?").join(",")})`
@@ -138,7 +133,7 @@ describe("chat-first shell resource tree (#875)", () => {
     const db = new Database(":memory:");
     migrateTenantDb(db);
 
-    for (const version of [45, 46, 47, 48]) {
+    for (const version of [45, 46, 47, 48, 51]) {
       db.prepare("DELETE FROM schema_version WHERE version = ?").run(version);
     }
     const insert = (id: string, parentId: string, kind: string, builtIn: number) =>
@@ -154,6 +149,8 @@ describe("chat-first shell resource tree (#875)", () => {
     insert("you-notifications", "you", "notifications", 1);
     insert("you-coding", "you", "coding", 1);
     insert("custom-coding-note", "you-coding", "placeholder", 0);
+    insert("you-write", "you-canvas", "write", 1);
+    insert("custom-write-note", "you-write", "placeholder", 0);
     insert("you-browser", "you", "browser", 1);
     insert("you-bank", "you", "bank", 1);
     db.prepare(
@@ -230,6 +227,9 @@ describe("chat-first shell resource tree (#875)", () => {
     ).toBe("you-personal-vault");
     expect(
       (db.prepare(`SELECT parent_id FROM structure_nodes WHERE id='custom-coding-note'`).get() as { parent_id: string }).parent_id
+    ).toBe("you-canvas");
+    expect(
+      (db.prepare(`SELECT parent_id FROM structure_nodes WHERE id='custom-write-note'`).get() as { parent_id: string }).parent_id
     ).toBe("you-canvas");
     expect(
       (db.prepare(`SELECT parent_id FROM structure_nodes WHERE id='custom-api-note'`).get() as { parent_id: string }).parent_id
@@ -349,6 +349,7 @@ describe("chat-first shell resource tree (#875)", () => {
     migrateTenantDb(db);
 
     expect(migrationName(db, 50)).toBe("owner_based_shell_tree_v1");
+    expect(migrationName(db, 51)).toBe("canvas_write_kind_v1");
     expect(
       db
         .prepare(

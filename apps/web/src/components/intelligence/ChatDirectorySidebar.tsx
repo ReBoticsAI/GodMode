@@ -457,6 +457,9 @@ export function ChatDirectorySidebar({
     const occupant: ShellDrawerOccupant | null = shellChrome?.drawer ?? null;
     if (!occupant) return null;
     if (occupant.kind === "dashboard") return dashboardId;
+    if (occupant.kind === "canvas") {
+      return flatShellNodes.find((node) => node.kind === "canvas")?.id ?? null;
+    }
     if (occupant.kind === "app") {
       const found = flatShellNodes.find((node) => {
         const target = shellResourceTarget(node);
@@ -493,6 +496,10 @@ export function ChatDirectorySidebar({
   const openShellResource = (nodeId: string) => {
     const node = flatShellNodes.find((n) => n.id === nodeId);
     if (!node) return;
+    if (node.kind === "canvas") {
+      window.dispatchEvent(new CustomEvent("godmode:open-canvas"));
+      return;
+    }
     const target = shellResourceTarget(node);
     if (!target) return;
     if (target.kind === "agent") {

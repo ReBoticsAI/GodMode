@@ -26,9 +26,9 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   first), **${firstName}** (brain icon), **Platform**, **Marketplace**,
   **People**, **Agents**, **Cloud Chat**, and **Local Chat**.
   **${firstName}** holds Dashboard, **Digital ${firstName}** (bot icon),
-  Tasks, Calendar, Vault, Canvas, and Contacts. Canvas owns **Write**, which
-  opens the Coding workspace file tree. The Digital subtree holds Workflows,
-  Hooks, Schedules, Events, Benchmarks, and Knowledge. Wiki is a top-level
+  Tasks, Calendar, Vault, Canvas, and Contacts. Canvas opens the kind strip,
+  where **Write** embeds the Coding workspace file tree. The Digital subtree
+  holds Workflows, Hooks, Schedules, Events, Benchmarks, and Knowledge. Wiki is a top-level
   Platform row beside Settings, not a child of Intelligence. Marketplace lists
   the plugins installed in the active workspace. People comes only from active
   tenant memberships; Contacts under the personal plane remain distinct.
@@ -52,14 +52,16 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   recorded v44 early; v46 retires the old Notifications Directory row. v47
   folds the account vault row into the single Vault row under the personal
   plane. v48 promotes Wiki, retires the standalone Coding / Browser / Bank and
-  Platform API keys rows, and adds Canvas with Write. No secret data moves.
-- The drawer **Canvas** tab exposes kind tabs for Image, Video, Audio, Browser,
-  Computer, and Terminal. Document and Code are removed; artifacts and code
-  open **Write** instead.
-- The drawer **Canvas → Browser** embeds Browser stage (Playwright). The drawer
-  **Canvas → Computer** embeds Computer Use (agent desktop + noVNC when Docker
-  is up). The drawer **Canvas → Terminal** embeds the shared PTY terminal.
-  **Write** embeds the Coding workspace directly with its file tree.
+  Platform API keys rows, and adds Canvas. v51 folds the old Write child into
+  the Canvas kind strip. No secret data moves.
+- The drawer **Canvas** tab exposes kind tabs for Image, Video, Audio, Write,
+  Browser, Computer, and Terminal. Document and Code are removed; artifacts and
+  code open **Write** instead.
+- The drawer **Canvas → Write** embeds the Coding workspace file tree. **Canvas
+  → Browser** embeds Browser stage (Playwright). **Canvas → Computer** embeds
+  Computer Use (agent desktop + noVNC when Docker is up). **Canvas → Terminal**
+  embeds the shared PTY terminal. Legacy `tab=write` and `godmode:open-write`
+  links open the Write kind inside Canvas.
 - Wiki in the drawer opens articles in-panel (not a full route). Expand opens a
   closable fullscreen modal.
 - Kernel-owned Directory rows open product surfaces in the same drawer via

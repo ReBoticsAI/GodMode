@@ -19,6 +19,7 @@ import {
 import {
   CollaborationCanvasProvider,
   useOptionalCollaborationCanvas,
+  type CollaborationCanvasKind,
 } from "./collaboration-canvas-context";
 
 function CanvasStageEventBridge() {
@@ -42,11 +43,26 @@ function CanvasStageEventBridge() {
         sessionId: detail?.sessionId ?? null,
       });
     };
+    const onCanvas = (ev: Event) => {
+      const detail = (
+        ev as CustomEvent<{ kind?: CollaborationCanvasKind }>
+      ).detail;
+      if (detail?.kind) {
+        canvas.openCanvas({
+          kind: detail.kind,
+          title: detail.kind === "write" ? "Write" : undefined,
+        });
+        return;
+      }
+      canvas.openCanvas();
+    };
     window.addEventListener("godmode:open-browser-canvas", onBrowser);
     window.addEventListener("godmode:open-computer-canvas", onComputer);
+    window.addEventListener("godmode:open-canvas", onCanvas);
     return () => {
       window.removeEventListener("godmode:open-browser-canvas", onBrowser);
       window.removeEventListener("godmode:open-computer-canvas", onComputer);
+      window.removeEventListener("godmode:open-canvas", onCanvas);
     };
   }, [canvas]);
 
@@ -134,7 +150,7 @@ function ShellBody() {
 
 /**
  * Chat-first signed-in home: brand header, chat, and one aspect-aware drawer
- * shared by Context, Canvas, and Apps (no stacked sidebars).
+ * shared by dynamic pages, Canvas, and Apps (no stacked sidebars).
  */
 export function ChatAppShell() {
   const {

@@ -916,18 +916,6 @@ export function seedShellResources(db: AppDatabase): void {
       sortOrder: 5,
     },
     {
-      id: "you-write",
-      parentId: "you-canvas",
-      label: "Write",
-      icon: "code",
-      segment: "write",
-      kind: "write",
-      ownerKind: "person",
-      ownerId: "self",
-      builtIn: 1,
-      sortOrder: 0,
-    },
-    {
       id: "you-contacts",
       parentId: "you",
       label: "Contacts",
@@ -1105,8 +1093,9 @@ export function migrateVaultSurfaceConsolidation(db: AppDatabase): void {
 
 /**
  * Directory tree reshape: the personal plane is titled by first name, Canvas
- * owns Write, standalone Coding / Browser / Bank and Platform API keys rows are
- * retired, and Wiki becomes a top-level Platform row beside Settings.
+ * is introduced with a Write child, standalone Coding / Browser / Bank and
+ * Platform API keys rows are retired, and Wiki becomes a top-level Platform row
+ * beside Settings. v51 folds the Write child into the Canvas surface kind.
  * Inference credentials remain in Vault, so no secret data moves here.
  */
 export function migrateChatFirstShellTreeV48(db: AppDatabase): void {
@@ -1259,6 +1248,21 @@ export function migrateOwnerBasedShellTreeV50(db: AppDatabase): void {
     pruneSubtree.run(root, root);
   }
 
+  reorderShellResources(db);
+}
+
+/**
+ * Write moves from a separate Directory child into the Canvas kind strip.
+ * Preserve any user pages that were nested under the retired built-in row.
+ */
+export function migrateCanvasWriteKindV51(db: AppDatabase): void {
+  seedShellResources(db);
+  db.prepare(
+    `UPDATE structure_nodes SET parent_id='you-canvas' WHERE parent_id='you-write'`
+  ).run();
+  db.prepare(
+    `DELETE FROM structure_nodes WHERE id='you-write' AND built_in=1`
+  ).run();
   reorderShellResources(db);
 }
 
