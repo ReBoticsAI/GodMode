@@ -54,6 +54,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
+import type { AgentDrawerSection } from "@/lib/agent-drawer-sections";
 import { floatingSurfaceForTab } from "@/lib/graph-floating-surfaces";
 import { iconByName } from "@/lib/icon-lookup";
 import type { ChatTarget } from "@/lib/intelligence-context";
@@ -71,6 +72,7 @@ import {
   collectShellNodeAgentIds,
   findDashboardNode,
   groupShellNodesByAgentOwner,
+  personalAgentDrawerSection,
   shellResourceLabel,
   shellResourceTarget,
   type ShellResourceGroup,
@@ -173,7 +175,11 @@ export function ChatDirectorySidebar({
   /** Public resource open in the shell drawer, if any. */
   selectedResourceId?: string | null;
   className?: string;
-  onSelectAgent: (agentId: string, label?: string) => void;
+  onSelectAgent: (
+    agentId: string,
+    label?: string,
+    section?: AgentDrawerSection
+  ) => void;
   onSelectConversation: (conversationId: string) => void;
   onSelectCloudChannel: (slug: string) => void;
   onOpenResource: (resourceId: string) => void;
@@ -460,8 +466,29 @@ export function ChatDirectorySidebar({
       });
       return found?.id ?? null;
     }
+    if (occupant.kind === "agent") {
+      if (homeAgentId && occupant.agentId === homeAgentId) {
+        const sectionNode = occupant.section
+          ? flatShellNodes.find(
+              (node) => personalAgentDrawerSection(node) === occupant.section
+            )
+          : null;
+        if (sectionNode) return sectionNode.id;
+        return (
+          flatShellNodes.find(
+            (node) => shellResourceTarget(node)?.kind === "self-agent"
+          )?.id ?? null
+        );
+      }
+      return (
+        flatShellNodes.find((node) => {
+          const target = shellResourceTarget(node);
+          return target?.kind === "agent" && target.agentId === occupant.agentId;
+        })?.id ?? null
+      );
+    }
     return null;
-  }, [dashboardId, flatShellNodes, shellChrome?.drawer]);
+  }, [dashboardId, flatShellNodes, homeAgentId, shellChrome?.drawer]);
 
   const openShellResource = (nodeId: string) => {
     const node = flatShellNodes.find((n) => n.id === nodeId);
@@ -476,6 +503,13 @@ export function ChatDirectorySidebar({
     if (target.kind === "self-agent") {
       if (homeAgentId) onSelectAgent(homeAgentId, homeLabel);
       return;
+    }
+    if (target.kind === "surface" && homeAgentId) {
+      const section = personalAgentDrawerSection(node);
+      if (section) {
+        onSelectAgent(homeAgentId, homeLabel, section);
+        return;
+      }
     }
     if (!shellChrome) return;
     if (target.kind === "dashboard") openDashboardShellSurface();

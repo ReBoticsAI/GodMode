@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { fetchAiAgent, type AiAgent } from "@/api";
+import {
+  AGENT_DRAWER_SECTIONS,
+  type AgentDrawerSection,
+} from "@/lib/agent-drawer-sections";
 import { productivityScopeForAgent } from "@/lib/focus-chrome";
 import { AutomationsPanel } from "@/pages/Automations";
 import { BenchmarksPanel } from "@/components/intelligence/BenchmarksPanel";
@@ -9,31 +13,6 @@ import { KnowledgePanel } from "@/pages/intelligence-flow/KnowledgePanel";
 import { AgentProfilePanel } from "@/pages/intelligence-flow/AgentProfilePanel";
 import { AgentsOrgChart } from "@/pages/intelligence-flow/AgentsOrgChart";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-type AgentDrawerSection =
-  | "tasks"
-  | "calendar"
-  | "workflows"
-  | "hooks"
-  | "schedules"
-  | "events"
-  | "benchmarks"
-  | "knowledge"
-  | "graph"
-  | "profile";
-
-const SECTIONS: Array<{ id: AgentDrawerSection; label: string }> = [
-  { id: "tasks", label: "Tasks" },
-  { id: "calendar", label: "Calendar" },
-  { id: "workflows", label: "Workflows" },
-  { id: "hooks", label: "Hooks" },
-  { id: "schedules", label: "Schedules" },
-  { id: "events", label: "Events" },
-  { id: "benchmarks", label: "Benchmarks" },
-  { id: "knowledge", label: "Knowledge" },
-  { id: "graph", label: "Graph" },
-  { id: "profile", label: "Profile" },
-];
 
 function AgentProfileLoader({ agentId }: { agentId: string }) {
   const [agent, setAgent] = useState<AiAgent | null>(null);
@@ -71,21 +50,39 @@ function AgentProfileLoader({ agentId }: { agentId: string }) {
  * agent while the drawer is open. Digital You is the exception for Tasks and
  * Calendar because the persona shares the signed-in user's productivity store.
  */
-export function AgentDrawerPanel({ agentId }: { agentId: string }) {
-  const [section, setSection] = useState<AgentDrawerSection>("tasks");
+export function AgentDrawerPanel({
+  agentId,
+  section: requestedSection,
+  onSectionChange,
+}: {
+  agentId: string;
+  section?: AgentDrawerSection;
+  onSectionChange?: (section: AgentDrawerSection) => void;
+}) {
+  const [section, setSection] = useState<AgentDrawerSection>(
+    requestedSection ?? "tasks"
+  );
   const productivityScope = productivityScopeForAgent(agentId);
+
+  useEffect(() => {
+    setSection(requestedSection ?? "tasks");
+  }, [agentId, requestedSection]);
 
   return (
     <Tabs
       value={section}
-      onValueChange={(value) => setSection(value as AgentDrawerSection)}
+      onValueChange={(value) => {
+        const next = value as AgentDrawerSection;
+        setSection(next);
+        onSectionChange?.(next);
+      }}
       className="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
       <TabsList
         variant="line"
         className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        {SECTIONS.map((item) => (
+        {AGENT_DRAWER_SECTIONS.map((item) => (
           <TabsTrigger key={item.id} value={item.id} className="text-xs">
             {item.label}
           </TabsTrigger>

@@ -15,6 +15,7 @@ import {
   findDashboardNode,
   groupShellNodesByAgentOwner,
   isPublicSiteOwner,
+  personalAgentDrawerSection,
   resolveShellDeepLink,
   shellResourceLabel,
   shellResourceTarget,
@@ -640,6 +641,27 @@ describe("owner-derived shell resources", () => {
       kind: "surface",
       surface: expect.objectContaining({ tab: "marketplace" }),
     });
+  });
+
+  it("routes personal and persona surface rows into Agent drawer sections", () => {
+    expect(personalAgentDrawerSection(findNode(OWNED_TREE, "you-tasks")!)).toBe(
+      "tasks"
+    );
+    expect(
+      personalAgentDrawerSection(findNode(OWNED_TREE, "you-calendar")!)
+    ).toBe("calendar");
+    expect(
+      personalAgentDrawerSection(findNode(OWNED_TREE, "you-digital-workflows")!)
+    ).toBe("workflows");
+    expect(
+      personalAgentDrawerSection(findNode(OWNED_TREE, "you-digital")!)
+    ).toBeNull();
+    expect(
+      personalAgentDrawerSection(findNode(OWNED_TREE, "you-personal-vault")!)
+    ).toBeNull();
+    expect(
+      personalAgentDrawerSection(findNode(OWNED_TREE, "platform-intelligence")!)
+    ).toBeNull();
   });
 
   it("resolves orphaned product surfaces to detail-aware shell targets", () => {

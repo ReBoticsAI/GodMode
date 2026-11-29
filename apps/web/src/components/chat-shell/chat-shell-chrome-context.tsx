@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { MOBILE_BREAKPOINT } from "@/hooks/use-mobile";
+import type { AgentDrawerSection } from "@/lib/agent-drawer-sections";
 import type { GraphFloatingSurface } from "@/lib/graph-floating-surfaces";
 import { DEFAULT_PUBLIC_RESOURCE_ID } from "@/lib/public-resources";
 import { useTenant } from "@/lib/tenant-context";
@@ -22,6 +23,7 @@ export type ShellDrawerAgentOccupant = {
   kind: "agent";
   agentId: string;
   label?: string;
+  section?: AgentDrawerSection;
 };
 
 export type ShellDrawerOccupant =
@@ -88,7 +90,10 @@ type ChatShellChromeContextValue = {
   setDrawerWidthPercent: (percent: ShellDrawerWidthPercent) => void;
   cycleDrawerWidth: () => void;
   openContextDrawer: () => void;
-  openAgentDrawer: (agentId: string, options?: { label?: string }) => void;
+  openAgentDrawer: (
+    agentId: string,
+    options?: { label?: string; section?: AgentDrawerSection }
+  ) => void;
   openCanvasDrawer: () => void;
   openDashboardDrawer: () => void;
   /** `transient` keeps the previous drawer for notifications and similar popovers. */
@@ -223,13 +228,17 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const openAgentDrawer = useCallback(
-    (agentId: string, options?: { label?: string }) => {
+    (
+      agentId: string,
+      options?: { label?: string; section?: AgentDrawerSection }
+    ) => {
       interacted.current = true;
       transientReturn.current = null;
       const next: ShellDrawerAgentOccupant = {
         kind: "agent",
         agentId,
         ...(options?.label?.trim() ? { label: options.label.trim() } : {}),
+        ...(options?.section ? { section: options.section } : {}),
       };
       setAgentDrawer(next);
       setDrawer(next);

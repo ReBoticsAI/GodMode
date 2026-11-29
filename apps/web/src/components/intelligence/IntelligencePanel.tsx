@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
+import type { AgentDrawerSection } from "@/lib/agent-drawer-sections";
 import { ChatAttachmentImage } from "@/components/intelligence/ChatAttachmentLightbox";
 import { Button } from "@/components/ui/button";
 import { openChatShellSurface } from "@/components/chat-shell/ChatShellSurfaceHost";
@@ -1252,7 +1253,7 @@ export function IntelligencePanel({
   );
 
   const onDirectorySelectAgent = useCallback(
-    (id: string, label?: string) => {
+    (id: string, label?: string, section?: AgentDrawerSection) => {
       if (isVisitor && id !== VISITOR_AGENT_ID) return;
       if (isChannelAgentId(id)) {
         void ensureAgentDm(id)
@@ -1282,7 +1283,12 @@ export function IntelligencePanel({
       setChatTarget({ kind: "agent", agentId: id });
       setActiveAgentId(id);
       setPanelTab("chat");
-      if (!isVisitor) shellChrome?.openAgentDrawer(id, { label });
+      if (!isVisitor) {
+        shellChrome?.openAgentDrawer(id, {
+          label,
+          ...(section ? { section } : {}),
+        });
+      }
       if (directoryAsSheet) setDirectoryOpen(false);
     },
     [

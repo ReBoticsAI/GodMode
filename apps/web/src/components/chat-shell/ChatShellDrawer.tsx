@@ -5,10 +5,15 @@ import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PublicResourcePanel } from "@/components/directory/PublicResourcePanel";
 import { useShellPortrait } from "@/hooks/use-shell-aspect";
+import { homeLabelFromUser } from "@/components/intelligence/ChatDirectorySidebar";
 import { flattenStructureNodes } from "@/lib/structure-adapters";
 import { useIntelligence } from "@/lib/intelligence-context";
 import { resourceLabelForId } from "@/lib/public-resources";
-import { shellResourceTarget } from "@/lib/shell-resources";
+import {
+  personalAgentDrawerSection,
+  shellResourceTarget,
+} from "@/lib/shell-resources";
+import { userAgentIdForUser } from "@/lib/structure-agents";
 import { useStructure } from "@/lib/structure-context";
 import { useTenant } from "@/lib/tenant-context";
 import { cn } from "@/lib/utils";
@@ -76,6 +81,9 @@ export function ChatShellDrawer({ className }: { className?: string }) {
   const { user } = useTenant();
   const portrait = useShellPortrait();
   const isVisitor = isVisitorUser(user);
+  const homeAgentId =
+    !isVisitor && user?.id ? userAgentIdForUser(user.id) : null;
+  const homeLabel = homeLabelFromUser(user);
 
   if (!drawer) return null;
 
@@ -104,6 +112,19 @@ export function ChatShellDrawer({ className }: { className?: string }) {
     if (!node) return;
     const target = shellResourceTarget(node);
     if (!target) return;
+    if (homeAgentId) {
+      const section = personalAgentDrawerSection(node);
+      if (section) {
+        setChatTarget({ kind: "agent", agentId: homeAgentId });
+        openAgentDrawer(homeAgentId, { label: homeLabel, section });
+        return;
+      }
+      if (target.kind === "self-agent") {
+        setChatTarget({ kind: "agent", agentId: homeAgentId });
+        openAgentDrawer(homeAgentId, { label: homeLabel });
+        return;
+      }
+    }
     if (target.kind === "dashboard") {
       openDashboardShellSurface();
     } else if (target.kind === "surface") {
@@ -113,6 +134,7 @@ export function ChatShellDrawer({ className }: { className?: string }) {
       });
     } else if (target.kind === "agent") {
       setChatTarget({ kind: "agent", agentId: target.agentId });
+      openAgentDrawer(target.agentId, { label: node.label });
     }
   };
 
@@ -160,7 +182,10 @@ export function ChatShellDrawer({ className }: { className?: string }) {
           if (next === "context") openContextDrawer();
           else if (next === "agent") {
             if (agentTab) {
-              openAgentDrawer(agentTab.agentId, { label: agentTab.label });
+              openAgentDrawer(agentTab.agentId, {
+                label: agentTab.label,
+                section: agentTab.section,
+              });
             }
           } else if (next === "canvas") openCanvasDrawer();
           else openPageDrawer(pageOccupant);
@@ -238,7 +263,16 @@ export function ChatShellDrawer({ className }: { className?: string }) {
                   </p>
                 }
               >
-                <AgentDrawerPanel agentId={agentTab.agentId} />
+                <AgentDrawerPanel
+                  agentId={agentTab.agentId}
+                  section={agentTab.section}
+                  onSectionChange={(section) =>
+                    openAgentDrawer(agentTab.agentId, {
+                      label: agentTab.label,
+                      section,
+                    })
+                  }
+                />
               </Suspense>
             ) : (
               <p className="p-4 text-sm text-muted-foreground">

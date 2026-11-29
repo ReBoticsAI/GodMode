@@ -1,4 +1,8 @@
 import {
+  agentDrawerSectionForTab,
+  type AgentDrawerSection,
+} from "@/lib/agent-drawer-sections";
+import {
   floatingSurfaceForTab,
   type GraphFloatingSurface,
   type ShellSurfaceDetail,
@@ -123,6 +127,20 @@ export function shellResourceTarget(
   }
   const surface = floatingSurfaceForTab(node.kind);
   return surface ? { kind: "surface", surface } : null;
+}
+
+/**
+ * Personal-home rows whose surface has a matching section in the persona's
+ * Agent drawer. They navigate the Agent tab instead of creating a second
+ * dynamic page tab beside it.
+ */
+export function personalAgentDrawerSection(
+  node: StructureNode
+): AgentDrawerSection | null {
+  if (!node.id.startsWith("you-")) return null;
+  const target = shellResourceTarget(node);
+  if (target?.kind !== "surface") return null;
+  return agentDrawerSectionForTab(target.surface.tab);
 }
 
 function titleForRoot(
