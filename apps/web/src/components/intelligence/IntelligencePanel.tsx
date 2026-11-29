@@ -2860,7 +2860,7 @@ export function IntelligencePanel({
               ) : (
                 <>
                   <EmptyHeader className="max-w-xl">
-                    <EmptyMedia className="size-56">
+                    <EmptyMedia className="size-[28rem] max-w-full">
                       <img
                         src="/marketing/godmode-mark.png"
                         alt="ReBoticsAI"
