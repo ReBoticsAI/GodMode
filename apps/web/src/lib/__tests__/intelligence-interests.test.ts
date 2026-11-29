@@ -15,12 +15,12 @@ import {
 
 describe("intelligence interests", () => {
   it("opens with a login prompt and no explore action", () => {
-    expect(INTELLIGENCE_ENTRY_TITLE).toBe("Login to Get Started!");
+    expect(INTELLIGENCE_ENTRY_TITLE).toBe("Signup / Login to get started.");
     expect(INTELLIGENCE_GREETING_HELLO).toBe(INTELLIGENCE_ENTRY_TITLE);
     expect(INTELLIGENCE_ENTRY_QUESTION).toBe("");
     expect(INTELLIGENCE_GREETING_QUESTION).toBe(INTELLIGENCE_ENTRY_QUESTION);
     expect(INTELLIGENCE_ENTRY_ACTIONS.map((item) => item.label)).toEqual([
-      "Login",
+      "Signup / Login",
     ]);
     expect(INTELLIGENCE_ENTRY_ACTIONS.map((item) => item.id)).toEqual([
       "login",

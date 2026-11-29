@@ -1,5 +1,5 @@
 /** First Intelligence landing. Instant and hardcoded. No model call. */
-export const INTELLIGENCE_ENTRY_TITLE = "Login to Get Started!";
+export const INTELLIGENCE_ENTRY_TITLE = "Signup / Login to get started.";
 
 /** @deprecated Prefer INTELLIGENCE_ENTRY_TITLE. */
 export const INTELLIGENCE_GREETING_HELLO = INTELLIGENCE_ENTRY_TITLE;
@@ -11,7 +11,7 @@ export const INTELLIGENCE_ENTRY_QUESTION = "";
 export const INTELLIGENCE_GREETING_QUESTION = INTELLIGENCE_ENTRY_QUESTION;
 
 export const INTELLIGENCE_ENTRY_ACTIONS = [
-  { id: "login", label: "Login" },
+  { id: "login", label: "Signup / Login" },
 ] as const;
 
 export type IntelligenceEntryActionId =

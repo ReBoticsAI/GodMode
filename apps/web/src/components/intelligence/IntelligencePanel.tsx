@@ -2864,9 +2864,13 @@ export function IntelligencePanel({
                   <EmptyHeader className="max-w-xl gap-3">
                     <EmptyMedia
                       variant="icon"
-                      className="mb-1 size-[clamp(3.5rem,min(14cqi,28cqb),6rem)] rounded-xl [&_svg:not([class*='size-'])]:size-[55%]"
+                      className="mb-1 size-[clamp(3.5rem,min(14cqi,28cqb),6rem)] rounded-xl p-2"
                     >
-                      <BotIcon />
+                      <img
+                        src="/marketing/godmode-mark.png"
+                        alt="ReBoticsAI"
+                        className="size-full object-contain dark:invert"
+                      />
                     </EmptyMedia>
                     <EmptyTitle className="text-[clamp(1.25rem,min(3.4cqi,4.8cqb),1.625rem)]">
                       {INTELLIGENCE_ENTRY_TITLE}
@@ -2878,14 +2882,14 @@ export function IntelligencePanel({
                     ) : null}
                   </EmptyHeader>
                   <EmptyContent className="max-w-2xl">
-                    <div className="flex w-full flex-col gap-2.5 @min-[28rem]/intel-greeting:flex-row @min-[28rem]/intel-greeting:gap-3">
+                    <div className="flex w-full flex-col items-center gap-2.5 @min-[28rem]/intel-greeting:flex-row @min-[28rem]/intel-greeting:justify-center @min-[28rem]/intel-greeting:gap-3">
                       {INTELLIGENCE_ENTRY_ACTIONS.map((item) => (
                         <Button
                           key={item.id}
                           type="button"
                           variant="outline"
-                          size="lg"
-                          className="h-11 flex-1 @min-[40rem]/intel-greeting:h-12"
+                          size="sm"
+                          className="px-4"
                           disabled={busy}
                           onClick={() => handleEntryAction(item.id)}
                         >
