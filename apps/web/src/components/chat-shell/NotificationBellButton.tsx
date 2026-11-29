@@ -2,16 +2,22 @@ import { BellIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useIntelligence } from "@/lib/intelligence-context";
 import { useToastNotifications } from "@/lib/toast-notification-store";
+import {
+  isNotificationsDrawerOccupant,
+  useChatShellChrome,
+} from "./chat-shell-chrome-context";
 import { openChatShellSurface } from "./ChatShellSurfaceHost";
 
 /** Header bell for the unified notification drawer and toast-backed feed. */
 export function NotificationBellButton() {
   const { notificationsUnread } = useIntelligence();
+  const { drawer, closeDrawer } = useChatShellChrome();
   const toastItems = useToastNotifications();
   const toastUnread = toastItems.filter(
     (item) => !item.read_at && !item.serverNotificationId
   ).length;
   const total = notificationsUnread + toastUnread;
+  const notificationsOpen = isNotificationsDrawerOccupant(drawer);
 
   return (
     <Button
@@ -20,12 +26,19 @@ export function NotificationBellButton() {
       size="icon"
       className="relative"
       aria-label="Notifications"
+      aria-expanded={notificationsOpen}
+      aria-pressed={notificationsOpen}
       title={
-        total > 0
-          ? `${total} unread ${total === 1 ? "notification" : "notifications"}`
-          : "Notifications"
+        notificationsOpen
+          ? "Return to the previous right sidebar"
+          : total > 0
+            ? `${total} unread ${total === 1 ? "notification" : "notifications"}`
+            : "Notifications"
       }
-      onClick={() => openChatShellSurface({ tab: "notifications" })}
+      onClick={() => {
+        if (notificationsOpen) closeDrawer();
+        else openChatShellSurface({ tab: "notifications" });
+      }}
     >
       <BellIcon />
       {total > 0 ? (

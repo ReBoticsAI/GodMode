@@ -205,18 +205,23 @@ export function ChatShellSurfaceHost() {
       params.delete("vault");
       params.delete("sub");
       params.delete("tab");
-      params.set("tab", next.tab);
 
-      const vault =
-        mergedDetail.vault?.trim() || (mergedDetail.sub ? "inference" : null);
-      if (vault) {
-        params.set("vault", vault);
-        if (vault === "inference") {
-          params.set("sub", mergedDetail.sub?.trim() || "subscriptions");
+      // Notifications are a transient drawer overlay. Keeping a tab param
+      // would reopen them after the drawer restores the previous surface.
+      if (next.tab !== "notifications") {
+        params.set("tab", next.tab);
+
+        const vault =
+          mergedDetail.vault?.trim() || (mergedDetail.sub ? "inference" : null);
+        if (vault) {
+          params.set("vault", vault);
+          if (vault === "inference") {
+            params.set("sub", mergedDetail.sub?.trim() || "subscriptions");
+          }
         }
+        const detailTab = mergedDetail.tab?.trim();
+        if (detailTab) params.set("tab", detailTab);
       }
-      const detailTab = mergedDetail.tab?.trim();
-      if (detailTab) params.set("tab", detailTab);
 
       const path = window.location.pathname;
       const onHome = path === HOME_PATH || path === "/";
@@ -232,7 +237,7 @@ export function ChatShellSurfaceHost() {
         setSearchParams(params, { replace: true });
       }
 
-      openAppDrawer(next);
+      openAppDrawer(next, { transient: next.tab === "notifications" });
     },
     [
       authenticated,

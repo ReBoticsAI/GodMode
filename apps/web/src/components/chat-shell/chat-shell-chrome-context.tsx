@@ -31,6 +31,14 @@ export function isShellDrawerPage(
   return occupant != null && occupant.kind !== "context" && occupant.kind !== "canvas";
 }
 
+export function isNotificationsDrawerOccupant(
+  occupant: ShellDrawerOccupant | null
+): boolean {
+  return (
+    occupant?.kind === "app" && occupant.app.surface.tab === "notifications"
+  );
+}
+
 /** Landscape drawer width as a share of the shell body. */
 export type ShellDrawerWidthPercent = 25 | 50 | 75;
 
@@ -65,7 +73,11 @@ type ChatShellChromeContextValue = {
   openContextDrawer: () => void;
   openCanvasDrawer: () => void;
   openDashboardDrawer: () => void;
-  openAppDrawer: (surface: GraphFloatingSurface) => void;
+  /** `transient` keeps the previous drawer for notifications and similar popovers. */
+  openAppDrawer: (
+    surface: GraphFloatingSurface,
+    options?: { transient?: boolean }
+  ) => void;
   /** Restore the last page tab after Context or Canvas was selected. */
   openPageDrawer: (occupant: ShellDrawerOccupant) => void;
   /** Open an existing public marketing page as a read-only shell resource. */
@@ -101,13 +113,18 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
     kind: "public-resource",
     resourceId: DEFAULT_PUBLIC_RESOURCE_ID,
   });
+  // Notifications behave like a header popover. The right drawer returns here
+  // when the bell or close control is used.
+  const transientReturn = useRef<ShellDrawerOccupant | null>(null);
 
   useEffect(() => {
     setDrawerWidthPercentState(readStoredDrawerWidth());
   }, []);
 
   useEffect(() => {
-    if (drawer) lastDrawer.current = drawer;
+    if (drawer && !isNotificationsDrawerOccupant(drawer)) {
+      lastDrawer.current = drawer;
+    }
   }, [drawer]);
 
   useEffect(() => {
@@ -154,46 +171,78 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const consumeTransientReturn = useCallback(() => {
+    const next = transientReturn.current;
+    transientReturn.current = null;
+    return next;
+  }, []);
+
   const closeDrawer = useCallback(() => {
     interacted.current = true;
-    setDrawer(null);
-  }, []);
+    setDrawer((current) => {
+      if (isNotificationsDrawerOccupant(current)) {
+        return consumeTransientReturn();
+      }
+      transientReturn.current = null;
+      return null;
+    });
+  }, [consumeTransientReturn]);
 
   // Directory and the right drawer are independent. Opening one never
   // closes the other; the user controls each via its header button.
   const openContextDrawer = useCallback(() => {
     interacted.current = true;
+    transientReturn.current = null;
     setDrawer({ kind: "context" });
   }, []);
 
   const openCanvasDrawer = useCallback(() => {
     interacted.current = true;
+    transientReturn.current = null;
     setDrawer({ kind: "canvas" });
   }, []);
 
   const openDashboardDrawer = useCallback(() => {
     interacted.current = true;
+    transientReturn.current = null;
     const next: ShellDrawerOccupant = { kind: "dashboard" };
     setPageDrawer(next);
     setDrawer(next);
   }, []);
 
-  const openAppDrawer = useCallback((surface: GraphFloatingSurface) => {
-    interacted.current = true;
-    const next: ShellDrawerOccupant = { kind: "app", app: { surface } };
-    setPageDrawer(next);
-    setDrawer(next);
-  }, []);
+  const openAppDrawer = useCallback(
+    (
+      surface: GraphFloatingSurface,
+      options?: { transient?: boolean }
+    ) => {
+      interacted.current = true;
+      const next: ShellDrawerOccupant = { kind: "app", app: { surface } };
+      if (options?.transient) {
+        setDrawer((current) => {
+          if (isNotificationsDrawerOccupant(current)) return current;
+          transientReturn.current = current;
+          return next;
+        });
+        return;
+      }
+      transientReturn.current = null;
+      setPageDrawer(next);
+      setDrawer(next);
+    },
+    []
+  );
 
   const openPageDrawer = useCallback((occupant: ShellDrawerOccupant) => {
     if (!isShellDrawerPage(occupant)) return;
     interacted.current = true;
+    transientReturn.current = null;
     setPageDrawer(occupant);
     setDrawer(occupant);
   }, []);
 
   const openPublicResourceDrawer = useCallback((resourceId: string) => {
     interacted.current = true;
+    transientReturn.current = null;
     const next: ShellDrawerOccupant = { kind: "public-resource", resourceId };
     setPageDrawer(next);
     setDrawer(next);
@@ -205,8 +254,14 @@ export function ChatShellChromeProvider({ children }: { children: ReactNode }) {
 
   const toggleDrawer = useCallback(() => {
     interacted.current = true;
-    setDrawer((prev) => (prev ? null : lastDrawer.current));
-  }, []);
+    setDrawer((current) => {
+      if (isNotificationsDrawerOccupant(current)) {
+        return consumeTransientReturn();
+      }
+      transientReturn.current = null;
+      return current ? null : lastDrawer.current;
+    });
+  }, [consumeTransientReturn]);
 
   const value = useMemo(
     () => ({
