@@ -11,6 +11,7 @@ import {
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { capturePageScreenshot } from "@/lib/capture-page-screenshot";
+import { NOTIFICATIONS_SURFACE_EVENT } from "@/lib/graph-floating-surfaces";
 import {
   createDmConversation,
   fetchDmConversations,
@@ -1791,18 +1792,30 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
         if (raw.type === "notification") {
           setNotificationsUnread((n) => n + 1);
           const notif = (
-            raw.data as { notification?: { title?: string; link?: string } } | undefined
+            raw.data as {
+              notification?: {
+                id?: string;
+                title?: string;
+                body?: string;
+                link?: string;
+              };
+            } | undefined
           )?.notification;
           if (notif?.title) {
             toast(notif.title, {
-              action: notif.link
-                ? {
-                    label: "Open",
-                    onClick: () => {
-                      window.location.href = notif.link as string;
-                    },
-                  }
-                : undefined,
+              // Ties the ephemeral toast to its durable hub notification row.
+              id: notif.id ? `server-notification:${notif.id}` : undefined,
+              description: notif.body ?? undefined,
+              // The toast keeps its own link in the drawer row; this action
+              // points straight at the header bell's notification list.
+              action: {
+                label: "View notifications",
+                onClick: () => {
+                  window.dispatchEvent(
+                    new CustomEvent(NOTIFICATIONS_SURFACE_EVENT)
+                  );
+                },
+              },
             });
           }
         }

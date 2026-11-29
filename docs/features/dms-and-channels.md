@@ -11,7 +11,7 @@ summary: "Discord-style Directory: User <firstName>, Platform Intelligence, Clou
 
 The chat shell uses a Discord-style Directory with these planes:
 
-1. **User <firstName>** — Dashboard, **Digital <firstName>** (persona twin chat plus Workflows / Hooks / Schedules / Events / Benchmarks / Knowledge), Tasks, Calendar, Personal Vault, Coding, Browser, Bank, Notifications, and Contacts.
+1. **User <firstName>** — Dashboard, **Digital <firstName>** (persona twin chat plus Workflows / Hooks / Schedules / Events / Benchmarks / Knowledge), Tasks, Calendar, Personal Vault, Coding, Browser, Bank, and Contacts. Notifications open from the header bell.
 2. **Platform** — **Intelligence**, with real Wiki as its child, plus platform pages.
 3. **Cloud Chat** — Shared public channels on GodMode Cloud: `#general`, `#dev`, `#roadmap`, `#support`, `#thegame`. Each channel nests its built-in agent as a tree child with the same slug and a robot icon.
 4. **Local Chat** — Per-machine public room `#local`, with nested `local` agent (robot icon).

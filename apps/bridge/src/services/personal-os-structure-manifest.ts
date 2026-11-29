@@ -15,7 +15,6 @@ export const PERSONAL_OS_WORKSPACE_TEMPLATE: WorkspaceTemplateNode | null = null
 /** Global sidebar pages every tenant gets (not stored in structure_nodes). */
 export const PERSONAL_OS_SIDEBAR_PAGES = [
   "Home (/home)",
-  "Notifications",
   "Calendar",
   "Tasks",
   "Bank",

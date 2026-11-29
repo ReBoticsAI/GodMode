@@ -18,7 +18,12 @@ const EXPECTED_IDS = [
   "you-digital-knowledge",
 ];
 
-const RETIRED_IDS = ["you-profile", "platform-support", "platform-structure"];
+const RETIRED_IDS = [
+  "you-profile",
+  "platform-support",
+  "platform-structure",
+  "you-notifications",
+];
 
 describe("shell resource surfaces (#873)", () => {
   it("seeds durable product rows through boot migration v44", () => {
@@ -84,6 +89,19 @@ describe("shell resource surfaces (#873)", () => {
           .get() as { name: string } | undefined
       )?.name
     ).toBe("shell_resource_surfaces_final_v1");
+
+    expect(
+      (
+        db
+          .prepare("SELECT name FROM schema_version WHERE version = 46")
+          .get() as { name: string } | undefined
+      )?.name
+    ).toBe("shell_notifications_header_v1");
+
+    const contacts = db
+      .prepare(`SELECT sort_order FROM structure_nodes WHERE id='you-contacts'`)
+      .get() as { sort_order: number };
+    expect(contacts.sort_order).toBe(8);
   });
 
   it("reapplies the final reshape for tenants that recorded v44 early", () => {
@@ -91,10 +109,16 @@ describe("shell resource surfaces (#873)", () => {
     migrateTenantDb(db);
 
     db.prepare("DELETE FROM schema_version WHERE version = 45").run();
+    db.prepare("DELETE FROM schema_version WHERE version = 46").run();
     db.prepare(
       `INSERT INTO structure_nodes
          (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
        VALUES ('you-profile', 'you', 'Profile', 'user', 'you-profile', 'system', 'person', 'self', 1, 1)`
+    ).run();
+    db.prepare(
+      `INSERT INTO structure_nodes
+         (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
+       VALUES ('you-notifications', 'you', 'Notifications', 'bell', 'notifications', 'notifications', 'person', 'self', 1, 8)`
     ).run();
     db.prepare(
       `INSERT INTO structure_nodes
@@ -153,5 +177,8 @@ describe("shell resource surfaces (#873)", () => {
     expect(
       (db.prepare(`SELECT parent_id FROM structure_nodes WHERE id='you-tasks'`).get() as { parent_id: string }).parent_id
     ).toBe("you");
+    expect(
+      (db.prepare(`SELECT sort_order FROM structure_nodes WHERE id='you-contacts'`).get() as { sort_order: number }).sort_order
+    ).toBe(8);
   });
 });

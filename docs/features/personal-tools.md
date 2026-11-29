@@ -20,8 +20,9 @@ Top-level rows under **User <firstName>** open in the unified drawer:
 - **Calendar**: events and schedules ([[calendar]])
 - **Personal Vault**: user-owned secrets, wallets and integrations ([[vault]])
 - **Bank**: personal ledger ([[bank]])
-- **Notifications**: inbox for platform events
 - **Contacts**: personal contacts, distinct from workspace People
+
+Notifications are not a Directory row. Open the header bell to read platform alerts and mirrored toasts in the unified drawer ([[notifications]]).
 
 Expand **Digital <firstName>** for surfaces that still use the persona tooling:
 

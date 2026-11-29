@@ -927,18 +927,6 @@ export function seedShellResources(db: AppDatabase): void {
       sortOrder: 7,
     },
     {
-      id: "you-notifications",
-      parentId: "you",
-      label: "Notifications",
-      icon: "bell",
-      segment: "notifications",
-      kind: "notifications",
-      ownerKind: "person",
-      ownerId: "self",
-      builtIn: 1,
-      sortOrder: 8,
-    },
-    {
       id: "you-contacts",
       parentId: "you",
       label: "Contacts",
@@ -948,7 +936,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 9,
+      sortOrder: 8,
     },
     {
       id: "platform-intelligence",
@@ -1092,6 +1080,23 @@ export function migrateShellResourceSurfacesFinal(db: AppDatabase): void {
   reorderShellResources(db);
 }
 
+/**
+ * Notifications moved from the Directory tree to the header bell. Keep any
+ * user-created children under You instead of orphaning them.
+ */
+export function migrateShellNotificationsInHeader(db: AppDatabase): void {
+  db.prepare(
+    `UPDATE structure_nodes SET parent_id='you' WHERE parent_id='you-notifications'`
+  ).run();
+  db.prepare(
+    `DELETE FROM structure_nodes WHERE id='you-notifications' AND built_in=1`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes SET sort_order=8 WHERE id='you-contacts' AND built_in=1`
+  ).run();
+  reorderShellResources(db);
+}
+
 export function migrateShellResourceSurfaces(db: AppDatabase): void {
   seedShellResources(db);
 
@@ -1143,8 +1148,7 @@ export function migrateShellResourceSurfaces(db: AppDatabase): void {
           WHEN 'you-coding' THEN 5
           WHEN 'you-browser' THEN 6
           WHEN 'you-bank' THEN 7
-          WHEN 'you-notifications' THEN 8
-          WHEN 'you-contacts' THEN 9
+          WHEN 'you-contacts' THEN 8
           WHEN 'you-digital-workflows' THEN 0
           WHEN 'you-digital-hooks' THEN 1
           WHEN 'you-digital-schedules' THEN 2
@@ -1166,7 +1170,7 @@ export function migrateShellResourceSurfaces(db: AppDatabase): void {
       WHERE built_in=1 AND id IN (
         'you-dashboard','you-digital','you-tasks','you-calendar',
         'you-personal-vault','you-coding','you-browser','you-bank',
-        'you-notifications','you-contacts','you-digital-workflows',
+        'you-contacts','you-digital-workflows',
         'you-digital-hooks','you-digital-schedules','you-digital-events',
         'you-digital-benchmarks','you-digital-knowledge',
         'admin-users','admin-releases','admin-inference','agents-overview',

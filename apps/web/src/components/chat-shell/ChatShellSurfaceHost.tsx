@@ -129,7 +129,7 @@ function SurfaceBody({
     case "bank":
       return <Bank embedded />;
     case "notifications":
-      return <NotificationsList compact />;
+      return <NotificationsList />;
     default:
       return (
         <p className="p-4 text-sm text-muted-foreground">

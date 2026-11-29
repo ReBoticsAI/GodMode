@@ -55,6 +55,9 @@ export type GraphFloatingSurface = {
   detail?: ShellSurfaceDetail;
 };
 
+/** Event used by the header bell and notification toasts to open the drawer. */
+export const NOTIFICATIONS_SURFACE_EVENT = "godmode:open-notifications" as const;
+
 /** Kernel-backed shell surfaces opened from Directory rows and deep links. */
 export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
   {
@@ -242,7 +245,7 @@ export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
   {
     tab: "notifications",
     nodeId: null,
-    event: "godmode:open-notifications",
+    event: NOTIFICATIONS_SURFACE_EVENT,
     path: NOTIFICATIONS_PATH,
     authLabel: "Notifications",
   },

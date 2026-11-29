@@ -26,8 +26,8 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   first), **User ${firstName}** (brain icon), **Platform**, **Marketplace**,
   **People**, **Agents**, **Cloud Chat**, and **Local Chat**.
   **User ${firstName}** holds Dashboard, **Digital ${firstName}** (bot icon),
-  Tasks, Calendar, Personal Vault, Coding, Browser, Bank, Notifications, and
-  Contacts. The Digital subtree holds Workflows, Hooks, Schedules, Events,
+  Tasks, Calendar, Personal Vault, Coding, Browser, Bank, and Contacts. The
+  Digital subtree holds Workflows, Hooks, Schedules, Events,
   Benchmarks, and Knowledge. Real Wiki sits under Intelligence in Platform;
   Platform ends with Shared immediately above Settings. Marketplace lists the
   plugins installed in the active workspace. People comes only from active
@@ -41,9 +41,14 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   Every expand/collapse control uses a right-aligned chevron. Profile, the
   chat-window tab strip, Structure, and Support UI are retired; the `#support`
   channel and Support agent remain data.
-- Boot migrations v40-v45 backfill owners and converge existing workspaces on
+- The notification bell sits in the header between the theme toggle and the
+  account menu. It opens Notifications in the unified right drawer. The list
+  combines durable hub notifications with a local mirror of every toast, and
+  the bell badge counts unread rows from both. Server notification toasts carry
+  their row id so they are not counted twice.
+- Boot migrations v40-v46 backfill owners and converge existing workspaces on
   the canonical tree. v45 reapplies the final reshape for tenants that
-  recorded v44 before the last product-surface rows landed.
+  recorded v44 early; v46 retires the old Notifications Directory row.
 - The drawer **Canvas** tab exposes kind tabs for Document, Code, Image, Video,
   Audio, Browser, Computer, and Terminal, plus tabs opened by chat actions.
 - The drawer **Canvas → Browser** embeds Browser stage (Playwright). The drawer
@@ -68,8 +73,8 @@ no channel listings, model picker, or chat history surface.
 
 Visitors do not get the owner tree, the Digital You persona, coding agents,
 channels, channel-agent chat, model switching, chat history, People, private
-DMs, Canvas, chat Profile tabs, Vaults, Settings, Admin, seller flows, or
-general write controls. Onboarding uses a dedicated host-restricted Browser stage and
+DMs, Canvas, chat Profile tabs, the notification bell, Vaults, Settings,
+Admin, seller flows, or general write controls. Onboarding uses a dedicated host-restricted Browser stage and
 secure key capture, not the general Canvas or Vault surfaces. Wiki and
 Marketplace use existing shell renderers when they can be read-only.
 Otherwise they use the migrated public resource renderers. Durable onboarding

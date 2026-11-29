@@ -9,6 +9,7 @@ import { useTenant } from "@/lib/tenant-context";
 import { cn } from "@/lib/utils";
 import { isVisitorUser } from "@/lib/visitor-capabilities";
 import { ChatAccountMenu } from "./ChatAccountMenu";
+import { NotificationBellButton } from "./NotificationBellButton";
 import { ChatShellDrawer } from "./ChatShellDrawer";
 import { ChatShellSurfaceHost } from "./ChatShellSurfaceHost";
 import {
@@ -74,6 +75,7 @@ function ShellHeader() {
       <span className="font-heading text-sm tracking-tight">GodMode</span>
       <div className="ml-auto flex items-center gap-2">
         <ModeToggle size="icon" />
+        {!isVisitor ? <NotificationBellButton /> : null}
         <ChatAccountMenu />
         {!isVisitor ? (
           <Button
