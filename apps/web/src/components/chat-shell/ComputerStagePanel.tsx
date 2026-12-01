@@ -134,7 +134,7 @@ export function ComputerStagePanel({ sessionId }: Props) {
             <EmptyTitle>No computer sessions</EmptyTitle>
             <EmptyDescription>
               Ask Intelligence to call computer_session_create. An agent
-              desktop opens here; Take over embeds noVNC so you can drive it.
+              desktop opens here; Drive embeds noVNC so you can use it.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -171,7 +171,7 @@ export function ComputerStagePanel({ sessionId }: Props) {
             onClick={() => void setMode("human")}
           >
             <HandIcon data-icon="inline-start" />
-            Take over
+            Drive
           </Button>
           <Button
             size="sm"

@@ -1,9 +1,10 @@
 import { useEffect, useRef } from "react";
-import { PanelLeftIcon, PanelRightIcon } from "lucide-react";
+import { PanelLeftIcon, PanelRightIcon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ModeToggle } from "@/components/ModeToggle";
 import { IntelligencePanel } from "@/components/intelligence/IntelligencePanel";
 import { useIntelligence } from "@/lib/intelligence-context";
+import { passengerBannerText } from "@/lib/passenger-mode";
 import { useShellPortrait } from "@/hooks/use-shell-aspect";
 import { useTenant } from "@/lib/tenant-context";
 import { cn } from "@/lib/utils";
@@ -77,6 +78,38 @@ function CanvasStageEventBridge() {
   }, [canvas]);
 
   return null;
+}
+
+function PassengerBanner() {
+  const { passengerMode, setPassengerMode, activeAgentId, chatTarget } =
+    useIntelligence();
+  if (!passengerMode) return null;
+  const agentLabel =
+    chatTarget.kind === "agent"
+      ? chatTarget.agentId === "intelligence"
+        ? "Intelligence"
+        : chatTarget.agentId
+      : activeAgentId === "intelligence"
+        ? "Intelligence"
+        : activeAgentId;
+  return (
+    <div
+      className="flex shrink-0 items-center gap-2 border-b bg-primary/10 px-3 py-1.5 text-xs text-foreground"
+      role="status"
+      aria-live="polite"
+    >
+      <span className="min-w-0 flex-1">{passengerBannerText(agentLabel)}</span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        aria-label="Turn off Passenger"
+        onClick={() => setPassengerMode(false)}
+      >
+        <XIcon />
+      </Button>
+    </div>
+  );
 }
 
 function ShellHeader() {
@@ -214,6 +247,7 @@ export function ChatAppShell() {
         <CanvasStageEventBridge />
         <div className="flex h-dvh w-full min-w-0 flex-col bg-background">
           <ShellHeader />
+          <PassengerBanner />
           <ShellBody />
           <ChatShellSurfaceHost />
         </div>

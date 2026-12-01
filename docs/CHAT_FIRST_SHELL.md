@@ -104,6 +104,10 @@ stay available as data and chat targets.
 ## Composer
 
 - `+` opens attach / context / Open canvas
+- **Passenger** sits beside tool autonomy: when on, the Agent drives the
+  GodMode shell while the User watches (Directory, drawers, Canvas kinds).
+  Enabling Passenger raises tool autonomy to Auto. Never call this takeover.
+  Human control of a Browser or Computer stage is labeled **Drive**.
 - Tool autonomy sits beside Send
 - Model picker lives in the chat footer for signed-in sessions
   - Visitors do not see it and stay on GodMode Inference - Auto

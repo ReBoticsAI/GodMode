@@ -138,7 +138,7 @@ export default function BrowserStagePage({ embedded }: Props) {
             <EmptyDescription>
               Ask Intelligence (or an Agent) to call browser_session_create. The
               live session appears in this Canvas so you can watch, pause, or
-              take over without leaving GodMode.
+              Drive without leaving GodMode.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -178,7 +178,7 @@ export default function BrowserStagePage({ embedded }: Props) {
                 onClick={() => void setMode("human")}
               >
                 <HandIcon data-icon="inline-start" />
-                Take over
+                Drive
               </Button>
               <Button
                 size="sm"
@@ -233,9 +233,9 @@ export default function BrowserStagePage({ embedded }: Props) {
             )}
             {active?.mode === "human" ? (
               <div className="absolute inset-x-0 bottom-0 bg-primary/90 px-3 py-2 text-center text-xs text-primary-foreground">
-                Human take-over. Agent actions are blocked until you Resume.
-                Keep watching frames here in Canvas. If Bridge runs headful, you
-                can also drive the local Chromium window, then Resume the Agent.
+                You are Driving this session. Agent actions are blocked until
+                you Resume. Keep watching frames here in Canvas. If Bridge runs
+                headful, you can also use the local Chromium window, then Resume.
               </div>
             ) : null}
           </div>
@@ -253,7 +253,7 @@ export default function BrowserStagePage({ embedded }: Props) {
     <Page>
       <PageHeader
         title="Browser"
-        description="Watch and take over Agent browser sessions (Local desktop)."
+        description="Watch or Drive Agent browser sessions (Local desktop)."
       />
       {body}
     </Page>

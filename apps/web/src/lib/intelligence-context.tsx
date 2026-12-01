@@ -41,6 +41,7 @@ import {
   AGENTS_SECTION_KEY,
   AUTO_ACCEPT_TOOLS_KEY,
   CHAT_MODE_KEY,
+  PASSENGER_MODE_KEY,
   TOOL_AUTONOMY_KEY,
   COMPOSER_WIDTH_KEY,
   LEGACY_ACTIVE_AGENT_KEY,
@@ -270,6 +271,12 @@ interface IntelligenceContextValue {
   /** Tool autonomy profile for the session. */
   toolAutonomy: ToolAutonomyLevel;
   setToolAutonomy: (level: ToolAutonomyLevel) => void;
+  /**
+   * Passenger: Agent drives the GodMode shell while the User watches.
+   * Never call this takeover.
+   */
+  passengerMode: boolean;
+  setPassengerMode: (enabled: boolean) => void;
   /** Recent chat lines for the minimized bottom ticker (pre-auth / dock). */
   chatTickerLines: string[];
   publishChatTicker: (lines: string[]) => void;
@@ -750,6 +757,22 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
     writeStorageKey(TOOL_AUTONOMY_KEY, level);
     setAutoAcceptToolsState(level === "full");
     writeStorageKey(AUTO_ACCEPT_TOOLS_KEY, level === "full" ? "1" : "0");
+  }, []);
+  const [passengerMode, setPassengerModeState] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const v = readStorageKey(PASSENGER_MODE_KEY);
+    return v === "1" || v === "true";
+  });
+  const setPassengerMode = useCallback((enabled: boolean) => {
+    setPassengerModeState(enabled);
+    writeStorageKey(PASSENGER_MODE_KEY, enabled ? "1" : "0");
+    // Passenger needs tools to run so the Agent can drive the shell.
+    if (enabled) {
+      setToolAutonomyState("full");
+      writeStorageKey(TOOL_AUTONOMY_KEY, "full");
+      setAutoAcceptToolsState(true);
+      writeStorageKey(AUTO_ACCEPT_TOOLS_KEY, "1");
+    }
   }, []);
   const [chatTickerLines, setChatTickerLines] = useState<string[]>([]);
   const publishChatTicker = useCallback((lines: string[]) => {
@@ -2005,6 +2028,8 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
       setChatMode,
       toolAutonomy,
       setToolAutonomy,
+      passengerMode,
+      setPassengerMode,
       chatTickerLines,
       publishChatTicker,
     }),
@@ -2101,6 +2126,8 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
       setChatMode,
       toolAutonomy,
       setToolAutonomy,
+      passengerMode,
+      setPassengerMode,
       chatTickerLines,
       publishChatTicker,
     ]

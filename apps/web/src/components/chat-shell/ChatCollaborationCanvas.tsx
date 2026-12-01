@@ -76,13 +76,13 @@ const KINDS: Array<{
     id: "browser",
     label: "Browser",
     icon: GlobeIcon,
-    hint: "Watch and take over Agent browser sessions here.",
+    hint: "Watch or Drive Agent browser sessions here.",
   },
   {
     id: "computer",
     label: "Computer",
     icon: MonitorIcon,
-    hint: "Agent desktop sandbox with noVNC takeover.",
+    hint: "Agent desktop sandbox. Watch with noVNC, or Drive it yourself.",
   },
   {
     id: "terminal",

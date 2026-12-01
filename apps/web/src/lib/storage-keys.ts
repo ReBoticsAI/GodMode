@@ -68,6 +68,8 @@ export const LEGACY_BUILDER_POSITIONS_KEY = "moneyai.builder.positions";
 export const AUTO_ACCEPT_TOOLS_KEY = "godmode.autoAcceptTools";
 export const CHAT_MODE_KEY = "godmode.chatMode";
 export const TOOL_AUTONOMY_KEY = "godmode.toolAutonomy";
+/** Passenger: Agent drives the GodMode shell while the User watches. */
+export const PASSENGER_MODE_KEY = "godmode.passengerMode";
 
 /**
  * When true, Intelligence may open floating windows (Vault, Wiki, …) while chatting.

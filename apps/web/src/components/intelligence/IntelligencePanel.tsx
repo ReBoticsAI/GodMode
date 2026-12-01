@@ -443,6 +443,7 @@ export function IntelligencePanel({
     requestNewChat,
     clearNewChatRequest,
     toolAutonomy,
+    passengerMode,
     chatMode,
     seedText,
     setSeedText,
@@ -2009,7 +2010,8 @@ export function IntelligencePanel({
         contributeMemory: agentShared ? contributeMemory : undefined,
         chatMode,
         toolAutonomy,
-        autoAcceptTools: toolAutonomy === "full",
+        passengerMode,
+        autoAcceptTools: toolAutonomy === "full" || passengerMode,
         interestId,
         pathId,
         clientOs:
