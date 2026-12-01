@@ -1771,7 +1771,7 @@ export function listArchitectureCatalogNodes(): ArchitectureCatalogNode[] {
       refId: "browser",
       position: browserPos,
       description:
-        "Agent browser stage under Hub: watch, pause, and take over supervised Chromium sessions. Opens in a floating window over the Graph.",
+        "Agent browser stage under Hub: watch, pause, and Drive supervised Chromium sessions. Opens in Canvas (chat-first shell).",
       securityNote:
         "Local Playwright profiles live under the Bridge data dir. Cloud SaaS stays gated until disposable browser jobs.",
       connectionLabels: ["Hub"],

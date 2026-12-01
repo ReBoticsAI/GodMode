@@ -139,7 +139,7 @@ async function refreshMeta(s: SessionInternal): Promise<void> {
 function assertModeAllowsAgent(s: SessionInternal): void {
   if (s.public.mode === "human") {
     throw new BrowserSessionError(
-      "Session is in human take-over. Call browser_session_resume before agent actions.",
+      "Session is in human Drive. Call browser_session_resume before agent actions.",
       409
     );
   }

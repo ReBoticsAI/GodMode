@@ -87,7 +87,7 @@ export function getComputerSession(id: string): ComputerSession | null {
 function assertAgentMode(session: ComputerSession): void {
   if (session.mode === "human") {
     throw new ComputerSessionError(
-      "Session is in human take-over. Resume before agent actions.",
+      "Session is in human Drive. Resume before agent actions.",
       409
     );
   }

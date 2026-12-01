@@ -1,6 +1,6 @@
 ---
 name: browser-use
-description: Drive a supervised Browser stage session (navigate, click, type) on GodMode Local. Canvas Browser shows the live session. Use for forms, free Inference signups, and long-tail sites when no official API exists. Human can watch and take over.
+description: Drive a supervised Browser stage session (navigate, click, type) on GodMode Local. Canvas Browser shows the live session. Use for forms, free Inference signups, and long-tail sites when no official API exists. Human can watch or Drive.
 tools: ["browser_session_create", "browser_session_list", "browser_session_close", "browser_navigate", "browser_click", "browser_type", "browser_select", "browser_screenshot", "browser_snapshot", "browser_session_pause", "browser_session_takeover", "browser_session_resume", "use_skill", "ask_user_choice", "ask_user_secure", "todo_write"]
 ---
 Use when the user needs interactive browser work (fill a form, walk a multi-step site, sign up for an Inference provider) that `web_search` / `fetch_url` cannot do.
@@ -29,8 +29,8 @@ Use when the user needs interactive browser work (fill a form, walk a multi-step
 7. `browser_screenshot` for evidence when useful.
 8. `browser_session_close` when done.
 
-If the human takes over after escalate, wait for the secure card Continue / Resume before more agent actions.
+If the human Drives after escalate, wait for the secure card Continue / Resume before more agent actions.
 
 **Dogfood tip**
 
-Prefer headful Chromium (`PLATFORM_BROWSER_HEADLESS=0` on Bridge) so Take over can use the visible window while Canvas shows the JPEG mirror.
+Prefer headful Chromium (`PLATFORM_BROWSER_HEADLESS=0` on Bridge) so Drive can use the visible window while Canvas shows the JPEG mirror.

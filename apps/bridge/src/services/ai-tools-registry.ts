@@ -189,7 +189,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
         sessionId: {
           type: "string",
           description:
-            "Active browser or computer session to pause/takeover while the human finishes.",
+            "Active browser or computer session to pause or hand to Drive while the human finishes.",
         },
         fields: {
           type: "array",
@@ -294,7 +294,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "browser_session_create",
     description:
-      "Start a supervised Chromium browser session for interactive web work (forms, surveys). Opens the Browser stage so the human can watch or take over. Local desktop only; fail-closed on GodMode Cloud until disposable browser jobs exist. Prefer official APIs when available.",
+      "Start a supervised Chromium browser session for interactive web work (forms, surveys). Opens the Browser stage so the human can watch or Drive. Local desktop only; fail-closed on GodMode Cloud until disposable browser jobs exist. Prefer official APIs when available.",
     mode: "confirm",
     category: "browser",
     write: true,
@@ -451,7 +451,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "browser_session_takeover",
     description:
-      "Hand the Browser session to the human (take-over). Agent actions blocked until resume.",
+      "Hand the Browser session to the human (Drive). Agent actions blocked until resume.",
     mode: "auto",
     category: "browser",
     parameters: {
@@ -462,7 +462,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   {
     name: "browser_session_resume",
-    description: "Return a paused or human take-over Browser session to agent mode.",
+    description: "Return a paused or human-Drive Browser session to agent mode.",
     mode: "auto",
     category: "browser",
     parameters: {
@@ -475,7 +475,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "computer_session_create",
     description:
-      "Start an agent-owned Linux desktop sandbox (Docker) with noVNC. Opens Canvas → Computer so the human can watch or take over. Local + Docker only.",
+      "Start an agent-owned Linux desktop sandbox (Docker) with noVNC. Opens Canvas → Computer so the human can watch or Drive. Local + Docker only.",
     mode: "confirm",
     category: "computer",
     write: true,
@@ -596,7 +596,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "computer_session_takeover",
     description:
-      "Hand the desktop to the human via noVNC. Agent actions blocked until resume.",
+      "Hand the desktop to the human via noVNC (Drive). Agent actions blocked until resume.",
     mode: "auto",
     category: "computer",
     parameters: {

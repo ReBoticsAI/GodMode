@@ -1313,7 +1313,7 @@ export const PROTOCOL_EXCEPTIONS: readonly ProtocolException[] = [
     methods: ["POST"],
     pathPattern: "/api/ai/browser/sessions/:/mode",
     rationale:
-      "Browser stage pause/take-over/resume (#852); session control protocol, not ObjectType Record CRUD.",
+      "Browser stage pause/Drive/resume (#852); session control protocol, not ObjectType Record CRUD.",
     authenticatedDomainMutations: "none",
   },
   {

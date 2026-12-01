@@ -450,7 +450,7 @@ export function resolveUserSecure(opts: {
   ok: true;
   uiAction: GuideUiAction;
   message: string;
-  /** When set, executor should pause/takeover this session before returning. */
+  /** When set, executor should pause or hand Drive for this session before returning. */
   sessionPause?: {
     surface: "browser" | "computer";
     sessionId: string;

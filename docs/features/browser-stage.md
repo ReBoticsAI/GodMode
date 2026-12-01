@@ -1,13 +1,13 @@
 # Browser stage
 
-Governed Agent browser reach with a human-visible stage (watch / pause / take over). Part of epic [#374](https://github.com/ReBoticsAI/GodMode/issues/374).
+Governed Agent browser reach with a human-visible stage (watch / pause / Drive). Part of epic [#374](https://github.com/ReBoticsAI/GodMode/issues/374).
 
 ## Surface
 
 - **Product stage:** Chat-first **Canvas → Browser** (live JPEG + Pause / Drive / Resume). Deep links and `godmode:open-browser` open Canvas only; the Apps drawer Browser page is retired as a primary path. Human stage control is **Drive** (not takeover). Shell-wide Agent driving is **Passenger**.
 - **Primary dogfood:** Windows Electron Local (`godmode-windows-desktop-*.exe` from GitHub Releases), or Local Bridge + Vite.
 - **Runtime:** Bridge launches Playwright Chromium with a dedicated `user-data-dir` under `{PLATFORM_DATA_DIR}/browser-profiles/<sessionId>` (on Windows: `%APPDATA%\GodMode\data\browser-profiles\...`).
-- Prefer **`PLATFORM_BROWSER_HEADLESS=0`** so Take over can use a visible Chromium window while Canvas mirrors frames.
+- Prefer **`PLATFORM_BROWSER_HEADLESS=0`** so Drive can use a visible Chromium window while Canvas mirrors frames.
 - **Not** Docker/Firecracker on Local. Cloud SaaS browser sessions are gated until disposable jobs (#780) or OS connectors (#339).
 
 ## Agent tools
@@ -18,7 +18,7 @@ Governed Agent browser reach with a human-visible stage (watch / pause / take ov
 | `browser_session_list` / `browser_session_close` | Lifecycle |
 | `browser_navigate` / `browser_click` / `browser_type` / `browser_select` | Actions |
 | `browser_screenshot` / `browser_snapshot` | Observe |
-| `browser_session_pause` / `takeover` / `resume` | Human control |
+| `browser_session_pause` / `browser_session_takeover` / `browser_session_resume` | Human Drive control (wire tool ids keep `_takeover`) |
 
 Mutating tools use `mode: confirm` like coding writes. Allowlists (`allowHosts`) and `maxSteps` enforce bounds.
 
@@ -46,7 +46,7 @@ Example flow (plugin skill text): create session with `allowHosts` for target si
 1. Install latest `godmode-windows-desktop-*.exe` nightly after this feature merges (or run Local Bridge).
 2. Set `PLATFORM_BROWSER_HEADLESS=0` on Bridge when you want a visible Chromium window.
 3. Ask Intelligence: create a browser session, open a public practice form, fill fields while you watch.
-4. Canvas → Browser opens on `browser_session_create`. Use Pause / Take over / Resume / Stop there.
+4. Canvas → Browser opens on `browser_session_create`. Use Pause / Drive / Resume / Stop there.
 
 ## Skill
 

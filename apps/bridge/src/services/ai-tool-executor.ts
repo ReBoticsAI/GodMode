@@ -1960,7 +1960,7 @@ export async function executeTool(
         openBrowserStage: true,
         sessionId: session.id,
         id: session.id,
-        hint: "Canvas → Browser opens so you can watch or take over this session.",
+        hint: "Canvas → Browser opens so you can watch or Drive this session.",
       };
     }
     case "browser_session_list": {
@@ -2122,7 +2122,7 @@ export async function executeTool(
           openComputerStage: true,
           sessionId: session.id,
           id: session.id,
-          hint: "Canvas → Computer opens with noVNC for watch / take over.",
+          hint: "Canvas → Computer opens with noVNC for watch or Drive.",
         };
       } catch (err) {
         if (err instanceof ComputerSessionError) throw new Error(err.message);
