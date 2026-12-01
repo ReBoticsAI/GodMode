@@ -6,6 +6,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import {
+  defaultTitleForCanvasKind,
+  isCanvasStageKind,
+} from "@/lib/canvas-stage-surfaces";
 import { useOptionalChatShellChrome } from "./chat-shell-chrome-context";
 
 export type CollaborationCanvasKind =
@@ -125,12 +129,7 @@ export function CollaborationCanvasProvider({
           }
         }
 
-        if (
-          opts?.kind === "write" ||
-          opts?.kind === "browser" ||
-          opts?.kind === "computer" ||
-          opts?.kind === "terminal"
-        ) {
+        if (opts?.kind && isCanvasStageKind(opts.kind)) {
           const match = prev.find(
             (t) =>
               t.kind === opts.kind &&
@@ -156,20 +155,11 @@ export function CollaborationCanvasProvider({
         }
 
         const id = opts?.tabId ?? newTabId();
+        const kind = opts?.kind ?? "image";
         const next: CollaborationCanvasTab = {
           id,
-          kind: opts?.kind ?? "image",
-          title:
-            opts?.title ??
-            (opts?.kind === "write"
-              ? "Write"
-              : opts?.kind === "browser"
-                ? "Browser"
-                : opts?.kind === "computer"
-                  ? "Computer"
-                  : opts?.kind === "terminal"
-                    ? "Terminal"
-                    : "Untitled"),
+          kind,
+          title: opts?.title ?? defaultTitleForCanvasKind(kind),
           body: opts?.body ?? "",
           sessionId: opts?.sessionId ?? null,
         };
@@ -231,6 +221,13 @@ export function CollaborationCanvasProvider({
 
   const setCanvasKind = useCallback(
     (kind: CollaborationCanvasKind) => {
+      // Stage kinds keep one durable tab each so switching Write ↔ Browser
+      // does not destroy the other session. Media kinds still retarget the
+      // active tab (or open a blank one).
+      if (isCanvasStageKind(kind)) {
+        openCanvas({ kind, title: defaultTitleForCanvasKind(kind) });
+        return;
+      }
       if (!activeTabId) {
         openCanvas({ kind });
         return;

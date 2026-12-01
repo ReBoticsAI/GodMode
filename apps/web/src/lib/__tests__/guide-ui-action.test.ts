@@ -171,13 +171,14 @@ describe("applyGuideUiAction", () => {
     expect(names).toEqual([
       "godmode:secure-capture",
       "godmode:open-browser-canvas",
-      "godmode:open-browser",
     ]);
     const detail = (dispatchEvent.mock.calls[0][0] as CustomEvent).detail;
     expect(detail).toMatchObject({
       reason: "Finish CAPTCHA",
       sessionId: "sess-captcha",
     });
+    const canvasDetail = (dispatchEvent.mock.calls[1][0] as CustomEvent).detail;
+    expect(canvasDetail).toMatchObject({ sessionId: "sess-captcha" });
     // Must not include any secret field values in the event payload shape.
     expect(JSON.stringify(detail)).not.toMatch(/sk-|gsk_|AIza/);
     vi.unstubAllGlobals();

@@ -136,9 +136,9 @@ export default function BrowserStagePage({ embedded }: Props) {
           <EmptyHeader>
             <EmptyTitle>No browser sessions</EmptyTitle>
             <EmptyDescription>
-              Ask Intelligence (or an Agent) to call browser_session_create. A
-              supervised Chromium window opens here so you can watch, pause, or
-              take over.
+              Ask Intelligence (or an Agent) to call browser_session_create. The
+              live session appears in this Canvas so you can watch, pause, or
+              take over without leaving GodMode.
             </EmptyDescription>
           </EmptyHeader>
         </Empty>
@@ -234,8 +234,8 @@ export default function BrowserStagePage({ embedded }: Props) {
             {active?.mode === "human" ? (
               <div className="absolute inset-x-0 bottom-0 bg-primary/90 px-3 py-2 text-center text-xs text-primary-foreground">
                 Human take-over. Agent actions are blocked until you Resume.
-                Drive the Chromium window on your desktop if it is visible
-                (headful), or Resume to let the Agent continue.
+                Keep watching frames here in Canvas. If Bridge runs headful, you
+                can also drive the local Chromium window, then Resume the Agent.
               </div>
             ) : null}
           </div>

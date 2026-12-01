@@ -2089,7 +2089,6 @@ export function IntelligencePanel({
                 detail: { sessionId },
               })
             );
-            window.dispatchEvent(new CustomEvent("godmode:open-browser"));
           }
           if (
             !isError &&

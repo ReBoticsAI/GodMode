@@ -332,18 +332,15 @@ export function applyGuideUiAction(action: GuideUiAction): void {
     );
     if (action.surface === "browser") {
       window.dispatchEvent(
-        new CustomEvent("godmode:open-browser-canvas", { detail: {} })
+        new CustomEvent("godmode:open-browser-canvas", {
+          detail: { sessionId: action.sessionId ?? null },
+        })
       );
-      if (action.sessionId) {
-        window.dispatchEvent(
-          new CustomEvent("godmode:open-browser", {
-            detail: { sessionId: action.sessionId },
-          })
-        );
-      }
     } else if (action.surface === "computer") {
       window.dispatchEvent(
-        new CustomEvent("godmode:open-computer-canvas", { detail: {} })
+        new CustomEvent("godmode:open-computer-canvas", {
+          detail: { sessionId: action.sessionId ?? null },
+        })
       );
     }
     return;

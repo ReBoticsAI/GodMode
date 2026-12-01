@@ -6,7 +6,9 @@ import {
   PenLineIcon,
   TerminalIcon,
   VideoIcon,
+  XIcon,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -24,6 +26,7 @@ import {
   useOptionalCollaborationCanvas,
   type CollaborationCanvasKind,
   type CollaborationCanvasState,
+  type CollaborationCanvasTab,
 } from "./collaboration-canvas-context";
 
 const BrowserStagePage = lazy(() => import("@/pages/browser/BrowserStagePage"));
@@ -184,9 +187,71 @@ function CanvasBody({ canvas }: { canvas: CollaborationCanvasState }) {
   );
 }
 
+function CanvasSessionTabs({
+  tabs,
+  activeTabId,
+  onFocus,
+  onClose,
+}: {
+  tabs: CollaborationCanvasTab[];
+  activeTabId: string | null;
+  onFocus: (tabId: string) => void;
+  onClose: (tabId: string) => void;
+}) {
+  if (tabs.length === 0) return null;
+  return (
+    <div
+      className="flex shrink-0 items-center gap-1 overflow-x-auto overflow-y-hidden px-2 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      role="tablist"
+      aria-label="Canvas sessions"
+    >
+      {tabs.map((tab) => {
+        const active = tab.id === activeTabId;
+        const kindLabel =
+          KINDS.find((k) => k.id === tab.kind)?.label ?? tab.kind;
+        return (
+          <div
+            key={tab.id}
+            className={cn(
+              "flex h-7 max-w-[10rem] shrink-0 items-center gap-0.5 rounded-md border px-1.5 text-xs",
+              active
+                ? "border-border bg-muted text-foreground"
+                : "border-transparent bg-transparent text-muted-foreground hover:bg-muted/60"
+            )}
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={active}
+              className="min-w-0 flex-1 truncate text-left"
+              onClick={() => onFocus(tab.id)}
+              title={`${kindLabel}: ${tab.title}`}
+            >
+              {tab.title || kindLabel}
+            </button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              className="size-5 shrink-0"
+              aria-label={`Close ${tab.title || kindLabel}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose(tab.id);
+              }}
+            >
+              <XIcon />
+            </Button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * Collaboration canvas body. When `embedded`, the unified shell drawer owns
- * chrome (title/close); this renders kind tabs + body only.
+ * chrome (title/close); this renders session tabs, kind strip, and body.
  */
 export function ChatCollaborationCanvas({
   className,
@@ -203,8 +268,12 @@ export function ChatCollaborationCanvas({
     body: "",
     sessionId: null,
   };
+  const tabs = api?.tabs ?? [];
+  const activeTabId = api?.activeTabId ?? null;
   const setCanvasKind = api?.setCanvasKind ?? (() => undefined);
   const setCanvasTitle = api?.setCanvasTitle ?? (() => undefined);
+  const focusTab = api?.focusTab ?? (() => undefined);
+  const closeTab = api?.closeTab ?? (() => undefined);
 
   if (!embedded && !canvas.open) return null;
 
@@ -213,6 +282,12 @@ export function ChatCollaborationCanvas({
       className={cn("flex h-full min-h-0 w-full min-w-0 flex-col", className)}
       aria-label="Collaboration canvas"
     >
+      <CanvasSessionTabs
+        tabs={tabs}
+        activeTabId={activeTabId}
+        onFocus={focusTab}
+        onClose={closeTab}
+      />
       {!embedded ? (
         <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
           <Input

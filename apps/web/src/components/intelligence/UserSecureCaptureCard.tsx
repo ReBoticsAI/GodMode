@@ -58,15 +58,10 @@ export function UserSecureCaptureCard({
       return;
     }
     window.dispatchEvent(
-      new CustomEvent("godmode:open-browser-canvas", { detail: {} })
+      new CustomEvent("godmode:open-browser-canvas", {
+        detail: { sessionId: card.sessionId ?? null },
+      })
     );
-    if (card.sessionId) {
-      window.dispatchEvent(
-        new CustomEvent("godmode:open-browser", {
-          detail: { sessionId: card.sessionId },
-        })
-      );
-    }
   };
 
   const resumeSession = async () => {

@@ -4,7 +4,7 @@ Governed Agent browser reach with a human-visible stage (watch / pause / take ov
 
 ## Surface
 
-- **Product stage:** Chat-first **Canvas → Browser** (live JPEG + Pause / Take over / Resume). Apps drawer Browser remains a secondary surface.
+- **Product stage:** Chat-first **Canvas → Browser** (live JPEG + Pause / Take over / Resume). Deep links and `godmode:open-browser` open Canvas only; the Apps drawer Browser page is retired as a primary path.
 - **Primary dogfood:** Windows Electron Local (`godmode-windows-desktop-*.exe` from GitHub Releases), or Local Bridge + Vite.
 - **Runtime:** Bridge launches Playwright Chromium with a dedicated `user-data-dir` under `{PLATFORM_DATA_DIR}/browser-profiles/<sessionId>` (on Windows: `%APPDATA%\GodMode\data\browser-profiles\...`).
 - Prefer **`PLATFORM_BROWSER_HEADLESS=0`** so Take over can use a visible Chromium window while Canvas mirrors frames.

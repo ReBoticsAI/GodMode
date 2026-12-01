@@ -43,6 +43,14 @@ function CanvasStageEventBridge() {
         sessionId: detail?.sessionId ?? null,
       });
     };
+    const onTerminal = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ sessionId?: string | null }>).detail;
+      canvas.openCanvas({
+        kind: "terminal",
+        title: "Terminal",
+        sessionId: detail?.sessionId ?? null,
+      });
+    };
     const onCanvas = (ev: Event) => {
       const detail = (
         ev as CustomEvent<{ kind?: CollaborationCanvasKind }>
@@ -58,10 +66,12 @@ function CanvasStageEventBridge() {
     };
     window.addEventListener("godmode:open-browser-canvas", onBrowser);
     window.addEventListener("godmode:open-computer-canvas", onComputer);
+    window.addEventListener("godmode:open-terminal-canvas", onTerminal);
     window.addEventListener("godmode:open-canvas", onCanvas);
     return () => {
       window.removeEventListener("godmode:open-browser-canvas", onBrowser);
       window.removeEventListener("godmode:open-computer-canvas", onComputer);
+      window.removeEventListener("godmode:open-terminal-canvas", onTerminal);
       window.removeEventListener("godmode:open-canvas", onCanvas);
     };
   }, [canvas]);
