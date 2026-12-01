@@ -1419,7 +1419,6 @@ export function createAiRouter(
   });
 
   router.post("/agents/:id/harness-components/:componentId/propose", (req, res) => {
-    if (!requireEditorForMutation(req, res)) return;
     const scope = resolveAgentScope(req, req.params.id, "editor");
     if (!scope) {
       res.status(404).json({ error: "Not found" });
