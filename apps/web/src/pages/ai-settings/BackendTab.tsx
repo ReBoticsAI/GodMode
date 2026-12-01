@@ -169,7 +169,7 @@ export function BackendTab({
             <SelectItem value="acp">ACP (Agent Client Protocol)</SelectItem>
             <SelectItem value="remote">Remote inference (marketplace endpoint)</SelectItem>
             <SelectItem value="cursor_cloud">Cursor subscription (Composer, Auto…)</SelectItem>
-            <SelectItem value="cursor">Cursor CLI contractor (cursor-agent)</SelectItem>
+            <SelectItem value="cursor">Grok Build CLI (cursor-agent)</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -525,8 +525,9 @@ export function BackendTab({
             />
           </div>
           <p className="rounded-md border bg-muted/20 p-2 text-[10px] text-muted-foreground">
-            Requires the Cursor CLI installed and authenticated on the bridge
-            machine (<span className="font-mono">cursor-agent login</span> or{" "}
+            Requires the Grok Build CLI (<span className="font-mono">cursor-agent</span>)
+            installed and authenticated on the bridge machine (
+            <span className="font-mono">cursor-agent login</span> or{" "}
             <span className="font-mono">CURSOR_API_KEY</span>).
           </p>
         </>

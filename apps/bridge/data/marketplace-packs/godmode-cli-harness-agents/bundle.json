@@ -4,6 +4,7 @@
   "exportedAt": "2026-11-28T00:00:00.000Z",
   "sourceId": "godmode-cli-harness-agents",
   "title": "CLI harness agents",
+  "description": "Directory Agents for OpenCode, Claude Code, Grok Build, Codex, and Antigravity.",
   "data": {
     "seedCliHarnessAgents": true,
     "children": []

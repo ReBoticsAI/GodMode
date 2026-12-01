@@ -25,6 +25,11 @@ export interface CliHarnessEntry {
   backend: CliHarnessBackend;
   /** Binary name on PATH (or override via agent config.command). */
   command: string;
+  /**
+   * Legacy or alternate binaries accepted for install/probe when `command` is missing.
+   * First hit on PATH wins after the primary command.
+   */
+  commandAliases?: string[];
   /** Default argv templates. Placeholders: {{prompt}}, {{model}}, {{session}}. */
   argsTemplate: string[];
   /** Extra args when resuming an existing session ({{session}} required). */
@@ -99,8 +104,9 @@ export const CLI_HARNESS_CATALOG: readonly CliHarnessEntry[] = [
   },
   {
     id: "cursor",
-    label: "Cursor",
-    description: "Cursor CLI contractor (cursor-agent) with session resume.",
+    label: "Grok Build",
+    description:
+      "Grok Build CLI contractor (cursor-agent binary) with session resume. Cursor CLI is the pre-rename name.",
     backend: "cursor",
     command: "cursor-agent",
     argsTemplate: ["-p", "--output-format", "json", "--trust", "{{prompt}}"],
@@ -118,9 +124,9 @@ export const CLI_HARNESS_CATALOG: readonly CliHarnessEntry[] = [
     vaultSecretId: "cursor-api-key",
     probeArgs: ["status"],
     defaultModel: "auto",
-    docsUrl: "https://cursor.com",
+    docsUrl: "https://grok.com/build",
     agentId: "cli-cursor",
-    agentName: "Cursor",
+    agentName: "Grok Build",
     agentIcon: "sparkles",
   },
   {
@@ -142,18 +148,20 @@ export const CLI_HARNESS_CATALOG: readonly CliHarnessEntry[] = [
   },
   {
     id: "gemini_cli",
-    label: "Gemini",
-    description: "Google Gemini CLI coding harness.",
+    label: "Antigravity",
+    description:
+      "Google Antigravity CLI coding harness (agy). Legacy Gemini CLI (gemini) remains an install alias.",
     backend: "cli",
-    command: "gemini",
+    command: "agy",
+    commandAliases: ["gemini"],
     argsTemplate: ["-p", "{{prompt}}"],
     envKeyNames: ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY"],
     vaultSecretName: "gemini_api_key",
     vaultSecretId: "gemini-api-key",
     probeArgs: ["--version"],
-    docsUrl: "https://github.com/google-gemini/gemini-cli",
+    docsUrl: "https://antigravity.google/docs/cli/overview",
     agentId: "cli-gemini",
-    agentName: "Gemini",
+    agentName: "Antigravity",
     agentIcon: "sparkle",
   },
 ] as const;

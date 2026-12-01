@@ -16,6 +16,7 @@ import {
 import {
   buildHarnessSpawnEnv,
   probeCliHarness,
+  resolveCliHarnessCommand,
 } from "./cli-harness-auth.js";
 import {
   extractSessionIdFromCliOutput,
@@ -181,10 +182,10 @@ export class CliBackend implements AgentBackend {
       userMsg.trim()
     );
 
-    const command =
-      cfg.command?.trim() ||
-      harness?.command ||
-      (req.agent.name.toLowerCase().includes("opencode") ? "opencode" : "claude");
+    const command = harness
+      ? resolveCliHarnessCommand(harness, cfg.command)
+      : cfg.command?.trim() ||
+        (req.agent.name.toLowerCase().includes("opencode") ? "opencode" : "claude");
 
     try {
       const runOnce = async (resumeSession: string | null): Promise<{
