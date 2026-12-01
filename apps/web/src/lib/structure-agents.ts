@@ -28,20 +28,32 @@ export function agentIdForPagePath(
 
 /**
  * Page agents that should auto-bind the Intelligence chat target on navigation.
- * Only divisions whose structure node sets `rightSidebar: "price"` auto-open chat;
- * other plugin divisions keep Intelligence as the default unless the user picks
- * another agent explicitly.
+ * Prefer an agent attached to the exact path, otherwise the nearest ancestor
+ * with an agentId (so /trading/polymarket/playbooks still binds Polymarket).
+ * Any plugin division with a right sidebar (price, polymarket, …) qualifies.
  */
 export function autoChatAgentIdForPagePath(
   pathname: string,
   nodes: StructureNode[],
   departments: DepartmentNode[]
 ): string | null {
-  const agentId = agentIdForPagePath(pathname, nodes);
+  const path = normalizePath(pathname);
+  const flat = flattenStructureNodes(nodes);
+  const exact = flat.find(
+    (node) => normalizePath(node.path) === path && node.agentId?.trim()
+  );
+  const ancestor = flat
+    .filter((node) => {
+      const base = normalizePath(node.path);
+      if (!node.agentId?.trim() || base === "/" || base === path) return false;
+      return path === base || path.startsWith(`${base}/`);
+    })
+    .sort((a, b) => b.path.length - a.path.length)[0];
+  const agentId = exact?.agentId?.trim() || ancestor?.agentId?.trim() || null;
   if (!agentId) return null;
   const division = divisionFromPath(pathname, departments);
-  if (division?.rightSidebar === "price") return agentId;
-  return null;
+  if (!division?.rightSidebar) return null;
+  return agentId;
 }
 
 /** Deterministic tenant-scoped user persona agent id. */

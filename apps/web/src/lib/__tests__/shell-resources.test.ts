@@ -14,8 +14,10 @@ import {
   collectShellNodeAgentIds,
   findDashboardNode,
   groupShellNodesByAgentOwner,
+  isPathUnderPluginNodes,
   isPublicSiteOwner,
   personalAgentDrawerSection,
+  primaryPluginStructureNode,
   resolveShellDeepLink,
   shellResourceLabel,
   shellResourceTarget,
@@ -514,6 +516,93 @@ describe("owner-derived shell resources", () => {
     expect(
       collectShellNodeAgentIds(flat, sierraIds)
     ).toEqual(new Set(["sierra-chart"]));
+  });
+
+  it("keeps Polymarket pages unique when only owner ids are allowed", () => {
+    const flat = flattenStructureNodes([
+      node({
+        id: "trading",
+        label: "Trading",
+        kind: "placeholder",
+        children: [
+          node({
+            id: "trading-polymarket",
+            label: "Polymarket",
+            kind: "pm-dashboard-group",
+            parentId: "trading",
+            path: "/trading/polymarket",
+            agentId: "polymarket",
+            children: [
+              node({
+                id: "trading-polymarket-trading-plan",
+                label: "Trading Plan",
+                kind: "pm-trading-plan-group",
+                parentId: "trading-polymarket",
+                path: "/trading/polymarket/trading-plan",
+                sortOrder: 1,
+              }),
+              node({
+                id: "trading-polymarket-playbooks",
+                label: "Playbooks",
+                kind: "pm-playbooks-group",
+                parentId: "trading-polymarket",
+                path: "/trading/polymarket/playbooks",
+                sortOrder: 2,
+              }),
+              node({
+                id: "trading-polymarket-config",
+                label: "Config",
+                kind: "pm-config-group",
+                parentId: "trading-polymarket",
+                path: "/trading/polymarket/config",
+                sortOrder: 3,
+              }),
+            ],
+          }),
+          node({
+            id: "trading-sierra",
+            label: "Sierra Chart",
+            kind: "sierra-dashboard-group",
+            parentId: "trading",
+            path: "/trading/sierra",
+            agentId: "sierra-chart",
+            children: [
+              node({
+                id: "trading-sierra-trading-plan",
+                label: "Trading Plan",
+                kind: "sierra-trading-plan-group",
+                parentId: "trading-sierra",
+                path: "/trading/sierra/trading-plan",
+                sortOrder: 1,
+              }),
+            ],
+          }),
+        ],
+      }),
+    ]);
+    const ownerOnly = new Set([
+      "trading-polymarket",
+      "trading-polymarket-trading-plan",
+      "trading-polymarket-playbooks",
+      "trading-polymarket-config",
+    ]);
+    const contaminated = new Set([
+      ...ownerOnly,
+      "trading",
+      "trading-sierra-trading-plan",
+    ]);
+    expect(
+      buildPluginContributionSections(flat, contaminated).map((n) => n.label)
+    ).toEqual(["Trading Plan", "Playbooks", "Config", "Trading Plan"]);
+    expect(
+      buildPluginContributionSections(flat, ownerOnly).map((n) => n.label)
+    ).toEqual(["Trading Plan", "Playbooks", "Config"]);
+    const primary = primaryPluginStructureNode(flat, ownerOnly);
+    expect(primary?.id).toBe("trading-polymarket");
+    expect(isPathUnderPluginNodes("/trading/polymarket/playbooks", flat, ownerOnly)).toBe(
+      true
+    );
+    expect(isPathUnderPluginNodes("/trading/sierra", flat, ownerOnly)).toBe(false);
   });
 
   it("groups agent-owned pages under their durable agent owner", () => {

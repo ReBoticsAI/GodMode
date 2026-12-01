@@ -128,6 +128,50 @@ const AGENT_BACKFILL_RULES: Readonly<Record<string, readonly string[]>> = {
   polymarket: ["polymarket"],
 };
 
+function nodeMatchesBackfillRule(
+  rule: NodeBackfillRule,
+  objectId: string
+): boolean {
+  if (rule.exact?.includes(objectId)) return true;
+  for (const prefix of rule.prefixes ?? []) {
+    if (objectId === prefix || objectId.startsWith(`${prefix}-`)) return true;
+  }
+  return false;
+}
+
+/**
+ * Drop StructureNode claims that fall outside a known plugin's backfill rule.
+ * Stale shared rows (for example sierra children claimed by polymarket) made
+ * Marketplace plugin rows render duplicate Trading Plan / Playbooks / Config.
+ * Plugins without a backfill rule are left alone.
+ */
+export function scrubInvalidPluginNodeContributions(db: AppDatabase): number {
+  if (!hasPluginContributionsTable(db)) return 0;
+  const rulesByPlugin = new Map(
+    NODE_BACKFILL_RULES.map((rule) => [rule.pluginId, rule])
+  );
+  const rows = db
+    .prepare(
+      `SELECT plugin_id, object_id
+         FROM plugin_contributions
+        WHERE object_type='StructureNode'`
+    )
+    .all() as Array<{ plugin_id: string; object_id: string }>;
+  let removed = 0;
+  for (const row of rows) {
+    const rule = rulesByPlugin.get(row.plugin_id);
+    if (!rule) continue;
+    if (nodeMatchesBackfillRule(rule, row.object_id)) continue;
+    removePluginContribution(db, {
+      pluginId: row.plugin_id,
+      objectType: "StructureNode",
+      objectId: row.object_id,
+    });
+    removed += 1;
+  }
+  return removed;
+}
+
 /**
  * Backfill provenance for built-in plugin integrations that predate the
  * contribution registry. Unmatched legacy rows stay unowned; they are never
@@ -136,6 +180,8 @@ const AGENT_BACKFILL_RULES: Readonly<Record<string, readonly string[]>> = {
 export function backfillPluginContributions(db: AppDatabase): void {
   if (!hasPluginContributionsTable(db)) ensurePluginContributionsTable(db);
   if (!hasPluginContributionsTable(db)) return;
+
+  scrubInvalidPluginNodeContributions(db);
 
   const nodeIds = new Set<string>();
   const knownNodeIds = db
@@ -195,6 +241,14 @@ export function backfillPluginContributions(db: AppDatabase): void {
 
 /** v49: establish provenance for plugin-owned structure and agent rows. */
 export function migratePluginContributionRegistry(db: AppDatabase): void {
+  ensurePluginContributionsTable(db);
+  backfillPluginContributions(db);
+}
+
+/** v52: remove cross-plugin StructureNode contribution residue. */
+export function migrateScrubPluginContributionCrossClaims(
+  db: AppDatabase
+): void {
   ensurePluginContributionsTable(db);
   backfillPluginContributions(db);
 }

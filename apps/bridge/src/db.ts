@@ -30,7 +30,10 @@ import {
   reorderShellResources,
   seedShellResources,
 } from "./services/structure.js";
-import { migratePluginContributionRegistry } from "./services/plugin-contributions.js";
+import {
+  migratePluginContributionRegistry,
+  migrateScrubPluginContributionCrossClaims,
+} from "./services/plugin-contributions.js";
 
 /**
  * Canonical autonomous task-runner workflow graph (executor-shaped). Stored in
@@ -1405,6 +1408,11 @@ export const TENANT_BOOT_MIGRATIONS = [
     version: 51,
     name: "canvas_write_kind_v1",
     up: migrateCanvasWriteKindV51,
+  },
+  {
+    version: 52,
+    name: "scrub_plugin_contribution_cross_claims_v1",
+    up: migrateScrubPluginContributionCrossClaims,
   },
 ] as const;
 

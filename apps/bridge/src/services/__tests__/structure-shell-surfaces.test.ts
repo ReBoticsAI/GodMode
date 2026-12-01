@@ -5,6 +5,7 @@ import { createStructureNodeRecord } from "../../kernel/adapters/structure-node.
 import {
   backfillPluginContributions,
   listPluginContributions,
+  registerPluginContribution,
 } from "../plugin-contributions.js";
 
 const EXPECTED_IDS = [
@@ -56,6 +57,9 @@ describe("chat-first shell resource tree (#875)", () => {
     expect(migrationName(db, 49)).toBe("plugin_contribution_registry_v1");
     expect(migrationName(db, 50)).toBe("owner_based_shell_tree_v1");
     expect(migrationName(db, 51)).toBe("canvas_write_kind_v1");
+    expect(migrationName(db, 52)).toBe(
+      "scrub_plugin_contribution_cross_claims_v1"
+    );
 
     const rows = db
       .prepare(
@@ -315,6 +319,66 @@ describe("chat-first shell resource tree (#875)", () => {
     ).toBe(false);
   });
 
+  it("scrubs cross-plugin StructureNode contribution residue on v52", () => {
+    const db = new Database(":memory:");
+    migrateTenantDb(db);
+    expect(migrationName(db, 52)).toBe(
+      "scrub_plugin_contribution_cross_claims_v1"
+    );
+
+    const insertNode = (id: string, parentId: string | null) =>
+      db
+        .prepare(
+          `INSERT INTO structure_nodes
+             (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
+           VALUES (?, ?, ?, 'folder', ?, 'placeholder', 'person', 'self', 0, 0)`
+        )
+        .run(id, parentId, id, id);
+    insertNode("trading", "you");
+    insertNode("trading-sierra", "trading");
+    insertNode("trading-sierra-trading-plan", "trading-sierra");
+    insertNode("trading-polymarket", "trading");
+    insertNode("trading-polymarket-trading-plan", "trading-polymarket");
+
+    registerPluginContribution(db, {
+      pluginId: "polymarket",
+      objectType: "StructureNode",
+      objectId: "trading-sierra-trading-plan",
+      role: "shared",
+    });
+    registerPluginContribution(db, {
+      pluginId: "sierra-chart",
+      objectType: "StructureNode",
+      objectId: "trading-polymarket-trading-plan",
+      role: "shared",
+    });
+
+    backfillPluginContributions(db);
+    const contributions = listPluginContributions(db);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "polymarket" &&
+          c.objectId === "trading-sierra-trading-plan"
+      )
+    ).toBe(false);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "sierra-chart" &&
+          c.objectId === "trading-polymarket-trading-plan"
+      )
+    ).toBe(false);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "polymarket" &&
+          c.objectId === "trading-polymarket-trading-plan" &&
+          c.role === "owner"
+      )
+    ).toBe(true);
+  });
+
   it("moves owner-based pages to agents and removes retired wrappers in v50", () => {
     const db = new Database(":memory:");
     migrateTenantDb(db);
@@ -350,6 +414,9 @@ describe("chat-first shell resource tree (#875)", () => {
 
     expect(migrationName(db, 50)).toBe("owner_based_shell_tree_v1");
     expect(migrationName(db, 51)).toBe("canvas_write_kind_v1");
+    expect(migrationName(db, 52)).toBe(
+      "scrub_plugin_contribution_cross_claims_v1"
+    );
     expect(
       db
         .prepare(

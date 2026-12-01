@@ -6,6 +6,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   BotIcon,
   ChevronDownIcon,
@@ -69,10 +70,11 @@ import {
 import {
   buildPluginContributionSections,
   buildShellResourceGroups,
-  collectShellNodeAgentIds,
   findDashboardNode,
   groupShellNodesByAgentOwner,
+  isPathUnderPluginNodes,
   personalAgentDrawerSection,
+  primaryPluginStructureNode,
   shellResourceLabel,
   shellResourceTarget,
   type ShellResourceGroup,
@@ -211,6 +213,8 @@ export function ChatDirectorySidebar({
   const { user, activeTenantId } = useTenant();
   const { nodes } = useStructure();
   const shellChrome = useOptionalChatShellChrome();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
   const isAdmin = Boolean(user?.isAdmin);
 
   useEffect(() => {
@@ -390,29 +394,38 @@ export function ChatDirectorySidebar({
   );
 
   const pluginContributionMaps = useMemo(() => {
-    const nodeIds = new Map<string, Set<string>>();
+    // Hide every contributed StructureNode from the personal plane (shared
+    // roots like Trading included). Marketplace children use owner-only ids so
+    // stale shared cross-claims cannot duplicate Trading Plan / Playbooks / Config.
+    const hideNodeIds = new Map<string, Set<string>>();
+    const ownerNodeIds = new Map<string, Set<string>>();
     const agentIds = new Map<string, Set<string>>();
     const installedIds = new Set(installedPlugins.map((p) => p.id));
     if (!isVisitor) {
       for (const c of pluginContributions) {
         if (!installedIds.has(c.pluginId)) continue;
         if (c.objectType === "StructureNode") {
-          const ids = nodeIds.get(c.pluginId) ?? new Set<string>();
-          ids.add(c.objectId);
-          nodeIds.set(c.pluginId, ids);
-        } else if (c.objectType === "Agent") {
+          const hide = hideNodeIds.get(c.pluginId) ?? new Set<string>();
+          hide.add(c.objectId);
+          hideNodeIds.set(c.pluginId, hide);
+          if (c.role === "owner") {
+            const owned = ownerNodeIds.get(c.pluginId) ?? new Set<string>();
+            owned.add(c.objectId);
+            ownerNodeIds.set(c.pluginId, owned);
+          }
+        } else if (c.objectType === "Agent" && c.role === "owner") {
           const ids = agentIds.get(c.pluginId) ?? new Set<string>();
           ids.add(c.objectId);
           agentIds.set(c.pluginId, ids);
         }
       }
     }
-    return { nodeIds, agentIds };
+    return { hideNodeIds, ownerNodeIds, agentIds };
   }, [installedPlugins, isVisitor, pluginContributions]);
 
   const hiddenShellNodeIds = useMemo(() => {
     const ids = new Set<string>();
-    for (const owned of pluginContributionMaps.nodeIds.values()) {
+    for (const owned of pluginContributionMaps.hideNodeIds.values()) {
       for (const id of owned) ids.add(id);
     }
     return ids;
@@ -493,6 +506,35 @@ export function ChatDirectorySidebar({
     return null;
   }, [dashboardId, flatShellNodes, homeAgentId, shellChrome?.drawer]);
 
+  const openStructureNodePath = (node: StructureNode) => {
+    const path = node.path?.trim();
+    if (!path || path === "/") return false;
+    if (node.agentId?.trim()) {
+      const label =
+        otherAgents.find((a) => a.agentId === node.agentId)?.label ?? node.label;
+      onSelectAgent(node.agentId.trim(), label);
+    } else {
+      const ancestorAgent = flatShellNodes
+        .filter((candidate) => {
+          const base = candidate.path?.replace(/\/$/, "") || "/";
+          return (
+            Boolean(candidate.agentId?.trim()) &&
+            base !== "/" &&
+            (path === base || path.startsWith(`${base}/`))
+          );
+        })
+        .sort((a, b) => b.path.length - a.path.length)[0];
+      if (ancestorAgent?.agentId) {
+        const label =
+          otherAgents.find((a) => a.agentId === ancestorAgent.agentId)?.label ??
+          ancestorAgent.label;
+        onSelectAgent(ancestorAgent.agentId, label);
+      }
+    }
+    navigate(path);
+    return true;
+  };
+
   const openShellResource = (nodeId: string) => {
     const node = flatShellNodes.find((n) => n.id === nodeId);
     if (!node) return;
@@ -501,7 +543,10 @@ export function ChatDirectorySidebar({
       return;
     }
     const target = shellResourceTarget(node);
-    if (!target) return;
+    if (!target) {
+      openStructureNodePath(node);
+      return;
+    }
     if (target.kind === "agent") {
       const label = otherAgents.find((a) => a.agentId === target.agentId)?.label;
       onSelectAgent(target.agentId, label);
@@ -764,21 +809,31 @@ export function ChatDirectorySidebar({
             onClick={openMarketplace}
           />
           {installedPlugins.map((plugin) => {
-            const nodeIds = pluginContributionMaps.nodeIds.get(plugin.id);
+            const ownerNodeIds = pluginContributionMaps.ownerNodeIds.get(
+              plugin.id
+            );
             const agentIds = pluginContributionMaps.agentIds.get(plugin.id);
             const pluginNodes = buildPluginContributionSections(
               flatShellNodes,
-              nodeIds
+              ownerNodeIds
             );
-            const nodeAgentIds = collectShellNodeAgentIds(
+            const primaryNode = primaryPluginStructureNode(
               flatShellNodes,
-              nodeIds
+              ownerNodeIds
             );
+            const primaryAgentId =
+              primaryNode?.agentId?.trim() ||
+              (agentIds ? [...agentIds][0] : undefined);
+            const pluginSelected =
+              (primaryAgentId
+                ? isAgentRowSelected(primaryAgentId)
+                : false) ||
+              isPathUnderPluginNodes(pathname, flatShellNodes, ownerNodeIds);
+            // Always list contributed agents under the plugin (even when a
+            // structure node also carries the same agentId) so specialists like
+            // Polymarket stay visible as an Agent row.
             const pluginAgentRows = (agentIds
-              ? otherAgents.filter(
-                  (a) =>
-                    agentIds.has(a.agentId) && !nodeAgentIds.has(a.agentId)
-                )
+              ? otherAgents.filter((a) => agentIds.has(a.agentId))
               : []
             ).map((a) => (
               <DirectoryRow
@@ -793,6 +848,20 @@ export function ChatDirectorySidebar({
             const childCount = pluginNodes.length + pluginAgentRows.length;
             const rowKey = `marketplace-plugin-${plugin.id}`;
             const expanded = childCount > 0 && expandedResources.has(rowKey);
+            const openPlugin = () => {
+              if (primaryNode) {
+                openStructureNodePath(primaryNode);
+                return;
+              }
+              if (primaryAgentId) {
+                const label =
+                  otherAgents.find((a) => a.agentId === primaryAgentId)
+                    ?.label ?? plugin.label;
+                onSelectAgent(primaryAgentId, label);
+                return;
+              }
+              openMarketplace();
+            };
             return (
               <div key={rowKey} className="flex flex-col gap-0.5">
                 <div className="relative">
@@ -800,18 +869,17 @@ export function ChatDirectorySidebar({
                     label={plugin.label}
                     icon={<PackageIcon data-icon="inline-start" />}
                     treeChild
-                    selected={marketplaceSelected}
+                    selected={pluginSelected}
                     className={childCount > 0 ? "pr-8" : undefined}
                     onClick={() => {
                       if (childCount > 0) {
                         setExpandedResources((prev) => {
                           const next = new Set(prev);
-                          if (next.has(rowKey)) next.delete(rowKey);
-                          else next.add(rowKey);
+                          next.add(rowKey);
                           return next;
                         });
                       }
-                      openMarketplace();
+                      openPlugin();
                     }}
                   />
                   {childCount > 0 ? (

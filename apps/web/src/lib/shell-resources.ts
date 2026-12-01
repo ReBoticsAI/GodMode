@@ -239,6 +239,60 @@ export function buildPluginContributionSections(
   return build(null);
 }
 
+/**
+ * Pick the plugin's primary structure landing page: prefer a contributed owner
+ * node that carries an agentId (trading-polymarket, trading-sierra), otherwise
+ * the shallowest owned path.
+ */
+export function primaryPluginStructureNode(
+  flatNodes: StructureNode[],
+  ownedIds?: ReadonlySet<string>
+): StructureNode | null {
+  if (!ownedIds || ownedIds.size === 0) return null;
+  const owned = flatNodes.filter((node) => ownedIds.has(node.id));
+  if (owned.length === 0) return null;
+  const withAgent = owned
+    .filter((node) => Boolean(node.agentId?.trim()))
+    .sort(
+      (a, b) =>
+        a.path.split("/").filter(Boolean).length -
+          b.path.split("/").filter(Boolean).length ||
+        a.sortOrder - b.sortOrder ||
+        a.label.localeCompare(b.label)
+    );
+  if (withAgent[0]) return withAgent[0];
+  return [...owned].sort(
+    (a, b) =>
+      a.path.split("/").filter(Boolean).length -
+        b.path.split("/").filter(Boolean).length ||
+      a.sortOrder - b.sortOrder ||
+      a.label.localeCompare(b.label)
+  )[0] ?? null;
+}
+
+/** True when the current location is under a plugin-owned structure path. */
+export function isPathUnderPluginNodes(
+  pathname: string,
+  flatNodes: StructureNode[],
+  ownedIds?: ReadonlySet<string>
+): boolean {
+  if (!ownedIds || ownedIds.size === 0) return false;
+  const path =
+    !pathname || pathname === "/"
+      ? "/"
+      : pathname.endsWith("/") && pathname.length > 1
+        ? pathname.slice(0, -1)
+        : pathname;
+  for (const node of flatNodes) {
+    if (!ownedIds.has(node.id) || !node.path) continue;
+    const base = node.path.replace(/\/$/, "") || "/";
+    if (path === base || (base !== "/" && path.startsWith(`${base}/`))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function collectShellNodeAgentIds(
   nodes: StructureNode[],
   allowedIds?: ReadonlySet<string>
