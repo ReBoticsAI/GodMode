@@ -1389,6 +1389,14 @@ export const PROTOCOL_EXCEPTIONS: readonly ProtocolException[] = [
     authenticatedDomainMutations: "none",
   },
   {
+    id: "ai-harness-component-propose",
+    methods: ["POST"],
+    pathPattern: "/api/ai/agents/:/harness-components/:/propose",
+    rationale:
+      "Harness2 component propose/apply (#863): updates agent config/system_prompt or stages Reflection proposals; not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
     id: "godmode-inference-admin-grants-revoke-all",
     methods: ["POST"],
     pathPattern: "/api/godmode-inference/admin/grants/revoke-all",
