@@ -37,8 +37,12 @@ the SPA on Pages while calling `app` APIs; auth will not stick across hosts.
 
 ## Preconditions
 
-1. Chat-first web build is live on the SaaS image (PR #875 / `feat/chat-first-shell` landed and promoted).
-2. `https://app.godmode.software` already shows Local-equivalent `ChatAppShell`.
+1. **Slice 2 complete** (no DNS): chat-first image promoted to
+   `app.godmode.software` per
+   [`godmode-software-saas-promote.md`](godmode-software-saas-promote.md).
+   Probe shell fingerprint on `app` is `chat-first`; `/api/health` is Bridge JSON.
+2. Pages `godmode-www` production remains frozen or still serves pre-chat assets
+   while it owns apex.
 3. `WEB_ORIGIN` on the VPS includes apex and www (and still `app` while dual-hosted):
 
    ```text
@@ -47,10 +51,13 @@ the SPA on Pages while calling `app` APIs; auth will not stick across hosts.
 
 4. Stripe business website and `BUSINESS_WEBSITE_URL` remain `https://godmode.software`.
 5. Operator has Cloudflare Dashboard access for the `godmode.software` zone and the Pages project.
+6. **Live DNS change is approved:** Project coordinator has relayed explicit user
+   confirmation. Do not mutate Cloudflare DNS or Pages custom domains without that.
 
-## Cutover steps
+## Cutover steps (Slice 3; DNS)
 
-1. Confirm SaaS origin health: `https://app.godmode.software/api/health` → JSON ok.
+1. Confirm SaaS origin health: `https://app.godmode.software/api/health` → JSON ok
+   and shell fingerprint `chat-first`.
 2. In Cloudflare DNS, set apex **A** (and **AAAA** if used) to the VPS public
    address (`72.60.119.216` / current Hostinger IPv6). Proxy **on** (orange cloud).
 3. Point `www` at apex (`CNAME` to `godmode.software`) or the same A/AAAA, proxied.
@@ -59,9 +66,10 @@ the SPA on Pages while calling `app` APIs; auth will not stick across hosts.
 5. Recreate / restart Compose on the VPS only if `WEB_ORIGIN` or public URL envs
    changed (`docker compose --env-file .env.production -f docker-compose.prod.yml up -d`).
 6. Re-run `node deploy/scripts/check-godmode-software-hosts.mjs`. Apex
-   `/api/health` must be JSON. Asset hashes may match `app` (same image).
+   `/api/health` must be JSON; shell fingerprint `chat-first`. Asset hashes may
+   match `app` (same image).
 7. Browser: open `https://godmode.software` signed-out → visitor chat shell;
-   Signup / Login; Directory → Home resources; no marketing page chrome.
+   Signup / Login; Directory → Home resources; no Graph lander chrome.
 8. Spot-check `https://app.godmode.software` still works for existing bookmarks.
 
 ## Rollback
@@ -76,7 +84,8 @@ back the SaaS container image.
 
 ## Related docs
 
-- [`cloudflare-pages-www.md`](cloudflare-pages-www.md) (Pages project; transitional)
+- [`godmode-software-saas-promote.md`](godmode-software-saas-promote.md) (Slice 2; app pin, no DNS)
+- [`cloudflare-pages-www.md`](cloudflare-pages-www.md) (Pages project; freeze / transitional)
 - [`cloudflare-app-edge.md`](cloudflare-app-edge.md) (CDN in front of SaaS)
 - [`hostinger.md`](hostinger.md) (VPS / embeddings notes)
 - [`../sites/www/README.md`](../sites/www/README.md)

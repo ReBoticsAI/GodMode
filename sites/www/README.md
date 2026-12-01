@@ -52,11 +52,13 @@ and app share one origin and optional shared cookie domain.
 
 ## Production
 
-1. Promote the chat-first SaaS image so `app.godmode.software` matches Local.
-2. Cut apex DNS from Pages to the SaaS VPS
+1. Freeze Pages `godmode-www` production, then promote the chat-first SaaS image
+   so `app.godmode.software` matches Local (**no DNS**):
+   [`deploy/godmode-software-saas-promote.md`](../../deploy/godmode-software-saas-promote.md).
+2. After approved DNS: cut apex from Pages to the SaaS VPS
    ([`deploy/godmode-software-apex.md`](../../deploy/godmode-software-apex.md)).
 3. Disconnect apex/www custom domains from Pages `godmode-www`.
 4. Keep Stripe business website on `https://godmode.software`.
 
-Pages build settings (previews / rollback):
+Pages build settings (previews / rollback / freeze):
 [`deploy/cloudflare-pages-www.md`](../../deploy/cloudflare-pages-www.md).

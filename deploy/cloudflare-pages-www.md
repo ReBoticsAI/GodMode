@@ -77,6 +77,19 @@ While apex remains on Pages, treat the project as **static only**. Do not expect
 `/api/health` JSON. After chat-first merges to `main`, either cut apex to SaaS
 before Pages deploys that build, or accept a broken apex until cutover.
 
+## Freeze production while Slice 2 promotes SaaS
+
+Before (or as soon as) chat-first lands on `main`, freeze Pages **production**
+so apex does not pick up a Bridge-less shell:
+
+1. Workers & Pages → `godmode-www` → pause automatic production deployments, or
+   roll Production back / pin to the last marketing deployment.
+2. Confirm with `node deploy/scripts/check-godmode-software-hosts.mjs` that apex
+   still serves SPA (not a half-migrated shell) until Slice 3 DNS cutover.
+3. Promote chat-first only on the SaaS app image
+   ([`godmode-software-saas-promote.md`](godmode-software-saas-promote.md)).
+4. Do not remove apex/www custom domains here; that is Slice 3 after approved DNS.
+
 ## Custom domains
 
 After nameservers point at Cloudflare and mail records are correct:

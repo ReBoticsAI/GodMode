@@ -42,14 +42,19 @@ Self-hosted family/team hubs use `private_hub` and skip the paywall.
 
 **Live today (ReBotics):** apex `godmode.software` is still on Cloudflare Pages
 project `godmode-www` (static SPA, no Bridge). `app.godmode.software` is the
-Hostinger VPS behind Cloudflare. Chat-first parity requires moving apex onto the
-SaaS origin. Runbook:
-[`deploy/godmode-software-apex.md`](deploy/godmode-software-apex.md). Probe:
-`node deploy/scripts/check-godmode-software-hosts.mjs`.
+Hostinger VPS behind Cloudflare. Chat-first parity is two operator slices:
 
-Pages remains useful for previews and as a rollback host. It cannot serve the
-chat shell with working auth, because `API_BASE` is same-origin `/api` and
-session cookies are host-only. See also
+1. Promote chat-first to the SaaS app image (**no DNS**):
+   [`deploy/godmode-software-saas-promote.md`](deploy/godmode-software-saas-promote.md)
+2. Cut apex onto that same origin (**approved DNS only**):
+   [`deploy/godmode-software-apex.md`](deploy/godmode-software-apex.md)
+
+Probe: `node deploy/scripts/check-godmode-software-hosts.mjs`
+(add `--require-app-shell` after Slice 2).
+
+Pages remains useful for previews and as a rollback host. Freeze its production
+deploys while promoting chat-first to `app`, or apex can get a shell with no
+`/api`. Session cookies are host-only. See also
 [`deploy/cloudflare-pages-www.md`](deploy/cloudflare-pages-www.md) and
 [`sites/www/README.md`](sites/www/README.md).
 

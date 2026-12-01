@@ -6,9 +6,10 @@ WAF/DDoS at the edge, and a locked origin firewall.
 
 Chat-first: apex/`www` should use the **same SaaS origin** as the app so the
 shell can call `/api` with host-only session cookies. Pages-only apex is the
-legacy marketing path and blocks shell parity. Cutover:
-[`godmode-software-apex.md`](godmode-software-apex.md). Pages project notes:
-[`cloudflare-pages-www.md`](cloudflare-pages-www.md).
+legacy marketing path and blocks shell parity. Promote shell to `app` first
+([`godmode-software-saas-promote.md`](godmode-software-saas-promote.md)), then
+approved DNS cutover ([`godmode-software-apex.md`](godmode-software-apex.md)).
+Pages notes: [`cloudflare-pages-www.md`](cloudflare-pages-www.md).
 
 ## Topology (example)
 
