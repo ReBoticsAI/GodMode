@@ -51,6 +51,7 @@ describe("legacy route wave", () => {
       "admin-saas.ts:post:/customers/:userId/complimentary",
       "admin-saas.ts:post:/customers/:userId/soft-delete",
       "admin-saas.ts:post:/deletion-requests/:id/fulfill",
+      "ai.ts:post:/agents/:id/harness-components/:componentId/propose",
       "ai.ts:post:/chat",
       "ai.ts:post:/cursor/refresh",
       "ai.ts:post:/mcp/servers/import",
