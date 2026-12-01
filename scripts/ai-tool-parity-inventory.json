@@ -34,6 +34,10 @@
       "class": "protocol_exception",
       "rationale": "Browser stage type/fill on Local Playwright session; session protocol, not an ObjectType mutation."
     },
+    "bench_run_suite": {
+      "class": "infra_llm",
+      "rationale": "Inference Router dogfood/bench suite runner writing platform_meta priors; not an ObjectType domain mutation."
+    },
     "coding_workspace_clear": {
       "class": "infra_coding",
       "rationale": "Coding workspace retarget clear; Layer 2 infra."
@@ -53,6 +57,30 @@
     "coding_worktree_promote": {
       "class": "infra_coding",
       "rationale": "Tenant coding worktree promote; Layer 2 infra."
+    },
+    "computer_click": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use desktop click; session protocol, not an ObjectType mutation."
+    },
+    "computer_key": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use key press; session protocol, not an ObjectType mutation."
+    },
+    "computer_scroll": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use scroll; session protocol, not an ObjectType mutation."
+    },
+    "computer_session_close": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use desktop container close; session lifecycle protocol."
+    },
+    "computer_session_create": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use desktop sandbox create (Docker/noVNC); session lifecycle protocol."
+    },
+    "computer_type": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use type into desktop; session protocol, not an ObjectType mutation."
     },
     "create_conversation": {
       "class": "kernel_generated",
@@ -177,6 +205,10 @@
     "run_ephemeral_build": {
       "class": "infra_coding",
       "rationale": "Layer 4 ephemeral npm/native build; authoring infra."
+    },
+    "record_bench_score": {
+      "class": "infra_llm",
+      "rationale": "Single Inference Router bench score write into platform_meta; not an ObjectType domain mutation."
     },
     "run_terminal": {
       "class": "infra_coding",

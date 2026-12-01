@@ -97,9 +97,9 @@ describe("conversationMemberRows", () => {
         },
         {
           id: "user-1",
-          displayName: "Dane",
-          email: "dane@example.com",
-          username: "dane",
+          displayName: "Alex",
+          email: "alex@example.com",
+          username: "Alex",
         }
       )
     ).toEqual([
@@ -112,8 +112,8 @@ describe("conversationMemberRows", () => {
       },
       {
         id: "user-1",
-        label: "Dane",
-        detail: "dane@example.com",
+        label: "Alex",
+        detail: "alex@example.com",
         kind: "user",
         role: "owner",
       },

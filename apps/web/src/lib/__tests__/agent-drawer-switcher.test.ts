@@ -67,7 +67,7 @@ describe("agent drawer switch options", () => {
       agents,
       members,
       homeAgentId: "user-self",
-      homeLabel: "Dane",
+      homeLabel: "Alex",
       currentAgentId: "codex",
     });
 
@@ -78,7 +78,7 @@ describe("agent drawer switch options", () => {
     });
     expect(options).toContainEqual({
       id: "user-self",
-      label: "Digital Dane",
+      label: "Digital Alex",
       kind: "person",
     });
     expect(options).toContainEqual({
@@ -111,7 +111,7 @@ describe("agent drawer switch options", () => {
       agents,
       members,
       homeAgentId: "user-self",
-      homeLabel: "Dane",
+      homeLabel: "Alex",
     });
 
     expect(

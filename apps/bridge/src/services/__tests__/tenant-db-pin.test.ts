@@ -40,6 +40,7 @@ import {
   getTenantDb,
   getTenantDbPinCount,
   pinTenantDb,
+  TENANT_DB_MAX_OPEN,
   unpinTenantDb,
 } from "../../tenant-registry.js";
 
@@ -91,7 +92,7 @@ describe("tenant DB pin / live resolve (#738)", () => {
     pinTenantDb(pinnedId);
     expect(getTenantDbPinCount(pinnedId)).toBe(1);
 
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < TENANT_DB_MAX_OPEN + 4; i += 1) {
       const id = `tenant-pressure-${i}`;
       tenantIds.push(id);
       seedTenant(id, owner);
@@ -106,38 +107,42 @@ describe("tenant DB pin / live resolve (#738)", () => {
     expect(getTenantDbPinCount(pinnedId)).toBe(0);
   });
 
-  it("refcount: one unpin leaves protection; second allows eviction", () => {
-    const owner = "owner-user";
-    seedUser(owner);
-    const id = "tenant-refcount";
-    tenantIds.push(id);
-    seedTenant(id, owner);
-    const db = getTenantDb(id);
-    pinTenantDb(id);
-    pinTenantDb(id);
-    expect(getTenantDbPinCount(id)).toBe(2);
+  it(
+    "refcount: one unpin leaves protection; second allows eviction",
+    () => {
+      const owner = "owner-user";
+      seedUser(owner);
+      const id = "tenant-refcount";
+      tenantIds.push(id);
+      seedTenant(id, owner);
+      const db = getTenantDb(id);
+      pinTenantDb(id);
+      pinTenantDb(id);
+      expect(getTenantDbPinCount(id)).toBe(2);
 
-    for (let i = 0; i < 10; i += 1) {
-      const other = `tenant-other-${i}`;
-      tenantIds.push(other);
-      seedTenant(other, owner);
-    }
-    expect(db.open).toBe(true);
+      for (let i = 0; i < TENANT_DB_MAX_OPEN + 4; i += 1) {
+        const other = `tenant-other-${i}`;
+        tenantIds.push(other);
+        seedTenant(other, owner);
+      }
+      expect(db.open).toBe(true);
 
-    unpinTenantDb(id);
-    expect(getTenantDbPinCount(id)).toBe(1);
-    expect(db.open).toBe(true);
+      unpinTenantDb(id);
+      expect(getTenantDbPinCount(id)).toBe(1);
+      expect(db.open).toBe(true);
 
-    unpinTenantDb(id);
-    expect(getTenantDbPinCount(id)).toBe(0);
-    // Force reclaim by opening more tenants after unpin.
-    for (let i = 0; i < 10; i += 1) {
-      const other = `tenant-evict-${i}`;
-      tenantIds.push(other);
-      seedTenant(other, owner);
-    }
-    expect(db.open).toBe(false);
-  });
+      unpinTenantDb(id);
+      expect(getTenantDbPinCount(id)).toBe(0);
+      // Cache is already at MAX_OPEN; a few new opens reclaim the unpinned handle.
+      for (let i = 0; i < 8; i += 1) {
+        const other = `tenant-evict-${i}`;
+        tenantIds.push(other);
+        seedTenant(other, owner);
+      }
+      expect(db.open).toBe(false);
+    },
+    20_000
+  );
 
   it("live getter reopens after forced eviction", () => {
     const owner = "owner-user";

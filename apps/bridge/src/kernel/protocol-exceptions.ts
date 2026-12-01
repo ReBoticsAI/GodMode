@@ -1301,6 +1301,150 @@ export const PROTOCOL_EXCEPTIONS: readonly ProtocolException[] = [
     authenticatedDomainMutations: "none",
   },
   {
+    id: "ai-computer-session-create",
+    methods: ["POST"],
+    pathPattern: "/api/ai/computer/sessions",
+    rationale:
+      "Computer Use desktop sandbox create (Docker/noVNC); session lifecycle protocol, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "ai-computer-session-mode",
+    methods: ["POST"],
+    pathPattern: "/api/ai/computer/sessions/:/mode",
+    rationale:
+      "Computer Use pause/take-over/resume; session control protocol, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "ai-computer-session-screenshot",
+    methods: ["POST"],
+    pathPattern: "/api/ai/computer/sessions/:/screenshot",
+    rationale:
+      "Computer Use screenshot; session observe protocol, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "ai-computer-session-click",
+    methods: ["POST"],
+    pathPattern: "/api/ai/computer/sessions/:/click",
+    rationale:
+      "Computer Use click; session protocol, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "ai-computer-session-type",
+    methods: ["POST"],
+    pathPattern: "/api/ai/computer/sessions/:/type",
+    rationale:
+      "Computer Use type; session protocol, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "ai-computer-session-key",
+    methods: ["POST"],
+    pathPattern: "/api/ai/computer/sessions/:/key",
+    rationale:
+      "Computer Use key press; session protocol, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "ai-computer-session-scroll",
+    methods: ["POST"],
+    pathPattern: "/api/ai/computer/sessions/:/scroll",
+    rationale:
+      "Computer Use scroll; session protocol, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "ai-computer-session-close",
+    methods: ["DELETE"],
+    pathPattern: "/api/ai/computer/sessions/:",
+    rationale:
+      "Computer Use session close; container lifecycle, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "godmode-inference-admin-grants-revoke-all",
+    methods: ["POST"],
+    pathPattern: "/api/godmode-inference/admin/grants/revoke-all",
+    rationale:
+      "Platform-admin revoke-all Inference grants; grant ledger is not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "godmode-inference-admin-probe",
+    methods: ["POST"],
+    pathPattern: "/api/godmode-inference/admin/probe",
+    rationale:
+      "Admin supply-key /models probe; catalog availability truth, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "godmode-inference-admin-models-accept-probe",
+    methods: ["POST"],
+    pathPattern: "/api/godmode-inference/admin/models/accept-probe",
+    rationale:
+      "Admin accept probed model ids into catalog snapshot; not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "godmode-inference-user-models-accept-probe",
+    methods: ["POST"],
+    pathPattern: "/api/godmode-inference/user/models/accept-probe",
+    rationale:
+      "User accept probed model ids into personal catalog subset; not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "godmode-inference-admin-models-sync",
+    methods: ["POST"],
+    pathPattern: "/api/godmode-inference/admin/models/sync",
+    rationale:
+      "Admin sync models.dev / probe catalog; not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "godmode-inference-admin-bench-selection",
+    methods: ["PUT"],
+    pathPattern: "/api/godmode-inference/admin/auto-router/bench/selection",
+    rationale:
+      "Admin bench suite selection prefs in platform_meta; not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "godmode-inference-user-bench-selection",
+    methods: ["PUT"],
+    pathPattern: "/api/godmode-inference/user/auto-router/bench/selection",
+    rationale:
+      "User bench suite selection prefs; not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "godmode-inference-admin-bench-run",
+    methods: ["POST"],
+    pathPattern: "/api/godmode-inference/admin/auto-router/bench/run",
+    rationale:
+      "Admin dogfood/bench runner writes scores to platform_meta; not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "godmode-inference-user-bench-run",
+    methods: ["POST"],
+    pathPattern: "/api/godmode-inference/user/auto-router/bench/run",
+    rationale:
+      "User dogfood/bench runner writes per-user priors; not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "godmode-inference-admin-roster-sync-from-catalog",
+    methods: ["POST"],
+    pathPattern: "/api/godmode-inference/admin/auto-router/roster/sync-from-catalog",
+    rationale:
+      "Admin roster draft sync from Inference catalog; not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
     id: "ai-cursor-sdk-session-refresh",
     methods: ["POST"],
     pathPattern: "/api/ai/cursor/refresh",

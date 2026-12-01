@@ -65,7 +65,8 @@ const cache = new Map<string, CachedTenant>();
  */
 const pinCounts = new Map<string, number>();
 /** Local dogfood often has dozens of tenant files; 8 caused open/close thrash. */
-const MAX_OPEN = 48;
+export const TENANT_DB_MAX_OPEN = 48;
+const MAX_OPEN = TENANT_DB_MAX_OPEN;
 const IDLE_MS = 10 * 60 * 1000;
 
 function isPinned(tenantId: string): boolean {
@@ -151,7 +152,7 @@ export function getTenantDbPinCount(tenantId: string): number {
 /**
  * Tenant id + lazy DB accessor for SaaS-wide scans. Uses a getter so LRU eviction
  * does not leave callers holding closed SQLite handles when many tenants are
- * opened in one loop (MAX_OPEN is 8).
+ * opened in one loop (see TENANT_DB_MAX_OPEN).
  */
 export function listTenantDbAccessors(
   fallbackDb: AppDatabase

@@ -1,5 +1,5 @@
 /**
- * SaaS tenant LRU cache (MAX_OPEN=8) must not leave stale closed handles when
+ * SaaS tenant LRU cache must not leave stale closed handles when
  * services scan every tenant at boot (ai-scheduler, reflection, queue worker).
  */
 import fs from "node:fs";
@@ -40,6 +40,7 @@ import {
   evictTenantDb,
   getTenantDb,
   listTenantDbAccessors,
+  TENANT_DB_MAX_OPEN,
 } from "../../tenant-registry.js";
 import { listSchedules } from "../ai-scheduler.js";
 import type { AppDatabase } from "../../db.js";
@@ -86,7 +87,8 @@ describe("listTenantDbAccessors", () => {
   it("keeps tenant DB handles open when more than MAX_OPEN tenants exist", () => {
     const ownerUserId = "owner-user";
     seedUser(ownerUserId);
-    for (let i = 0; i < 10; i += 1) {
+    const pressure = TENANT_DB_MAX_OPEN + 8;
+    for (let i = 0; i < pressure; i += 1) {
       const id = `tenant-${i}`;
       tenantIds.push(id);
       seedTenant(id, ownerUserId);
@@ -98,7 +100,7 @@ describe("listTenantDbAccessors", () => {
         .prepare("SELECT id FROM tenants ORDER BY is_operator DESC, created_at ASC")
         .all() as Array<{ id: string }>
     ).map((r) => r.id);
-    expect(allIds.length).toBeGreaterThanOrEqual(10);
+    expect(allIds.length).toBeGreaterThan(TENANT_DB_MAX_OPEN);
 
     const eager: Array<{ tenantId: string; db: AppDatabase }> = [];
     for (const id of allIds) {

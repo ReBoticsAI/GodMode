@@ -1,4 +1,4 @@
----
+﻿---
 slug: digital-you
 title: "Digital You"
 section: "Platform and agents"
@@ -9,7 +9,7 @@ summary: "Your twin inside GodMode: shown as Digital <firstName>. Chat plus a Di
 
 ![digital-you in GodMode](/features/digital-you.png)
 
-**Digital You** is your twin inside GodMode. In the Directory it appears under **<firstName>** as **Digital <firstName>** (for example Digital Dane), with a bot icon. That row opens chat with the persona agent (`user-{id}`).
+**Digital You** is your twin inside GodMode. In the Directory it appears under **<firstName>** as **Digital <firstName>** (for example Digital Alex), with a bot icon. That row opens chat with the persona agent (`user-{id}`).
 
 **Workflows**, **Hooks**, **Schedules**, **Events**, **Benchmarks**, and **Knowledge** live in that row’s Directory subtree and open in the unified drawer. Personal **Tasks**, **Calendar**, and **Vault** sit beside the Digital row under User. The twin uses the same **user-owned** Calendars and Tasks SoR as the human (`sharesUserTooling`). There is no parallel agent calendar to migrate. The old chat Profile tab strip is retired.
 

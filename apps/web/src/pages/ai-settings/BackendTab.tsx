@@ -322,6 +322,7 @@ export function BackendTab({
           <Select
             value={harnessId || "__custom__"}
             onValueChange={(v) => {
+              if (v == null) return;
               if (v === "__custom__") {
                 saveAgent({ config: { ...cfg, cliHarnessId: undefined } });
                 return;

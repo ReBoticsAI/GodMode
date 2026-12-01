@@ -82,6 +82,11 @@ vi.mock("../godmode-inference-supply.js", () => ({
   supplyBaseUrlForProvider: (p: string) => `https://example.test/${p}`,
   supplySecretIdForProvider: (p: string) => `${p}-api-key`,
   GODMODE_INFERENCE_PROVIDERS: ["groq", "zai", "google_ai"],
+  GODMODE_AUTO_MODEL_ID: "godmode/auto",
+  isGodModeAutoModelId: (modelId: string | null | undefined) => {
+    const m = String(modelId ?? "").trim().toLowerCase();
+    return m === "godmode/auto" || m === "auto" || m === "godmode-auto";
+  },
 }));
 
 vi.mock("../inference-router/quota-ledger.js", async (importOriginal) => {

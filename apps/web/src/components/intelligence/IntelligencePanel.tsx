@@ -1,4 +1,4 @@
-import {
+﻿import {
   Component,
   useCallback,
   useEffect,
@@ -1100,7 +1100,7 @@ export function IntelligencePanel({
       .then((a) => {
         if (cancelled) return;
         setAgentShared(Boolean(a.shared));
-        // Persona chat is named after the user: Digital Dane, Digital You, etc.
+        // Persona chat is named after the user: Digital You, Digital <firstName>, etc.
         setAgentName(
           isPersonaAgent(a.id)
             ? digitalHomeLabel

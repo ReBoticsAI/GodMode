@@ -2267,9 +2267,8 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
                     >
                       <label className="flex items-center gap-2 text-sm font-medium">
                         <Checkbox
-                          checked={
-                            allOn ? true : someOn ? "indeterminate" : false
-                          }
+                          checked={allOn}
+                          indeterminate={someOn}
                           onCheckedChange={(v) =>
                             toggleProvider(provider, v === true)
                           }

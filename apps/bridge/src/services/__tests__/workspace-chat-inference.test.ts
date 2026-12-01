@@ -16,13 +16,13 @@ import { DEFAULT_SAMPLING, DEFAULT_THINKING } from "../agents/types.js";
 function baseAgent(overrides: Partial<AiAgent>): AiAgent {
   return {
     id: "user-1",
-    name: "Dane",
+    name: "Alex",
     description: null,
     icon: null,
     backend: "local",
     enabled: true,
     isTemplate: false,
-    systemPrompt: "You are Dane.",
+    systemPrompt: "You are Alex.",
     sampling: { ...DEFAULT_SAMPLING },
     thinking: { ...DEFAULT_THINKING },
     toolAllow: null,
@@ -59,7 +59,7 @@ describe("inheritWorkspaceChatInference", () => {
     expect(next.config.apiKeyRef).toBe(GODMODE_AUTO_SECRET_ID);
     expect(next.config.model).toBe(GODMODE_AUTO_MODEL_ID);
     expect(next.config.transport).toBe(GODMODE_AUTO_TRANSPORT);
-    expect(next.systemPrompt).toBe("You are Dane.");
+    expect(next.systemPrompt).toBe("You are Alex.");
     expect(next.id).toBe("user-1");
   });
 
