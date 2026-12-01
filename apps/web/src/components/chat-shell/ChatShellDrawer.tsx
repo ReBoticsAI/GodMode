@@ -217,8 +217,21 @@ export function ChatShellDrawer({ className }: { className?: string }) {
                 section: agentTab.section,
               });
             }
-          } else if (next === "canvas") openCanvasDrawer();
-          else openPageDrawer(pageOccupant);
+          } else if (next === "canvas") {
+            // Seed collaboration state. Chrome-only openCanvasDrawer leaves
+            // no active tab and a nested-looking empty Image canvas.
+            if (collaborationCanvas) {
+              if (collaborationCanvas.tabs.length === 0) {
+                collaborationCanvas.openCanvas();
+              } else if (collaborationCanvas.activeTabId) {
+                collaborationCanvas.focusTab(collaborationCanvas.activeTabId);
+              } else {
+                collaborationCanvas.focusTab(collaborationCanvas.tabs[0]!.id);
+              }
+            } else {
+              openCanvasDrawer();
+            }
+          } else openPageDrawer(pageOccupant);
         }}
         className="flex min-h-0 flex-1 flex-col"
       >

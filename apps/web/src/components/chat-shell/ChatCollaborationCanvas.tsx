@@ -12,7 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/components/ui/toggle-group";
 import {
   Empty,
   EmptyDescription,
@@ -307,24 +310,36 @@ export function ChatCollaborationCanvas({
           />
         </div>
       )}
-      <Tabs
-        value={canvas.kind}
-        onValueChange={(v) => setCanvasKind(v as CollaborationCanvasKind)}
-        className="shrink-0"
+      {/*
+        Kind strip must not nest Base UI Tabs inside the drawer Tabs.
+        Nested Tab triggers register with the parent root, so clicks never
+        change canvas.kind (dogfood P1: stuck on Image after drawer open).
+      */}
+      <ToggleGroup
+        value={[canvas.kind]}
+        onValueChange={(next) => {
+          const value = Array.isArray(next) ? next[0] : next;
+          if (typeof value === "string" && value.length > 0) {
+            setCanvasKind(value as CollaborationCanvasKind);
+          }
+        }}
+        variant="outline"
+        size="sm"
+        spacing={0}
+        className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto overflow-y-hidden rounded-none border-0 px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        aria-label="Canvas kind"
       >
-        <TabsList
-          variant="line"
-          className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto overflow-y-hidden px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        >
-          {KINDS.map((k) => (
-            <TabsTrigger key={k.id} value={k.id} className="text-xs">
-              {k.label}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
+        {KINDS.map((k) => (
+          <ToggleGroupItem key={k.id} value={k.id} className="text-xs">
+            {k.label}
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
       <Separator />
-      <CanvasBody canvas={canvas} />
+      <CanvasBody
+        key={`${canvas.kind}:${canvas.sessionId ?? ""}`}
+        canvas={canvas}
+      />
     </div>
   );
 }

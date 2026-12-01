@@ -223,18 +223,19 @@ export function CollaborationCanvasProvider({
     (kind: CollaborationCanvasKind) => {
       // Stage kinds keep one durable tab each so switching Write ↔ Browser
       // does not destroy the other session. Media kinds still retarget the
-      // active tab (or open a blank one).
+      // active tab (or open a blank one). Always openCanvas when the drawer
+      // showed Canvas without seeding a tab (chrome-only openCanvasDrawer).
       if (isCanvasStageKind(kind)) {
         openCanvas({ kind, title: defaultTitleForCanvasKind(kind) });
         return;
       }
-      if (!activeTabId) {
+      if (!activeTabId || !drawerOpen) {
         openCanvas({ kind });
         return;
       }
       patchActive({ kind });
     },
-    [activeTabId, openCanvas, patchActive]
+    [activeTabId, drawerOpen, openCanvas, patchActive]
   );
 
   const setCanvasTitle = useCallback(
