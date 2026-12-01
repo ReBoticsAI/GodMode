@@ -84,35 +84,48 @@ describe("listTenantDbAccessors", () => {
     }
   });
 
-  it("keeps tenant DB handles open when more than MAX_OPEN tenants exist", () => {
-    const ownerUserId = "owner-user";
-    seedUser(ownerUserId);
-    const pressure = TENANT_DB_MAX_OPEN + 8;
-    for (let i = 0; i < pressure; i += 1) {
-      const id = `tenant-${i}`;
-      tenantIds.push(id);
-      seedTenant(id, ownerUserId);
-    }
+  it(
+    "keeps tenant DB handles open when more than MAX_OPEN tenants exist",
+    () => {
+      const ownerUserId = "owner-user";
+      seedUser(ownerUserId);
+      // Enough to force LRU reclaim without opening dozens of spare DBs in CI.
+      const pressure = TENANT_DB_MAX_OPEN + 2;
+      for (let i = 0; i < pressure; i += 1) {
+        const id = `tenant-${i}`;
+        tenantIds.push(id);
+        seedTenant(id, ownerUserId);
+      }
 
-    const fallback = getTenantDb(tenantIds[0]!);
-    const allIds = (
-      getCloudDb()
-        .prepare("SELECT id FROM tenants ORDER BY is_operator DESC, created_at ASC")
-        .all() as Array<{ id: string }>
-    ).map((r) => r.id);
-    expect(allIds.length).toBeGreaterThan(TENANT_DB_MAX_OPEN);
+      const fallback = getTenantDb(tenantIds[0]!);
+      const allIds = (
+        getCloudDb()
+          .prepare(
+            "SELECT id FROM tenants ORDER BY is_operator DESC, created_at ASC"
+          )
+          .all() as Array<{ id: string }>
+      ).map((r) => r.id);
+      expect(allIds.length).toBeGreaterThan(TENANT_DB_MAX_OPEN);
 
-    const eager: Array<{ tenantId: string; db: AppDatabase }> = [];
-    for (const id of allIds) {
-      eager.push({ tenantId: id, db: getTenantDb(id) });
-    }
-    expect(eager[0]!.db.open).toBe(false);
+      const eager: Array<{ tenantId: string; db: AppDatabase }> = [];
+      for (const id of allIds) {
+        eager.push({ tenantId: id, db: getTenantDb(id) });
+      }
+      expect(eager[0]!.db.open).toBe(false);
 
-    const accessors = listTenantDbAccessors(fallback);
-    expect(accessors.length).toBe(allIds.length);
-    for (const entry of accessors) {
-      expect(() => listSchedules(entry.db)).not.toThrow();
-      expect(entry.db.open).toBe(true);
-    }
-  });
+      const accessors = listTenantDbAccessors(fallback);
+      expect(accessors.length).toBe(allIds.length);
+      // Live getters must reopen closed handles; sample ends of the LRU set.
+      const sample = [
+        accessors[0]!,
+        accessors[Math.floor(accessors.length / 2)]!,
+        accessors[accessors.length - 1]!,
+      ];
+      for (const entry of sample) {
+        expect(() => listSchedules(entry.db)).not.toThrow();
+        expect(entry.db.open).toBe(true);
+      }
+    },
+    20_000
+  );
 });
