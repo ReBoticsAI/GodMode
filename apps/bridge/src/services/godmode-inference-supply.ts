@@ -663,7 +663,7 @@ export function resolveGodModeInferenceSupplyBySecretId(
 }
 
 export function supplySecretIdForProvider(
-  provider: GodModeInferenceProvider
+  provider: GodModeInferenceProvider | string
 ): string {
   switch (provider) {
     case "deepseek":
@@ -690,7 +690,7 @@ export function supplySecretIdForProvider(
 }
 
 export function supplyBaseUrlForProvider(
-  provider: GodModeInferenceProvider
+  provider: GodModeInferenceProvider | string
 ): string {
   switch (provider) {
     case "deepseek":

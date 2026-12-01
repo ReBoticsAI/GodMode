@@ -165,8 +165,8 @@ function skillIdsForAgentSuites(
   agentId: string
 ): string[] {
   const fromSuites = mapMissionSuites(db, agentId)
-    .map((s) => s.skillId)
-    .filter((id): id is string => typeof id === "string" && id.length > 0);
+    .map((s) => String(s.skillId).trim())
+    .filter((id) => id.length > 0);
   if (fromSuites.length > 0) return [...new Set(fromSuites)];
   if (isIntelligenceBenchAgent(agentId)) return [...BENCH_SKILL_IDS];
   return [];

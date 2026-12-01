@@ -119,7 +119,8 @@ export type AutoRouteRequest = {
 
 export type AutoRouteResult = {
   rosterId: string;
-  provider: GodModeInferenceProvider;
+  /** Mirrors RosterEntry: typed supply ids plus catalog/string providers. */
+  provider: GodModeInferenceProvider | string;
   modelId: string;
   transport: string;
   baseUrl: string;

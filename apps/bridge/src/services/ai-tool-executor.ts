@@ -556,9 +556,12 @@ async function executeStaticKernelAlias(
       // Handled in provider/local loops via expandAdvertisedTools. If we land
       // here, expansion was not wired for this backend.
       return {
-        error:
-          "request_tools is only available on Auto turns with mid-turn expand wired.",
-        hint: "Continue in a follow-up message, or use a fuller tool policy.",
+        handled: true,
+        result: {
+          error:
+            "request_tools is only available on Auto turns with mid-turn expand wired.",
+          hint: "Continue in a follow-up message, or use a fuller tool policy.",
+        },
       };
     }
     case "ask_user_choice": {
