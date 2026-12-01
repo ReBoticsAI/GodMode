@@ -2,13 +2,16 @@
 slug: marketplace
 title: "Marketplace"
 section: "Social and extension"
-location: "/marketplace"
+location: "Directory → Marketplace"
 summary: "Install Official/Community packs; sell from Self-Hosted with a Seller seat; real-money commerce on Cloud."
 ---
 # Marketplace
 
 ![marketplace in GodMode](/features/marketplace.png)
 
+
+
+Architecture: `docs/architecture/marketplace.md`. Naming: `docs/NAMING.md`.
 
 Marketplace is how you **connect** specialty packs into GodMode without forking core. On Cloud it supports paid Official items and user-to-user Community listings with real-money commerce. Cloud installs stay on the Official and Community path; arbitrary Local plugin folders are a self-host option, not available on Cloud.
 
@@ -56,8 +59,8 @@ only).
 
 Vault → Marketplace is the connect home for seller Stripe Connect. Marketplace → Sell links there for Connect; ToS Accept, Publish, and My listings stay on Sell. See [[vault]].
 
-## Route
+## Where to open
 
-`/marketplace`
+Directory → **Marketplace** in the unified drawer. Legacy `/marketplace` redirects into the shell.
 
 See [[plugin-pipeline]] and [[git-github-plugins]].

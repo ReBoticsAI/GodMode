@@ -2,6 +2,10 @@
 /**
  * Idempotent demo workspace seed for README screenshots and local exploration.
  *
+ * Chat-first note: prefer capturing the live Directory shell after signup even
+ * if this script still seeds legacy Work/Life departments for older galleries.
+ * Primary hero shots should show Command Center chat-first UI, not Graph chrome.
+ *
  * Prerequisites:
  *   - Bridge running (npm run dev) at BRIDGE_URL
  *   - Fresh signup or existing demo account

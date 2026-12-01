@@ -9,6 +9,9 @@ summary: "Calendar, Tasks, Vault, Canvas, and related personal surfaces are top-
 
 ![personal-tools in GodMode](/features/personal-tools.png)
 
+Architecture: `docs/architecture/directory-structure.md`, `docs/architecture/chat-first-shell.md`. Naming: `docs/NAMING.md`.
+
+
 Personal productivity is one plane for **you** and your twin (Directory → **<firstName>**).
 
 ## Where they live

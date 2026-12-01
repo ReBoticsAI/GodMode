@@ -52,7 +52,7 @@ export interface AgentCliConfig {
   args?: string[];
   cwd?: string;
   timeoutMs?: number;
-  /** Catalog id from cli-harness-catalog (opencode, codex, gemini_cli, …). */
+  /** Catalog id from cli-harness-catalog (opencode, codex, antigravity_cli, …). */
   cliHarnessId?: string;
   /** Model id for harnesses that accept {{model}} (e.g. OpenCode big-pickle). */
   model?: string;

@@ -64,22 +64,20 @@ After LLM setup, enable federation under **Shared → Network** if you plan to s
 
 Full walkthrough: [VERIFICATION.md](./VERIFICATION.md)
 
-## The Graph (first land)
+## Chat-first first land
 
-First land (Local + Cloud) opens **The Graph**: **You** ↔ Intelligence, with Chat bubbles left of the spine and **Hub** on the right fanning independently to **Support**, **Shared**, **Marketplace**, and **Workspaces**. Marketplace shows Official at full depth by default (Community / Local / Installed / Sell collapsed). Expand **Workspaces** for Personal (default full depth) / Project / Family. **Vault** holds secrets and Bank → Wallet. Structure, Knowledge, Automations, and Calendar fan directly off You and each agent. Click **You** for Information (Auth, Cloud, LLM keys) plus Kernel and Coding canvas tabs. Contacts, DMs, and Channels live in the Chat window. Unlock hubs are not on the map (see [SQLITE_UNIVERSE.md](./SQLITE_UNIVERSE.md)).
+First land (Local + Cloud) opens the **chat-first shell**: left **Directory**, center **chat** with Intelligence, right **drawer** (Page / Context / Canvas). See [CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md).
 
-Nodes with open **missions** show an attention dot. Completing a mission awards connection-weighted points once; the global leaderboard lives on GodMode Cloud (see [GRAPH_MISSIONS.md](./GRAPH_MISSIONS.md)).
+Visitors see public Directory rows (Overview, Features, Marketplace, …) and can talk to Intelligence in read-mostly mode. After signup, the personal Directory plane, Digital You, Vault, and Canvas become available.
 
-Click **You** to finish signup / open profile. Target storage is one SQLite file per actor/surface; until migrated, Bridge still uses legacy planes in [multi-tenant-model.md](./multi-tenant-model.md).
-
-Route: `GET /api/graph/projection?focusType=architecture`.
+The 3D Graph chrome is **retired as primary nav**. Graph projection may still exist as an architecture/map API (`GET /api/graph/projection`); do not treat it as first land. Historical notes: [GRAPH_CHROME.md](./GRAPH_CHROME.md), missions: [GRAPH_MISSIONS.md](./GRAPH_MISSIONS.md).
 
 ### First-land journey (acceptance)
 
-1. Land / open GodMode → The Graph (You → Intelligence spine).
-2. Click Intelligence → Information; click Intelligence Chat bubble → Chat.
-3. Expand Workspaces for Personal / Project Agents; explore Vault and owner surfaces.
-4. Click You → finish profile / signup.
+1. Land / open GodMode → chat-first shell (Directory + Intelligence chat).
+2. Complete FirstRunWizard (LLM / Vault Inference).
+3. Optional shell tour: Directory, drawer, Canvas, Digital You, Vault.
+4. Ask Intelligence to grow structure or connect Inference.
 
 ## First-land Intelligence + GodMode Inference
 
@@ -92,11 +90,11 @@ Route: `GET /api/graph/projection?focusType=architecture`.
 
 **Onboarding (Intelligence):** confirm email → Browser Use signs up free providers under **HITL + Auto accept** (prefer Sign in with Google / SSO). Capture site/mail logins once via `ask_user_secure` into Agent Vault; with tool Auto accept the agent reuses them and continues without waiting. Attempt CAPTCHA first; escalate only if stuck. Verify email in Browser with Vaulted mail login. Paste keys into Vault via `ask_user_secure` (`connect:…`). Never echo secrets in transcript. OpenCode Zen is retired; use Console and Go.
 
-Both Autos use **Systems‑1** (EmbeddingGemma 2 on `:8082`) for band, thinking, **toolSet packs**, and rosterFit model pick, with Friend heuristics as the fail-open floor. Auto advertises only the pack’s tools plus `request_tools` (mid-turn expand, capped). Harness profiles apply after the roster model is chosen. Knowledge RAG shares the same embedder. Optional LLM band raise needs `GODMODE_ROUTER_LLM_CLASSIFIER=1`. Admin **Sync roster from catalog** after Probe feeds free models into Auto. Other providers remain Advanced BYOK. Local models stay first-class (pinned GGUF or Auto local supply).
+Both Autos use the **Systems‑1 Prompt Router** (EmbeddingGemma 2 on `:8082`) for band, thinking, **toolSet packs**, and rosterFit model pick, with Friend heuristics as the fail-open floor. Auto advertises only the pack’s tools plus `request_tools` (mid-turn expand, capped). Harness profiles apply after the roster model is chosen. Knowledge RAG shares the same embedder. Optional LLM band raise needs `GODMODE_ROUTER_LLM_CLASSIFIER=1`. Admin **Sync roster from catalog** after Probe feeds free models into Auto. Other providers remain Advanced BYOK. Local models stay first-class (pinned GGUF or Auto local supply). See [NAMING.md](./NAMING.md) and [features/godmode-inference.md](./features/godmode-inference.md).
 
 Platform Admin supply keys never appear as user Vault connections and are never mixed into User Inference · Auto. The free-provider **catalog** is shared; the **API keys** are not.
 
-On Local and Cloud app origins, first visit lands on The Graph. Opening Intelligence seeds a greeting from `POST /api/trial-inference/ensure`.
+On Local and Cloud app origins, first visit lands on the chat-first shell. Opening Intelligence seeds a greeting from `POST /api/trial-inference/ensure`.
 
 Background ensure flow:
 

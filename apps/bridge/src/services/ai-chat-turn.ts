@@ -61,6 +61,11 @@ export type AiChatTurnBody = {
   forceSystemDelta?: string;
   /** Correlation id for bench logs (optional). */
   benchRunId?: string;
+  /**
+   * Bench-only absolute coding workspace. Overrides agent.config.workspace and
+   * CLI cwd for this turn so artifact trials cannot touch the live workspace.
+   */
+  benchWorkspaceRoot?: string;
 };
 
 export type AiChatAuthContext = {
@@ -115,6 +120,7 @@ export type PreparedAiChatTurn = {
   forceHarnessProfileId?: string;
   forceSystemDelta?: string;
   benchRunId?: string;
+  benchWorkspaceRoot?: string;
 };
 
 export type PrepareAiChatTurnResult =

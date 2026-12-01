@@ -9,5 +9,8 @@ summary: "Type / for /help, /clear, and custom commands from Settings."
 
 ![slash-commands in GodMode](/features/slash-commands.png)
 
+Architecture: `docs/architecture/chat-turn-loop.md`. Naming: `docs/NAMING.md`.
+
+
 
 Type `/` in the composer for `/help`, `/clear`, and custom commands from **Settings → Commands**.

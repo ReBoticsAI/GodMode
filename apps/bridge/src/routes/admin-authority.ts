@@ -61,10 +61,43 @@ import {
   listAgentPauseAuthorityEvents,
 } from "../services/authority/agent-pause-authority-admin.js";
 import { listAuthorityAuditEvents } from "../services/authority/authority-audit-admin.js";
+import { getIsolationStatus } from "../services/isolation/status.js";
+import { listUserBoxes } from "../services/isolation/user-box-registry.js";
+import { listOpenJobThrowaways } from "../services/isolation/job-throwaway.js";
 
 export function createAdminAuthorityRouter(): Router {
   const router = Router();
   router.use(attachAuthContext, requireAuth, requirePlatformAdmin);
+
+  router.get("/isolation-status", (_req, res) => {
+    try {
+      res.json(getIsolationStatus());
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+
+  router.get("/isolation-boxes", (_req, res) => {
+    try {
+      res.json({ boxes: listUserBoxes() });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
+
+  router.get("/isolation-jobs", (_req, res) => {
+    try {
+      res.json({ jobs: listOpenJobThrowaways() });
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  });
 
   router.get("/audit-events", (req, res) => {
     try {

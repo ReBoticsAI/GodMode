@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Host build supervisor (#164 / #167 / #170 / #112 Layer 4).
- * Owns Docker socket; Bridge calls POST /v1/build over localhost bearer auth.
- * Never expose this port publicly.
+ * Host build / job supervisor (#164 / #167 / #170 / #112 Layer 4 + #780 throwaways).
+ * Owns Docker socket; Bridge calls POST /v1/build or POST /v1/job over localhost
+ * bearer auth. Never expose this port publicly. Never mount docker.sock into Bridge.
  *
  * Network:
  * - none (default): docker --network none
@@ -14,11 +14,15 @@ import { spawn } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
 import {
+  jobArtifactHostPath,
   normalizeBuildCommand,
   normalizeBuildNet,
+  normalizeJobArgv,
+  normalizeJobKind,
   resolveBuildEgressHosts,
   sanitizeCwdRel,
   sanitizeTenantId,
+  sanitizeUserId,
   tenantWorkspaceHostPath,
 } from "./lib.mjs";
 import { startBuildEgressProxy } from "./egress-proxy.mjs";
@@ -53,9 +57,18 @@ const PER_TENANT_CONCURRENCY = Math.max(
   1,
   Number(process.env.CODING_BUILD_TENANT_CONCURRENCY || "1")
 );
+const JOB_MEMORY = process.env.JOB_THROWAWAY_MEMORY || "1024m";
+const JOB_CPUS = process.env.JOB_THROWAWAY_CPUS || "1";
+const JOB_PIDS = process.env.JOB_THROWAWAY_PIDS || "256";
+const PER_USER_JOB_CONCURRENCY = Math.max(
+  1,
+  Number(process.env.JOB_THROWAWAY_USER_CONCURRENCY || "1")
+);
 
 let globalActive = 0;
 const tenantActive = new Map();
+/** @type {Map<string, number>} */
+const userJobActive = new Map();
 /** @type {{ port: number, allowlist: string[], close: () => Promise<void> } | null} */
 let egressProxy = null;
 /** @type {string | null} */
@@ -101,9 +114,29 @@ function release(tenantId) {
   else tenantActive.set(tenantId, n);
 }
 
+function acquireUserJob(userId) {
+  if (globalActive >= GLOBAL_CONCURRENCY) {
+    return "global concurrency limit";
+  }
+  const n = userJobActive.get(userId) || 0;
+  if (n >= PER_USER_JOB_CONCURRENCY) {
+    return "user job concurrency limit (one throwaway per burst)";
+  }
+  globalActive += 1;
+  userJobActive.set(userId, n + 1);
+  return null;
+}
+
+function releaseUserJob(userId) {
+  globalActive = Math.max(0, globalActive - 1);
+  const n = (userJobActive.get(userId) || 1) - 1;
+  if (n <= 0) userJobActive.delete(userId);
+  else userJobActive.set(userId, n);
+}
+
 function runDocker(opts) {
   return new Promise((resolve) => {
-    const runArgs = buildDockerRunArgs({
+    const baseArgs = buildDockerRunArgs({
       network: opts.network,
       networkName: opts.networkName,
       proxyPort: opts.proxyPort,
@@ -112,6 +145,22 @@ function runDocker(opts) {
       image: IMAGE,
       argv: opts.argv,
     });
+    const resourceArgs = [];
+    if (opts.memory) resourceArgs.push("--memory", String(opts.memory));
+    if (opts.cpus) resourceArgs.push("--cpus", String(opts.cpus));
+    if (opts.pidsLimit) {
+      resourceArgs.push("--pids-limit", String(opts.pidsLimit));
+    }
+    // Insert resource caps before the image token when present.
+    const imageIdx = baseArgs.findIndex((a) => a === IMAGE);
+    const runArgs =
+      imageIdx >= 0
+        ? [
+            ...baseArgs.slice(0, imageIdx),
+            ...resourceArgs,
+            ...baseArgs.slice(imageIdx),
+          ]
+        : [...resourceArgs, ...baseArgs];
     const child = spawn(DOCKER_BIN, ["run", ...runArgs], {
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
@@ -263,6 +312,104 @@ async function handleBuild(body) {
   }
 }
 
+async function handleJob(body) {
+  if (!DATA_DIR) throw new Error("PLATFORM_DATA_DIR is required");
+  if (!TOKEN) throw new Error("CODING_BUILD_SUPERVISOR_TOKEN is required");
+
+  const userId = sanitizeUserId(body.userId);
+  const tenantId =
+    body.tenantId != null && String(body.tenantId).trim()
+      ? sanitizeTenantId(body.tenantId)
+      : null;
+  const kind = normalizeJobKind(body.kind);
+  const argv = normalizeJobArgv(kind, body.argv);
+  const network = normalizeBuildNet(
+    body.network != null ? body.network : "none"
+  );
+  const limits = body.limits && typeof body.limits === "object" ? body.limits : {};
+  const timeoutMs = Math.min(
+    Math.max(Number(limits.timeoutMs ?? DEFAULT_TIMEOUT_MS), 5_000),
+    MAX_TIMEOUT_MS
+  );
+  const memory = limits.memoryMb
+    ? `${Math.max(64, Number(limits.memoryMb))}m`
+    : JOB_MEMORY;
+  const cpus = limits.cpus != null ? String(limits.cpus) : JOB_CPUS;
+  const pidsLimit =
+    limits.pids != null ? String(Math.max(16, Number(limits.pids))) : JOB_PIDS;
+
+  const relRoot = jobArtifactHostPath(DATA_DIR, { userId, tenantId });
+  const bindHost = path.resolve(DATA_DIR, relRoot);
+  if (
+    !bindHost.startsWith(path.resolve(DATA_DIR) + path.sep) &&
+    bindHost !== path.resolve(DATA_DIR)
+  ) {
+    throw new Error("Job artifact path escapes data dir");
+  }
+  fs.mkdirSync(bindHost, { recursive: true });
+  const artifactInRel = sanitizeCwdRel(body.artifactInRel ?? "artifacts/in");
+  const artifactOutRel = sanitizeCwdRel(body.artifactOutRel ?? "artifacts/out");
+  fs.mkdirSync(path.join(bindHost, ...artifactInRel.split("/")), {
+    recursive: true,
+  });
+  fs.mkdirSync(path.join(bindHost, ...artifactOutRel.split("/")), {
+    recursive: true,
+  });
+
+  const busy = acquireUserJob(userId);
+  if (busy) {
+    const err = new Error(busy);
+    err.status = 429;
+    throw err;
+  }
+
+  let proxyPort;
+  let allowlist;
+  let networkName;
+  if (network === "allowlist") {
+    const proxy = await ensureEgressProxy();
+    proxyPort = proxy.port;
+    allowlist = proxy.allowlist;
+    networkName = await ensureEgressNetwork();
+  }
+
+  const started = Date.now();
+  try {
+    const result = await runDocker({
+      bindHost,
+      workdir: "/workspace",
+      argv,
+      timeoutMs,
+      network,
+      proxyPort,
+      networkName,
+      memory,
+      cpus,
+      pidsLimit,
+    });
+    return {
+      ...result,
+      durationMs: Date.now() - started,
+      kind,
+      argv,
+      userId,
+      tenantId,
+      artifactInRel,
+      artifactOutRel,
+      image: IMAGE,
+      network,
+      memory,
+      cpus,
+      pidsLimit,
+      egressNetwork: network === "allowlist" ? networkName : undefined,
+      egressHosts: network === "allowlist" ? allowlist : [],
+      mode: "throwaway",
+    };
+  } finally {
+    releaseUserJob(userId);
+  }
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -300,6 +447,8 @@ const server = http.createServer(async (req, res) => {
         globalLimit: GLOBAL_CONCURRENCY,
         tenantActive: Object.fromEntries(tenantActive),
         tenantLimit: PER_TENANT_CONCURRENCY,
+        userJobActive: Object.fromEntries(userJobActive),
+        userJobLimit: PER_USER_JOB_CONCURRENCY,
       },
     });
     return;
@@ -315,6 +464,26 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const result = await handleBuild(body);
+      json(res, 200, result);
+    } catch (err) {
+      const status = err?.status === 429 ? 429 : 400;
+      json(res, status, {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+  if (
+    req.method === "POST" &&
+    (req.url === "/v1/job" || req.url === "/v1/job/")
+  ) {
+    if (!authOk(req)) {
+      unauthorized(res);
+      return;
+    }
+    try {
+      const body = await readBody(req);
+      const result = await handleJob(body);
       json(res, 200, result);
     } catch (err) {
       const status = err?.status === 429 ? 429 : 400;

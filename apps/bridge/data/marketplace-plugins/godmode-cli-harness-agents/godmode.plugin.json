@@ -1,8 +1,8 @@
 {
   "id": "godmode-cli-harness-agents",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "name": "CLI harness agents",
-  "description": "Directory Agents for OpenCode, Claude Code, Cursor, Codex, and Gemini CLI. Install the CLI binary, Connect Vault or CLI login, then chat. Turns resume the CLI session. Runs on Local Bridge.",
+  "description": "Directory Agents for OpenCode, Claude Code, Cursor, Codex, and Antigravity CLI (agy). Install the CLI binary, Connect Vault or CLI login, then chat. Turns resume the CLI session. Runs on Local Bridge.",
   "engine": "^0.1.0",
   "bridge": {
     "entry": "src/bridge/index.js"
@@ -85,18 +85,18 @@
       },
       {
         "id": "cli-gemini",
-        "name": "Gemini",
-        "description": "Google Gemini CLI coding harness.",
+        "name": "Antigravity",
+        "description": "Google Antigravity CLI coding harness (agy). Replaces the deprecated Gemini CLI consumer path.",
         "icon": "sparkle",
         "backend": "cli",
-        "systemPrompt": "You are Gemini, a GodMode Agent backed by the Gemini CLI harness. GodMode owns this chat thread; the CLI owns tools and model subscription. Follow-up messages resume the same CLI session when possible.",
+        "systemPrompt": "You are Antigravity, a GodMode Agent backed by the Antigravity CLI (agy) harness. GodMode owns this chat thread; the CLI owns tools and model subscription. Follow-up messages resume the same CLI session when possible.",
         "toolAllow": [],
         "parentId": "intelligence",
         "team": "cli-harness",
         "config": {
-          "cliHarnessId": "gemini_cli",
-          "command": "gemini",
-          "args": ["-p", "{{prompt}}"],
+          "cliHarnessId": "antigravity_cli",
+          "command": "agy",
+          "args": ["--print", "{{prompt}}", "--mode=auto"],
           "knowsUser": false,
           "codeAccess": true
         }

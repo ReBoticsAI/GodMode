@@ -40,6 +40,8 @@ export type BenchEvent = {
   score: number;
   ok: boolean;
   latencyMs?: number;
+  /** Stable id for repeated trials of the same pinned candidate. */
+  trialId?: string;
   /** Short operator-facing cause. */
   cause: string;
   error?: string;
@@ -159,6 +161,7 @@ export function appendBenchEvent(
     score: record.score,
     ok: record.ok,
     latencyMs: record.latencyMs,
+    trialId: record.trialId,
     cause: causeFrom(record),
     error: record.error,
     gates: record.gates,

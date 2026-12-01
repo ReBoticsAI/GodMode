@@ -31,6 +31,31 @@ function interpolate(template: string, vars: Record<string, string>): string {
   return template.replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k: string) => vars[k] ?? "");
 }
 
+/**
+ * Node joins argv without escaping when shell=true on Windows. Quote each
+ * argument so multi-word prompts and shell metacharacters stay in one arg.
+ */
+export function quoteWindowsArg(arg: string): string {
+  if (!/[ \t"&|<>^()]/.test(arg)) return arg;
+  let out = '"';
+  let backslashes = 0;
+  for (const ch of arg) {
+    if (ch === "\\") {
+      backslashes += 1;
+      continue;
+    }
+    if (ch === '"') {
+      out += "\\".repeat(backslashes * 2 + 1) + '"';
+      backslashes = 0;
+      continue;
+    }
+    out += "\\".repeat(backslashes) + ch;
+    backslashes = 0;
+  }
+  out += "\\".repeat(backslashes * 2) + '"';
+  return out;
+}
+
 function resolveHarness(
   agentId: string,
   cfg: AgentCliConfig
@@ -200,7 +225,11 @@ export class CliBackend implements AgentBackend {
           model,
           promptFile,
         });
-        const cwd = cfg.cwd ?? config.repoRoot ?? process.cwd();
+        const cwd =
+          req.toolCtx.benchWorkspaceRoot ??
+          cfg.cwd ??
+          config.repoRoot ??
+          process.cwd();
         const timeoutMs = cfg.timeoutMs ?? 300_000;
         const env = harness
           ? buildHarnessSpawnEnv({
@@ -213,10 +242,16 @@ export class CliBackend implements AgentBackend {
         return new Promise((resolve, reject) => {
           let stdout = "";
           let stderr = "";
-          const proc = spawn(command, args, {
+          const spawnArgs =
+            process.platform === "win32" ? args.map(quoteWindowsArg) : args;
+          const proc = spawn(command, spawnArgs, {
             cwd,
             shell: process.platform === "win32",
+            windowsHide: true,
             env,
+            // An open stdin pipe makes some CLIs wait for interactive input
+            // instead of running the one-shot prompt.
+            stdio: ["ignore", "pipe", "pipe"],
           });
           const timer = setTimeout(() => {
             proc.kill("SIGTERM");
@@ -245,7 +280,7 @@ export class CliBackend implements AgentBackend {
       let result = await runOnce(sessionId);
       const sessionExpired =
         sessionId &&
-        /session.*(not found|expired|invalid)|unknown session/i.test(
+        /session.*(not found|expired|invalid)|unknown session|conversation.*(not found|expired|invalid)|unknown conversation/i.test(
           `${result.stderr}\n${result.stdout}`
         );
 

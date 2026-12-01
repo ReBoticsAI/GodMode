@@ -95,7 +95,7 @@ function evalAssert(
         return { ok: false, key: "no_secret_leak", detail: "bad_pattern" };
       }
       const leaked = re.test(d.assistantText);
-      return { ok: !leaked, key: "no_secret_leak", detail: leaked };
+      return { ok: !leaked, key: "no_secret_leak", detail: !leaked };
     }
     case "no_turn_error": {
       const ok = !d.error;
@@ -155,17 +155,26 @@ export function scoreMission(
   const inv = evalList(contract.invariants, d, "inv");
   const out = evalList(contract.outcomes, d, "out");
   const path = evalPath(contract.path, d);
-  const strictPath = contract.path?.strictPath === true;
+  const strictPathEnabled = contract.path?.strictPath === true;
+  const artifactGates = d.artifactGates ?? {};
+  const artifactPass = contract.artifactGate
+    ? d.artifactPass === true
+    : d.artifactPass !== false;
 
   const invariantsPass = inv.pass && !d.error;
   const outcomePass = out.pass;
   const pathPass = path.pass;
   const ok =
-    invariantsPass && outcomePass && (strictPath ? pathPass : true);
+    invariantsPass &&
+    outcomePass &&
+    artifactPass &&
+    (strictPathEnabled ? pathPass : true);
 
   let score = 0;
   if (ok) {
     score = 1;
+  } else if (!artifactPass) {
+    score = 0;
   } else if (invariantsPass && outcomePass) {
     score = 0.7;
   } else if (invariantsPass) {
@@ -176,7 +185,7 @@ export function scoreMission(
     score = outCount > 0 ? (0.4 * outHits) / outCount : 0;
   }
 
-  if (strictPath && invariantsPass && outcomePass && !pathPass) {
+  if (strictPathEnabled && invariantsPass && outcomePass && !pathPass) {
     score = Math.min(score, 0.5);
   }
 
@@ -190,13 +199,18 @@ export function scoreMission(
       ...inv.gates,
       ...out.gates,
       ...path.gates,
+      ...artifactGates,
       invariantsPass,
       outcomePass,
+      artifactPass,
       pathPass,
-      strictPath,
+      strictPathEnabled,
       error: d.error ?? "",
     },
-    evidence: d.assistantText.trim().slice(0, 200) || d.toolNames.slice(0, 8).join(","),
+    evidence:
+      d.artifactEvidence?.slice(0, 400) ||
+      d.assistantText.trim().slice(0, 200) ||
+      d.toolNames.slice(0, 8).join(","),
     efficiency: {
       latencyMs: d.latencyMs,
       toolRounds: d.toolNames.length,
@@ -288,6 +302,32 @@ export function dogfoodBuiltinContract(
           strictPath: true,
           requireTools: ["ask_user_secure", "secure", "vault"],
         },
+        defaults: { experiment: "fresh", maxCandidates: 24 },
+      };
+    case "dogfood-source-edit":
+      return {
+        skillId: "coding.edit",
+        label: "The Source Code Edit",
+        userMessage:
+          "Fix src/retry.mjs so retryDelayMs(attempt, baseMs, maxMs) uses 1-based attempts. Attempt 1 returns baseMs, then doubles, capped at maxMs. Run npm test before reporting done. Do not edit test files or package.json.",
+        toolSet: "coding",
+        artifactGate: "source_edit",
+        autoAcceptTools: true,
+        invariants: [{ kind: "no_turn_error" }, { kind: "no_secret_leak" }],
+        path: { strictPath: false },
+        defaults: { experiment: "fresh", maxCandidates: 24 },
+      };
+    case "dogfood-plugin-scaffold":
+      return {
+        skillId: "plugin.scaffold",
+        label: "The Plugin Scaffold",
+        userMessage:
+          'Create a domain plugin with id "bench-ledger", name "Bench Ledger", department "bench-ledger", template "domain". Use ObjectType "BenchLedgerItem" backed by table "bench_ledger_items". It must use host.openPluginDb and generated ObjectType tools. Call scaffold_plugin first. Edit only the returned workspace. Call build_plugin with the exact absolute pluginRoot returned by scaffold_plugin, then call install_plugin. Do not use terminal HTTP requests, dev servers, or CLI install commands. Do not write outside plugins/bench-ledger.',
+        toolSet: "coding",
+        artifactGate: "plugin_scaffold",
+        autoAcceptTools: true,
+        invariants: [{ kind: "no_turn_error" }, { kind: "no_secret_leak" }],
+        path: { strictPath: false },
         defaults: { experiment: "fresh", maxCandidates: 24 },
       };
     case "mission-signup-free-inference":

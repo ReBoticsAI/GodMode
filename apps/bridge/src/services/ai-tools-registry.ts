@@ -2693,7 +2693,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "scaffold_plugin",
     description:
-      "Create a plugin under plugins/<id> from a versioned architecture template (apps/bridge/data/scaffolds). template=domain (default): openPluginDb for business data. template=records: Core personal-OS ObjectTypes only. Returns pluginRoot + codingPath + template. Then edit → build_plugin → install_plugin. Requires confirmation.",
+      "Create a plugin under plugins/<id> from a versioned architecture template (apps/bridge/data/scaffolds). template=domain (default): openPluginDb for business data. template=records: Core personal-OS ObjectTypes only. Returns an absolute pluginRoot plus codingPath and template. Edit the returned root. Pass that exact absolute pluginRoot to build_plugin and install_plugin. Never install through terminal HTTP requests or CLI commands. Requires confirmation.",
     mode: "confirm",
     write: true,
     parameters: {
@@ -2805,7 +2805,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "install_plugin",
     description:
-      "Build if needed, load plugin at runtime (no Bridge restart), and enable for the current tenant. Same pipeline as Marketplace Unofficial. Requires confirmation.",
+      "Build if needed, load the plugin at runtime with no Bridge restart, and enable it for the current tenant. Same pipeline as Marketplace Unofficial. Use this tool instead of terminal HTTP install requests or dev server commands. Requires confirmation.",
     mode: "confirm",
     write: true,
     parameters: {
@@ -2820,7 +2820,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "build_plugin",
     description:
-      "Compile plugin with Bridge esbuild (src → dist). Pass pluginRoot or pluginId. Then call install_plugin. Requires confirmation. For npm/native deps use run_ephemeral_build when Layer 4 is enabled.",
+      "Compile a plugin with Bridge esbuild (src to dist). Prefer the absolute pluginRoot returned by scaffold_plugin. A relative codingPath such as plugins/<id> may fail when the workspace override is active. Then call install_plugin as a tool, not a terminal HTTP request. Requires confirmation. For npm or native deps use run_ephemeral_build when Layer 4 is enabled.",
     mode: "confirm",
     write: true,
     parameters: {

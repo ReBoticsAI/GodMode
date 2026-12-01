@@ -23,6 +23,7 @@ import {
 import { toast } from "sonner";
 import {
   fetchAdminAutoRouterBench,
+  fetchAdminBenchPreflight,
   fetchUserAutoRouterBench,
   runAdminAutoRouterBench,
   runUserAutoRouterBench,
@@ -113,13 +114,30 @@ const DEFAULT_SUITES = [
     label: "Vault secure",
     skillId: "vault.secure",
   },
+  {
+    id: "dogfood-source-edit",
+    label: "The Source Code Edit",
+    skillId: "coding.edit",
+  },
+  {
+    id: "dogfood-plugin-scaffold",
+    label: "The Plugin Scaffold",
+    skillId: "plugin.scaffold",
+  },
 ] as const;
+
+const ARTIFACT_SUITE_IDS = new Set<string>([
+  "dogfood-source-edit",
+  "dogfood-plugin-scaffold",
+]);
 
 const SKILL_LABELS: Record<string, string> = {
   "trivial.faq": "FAQ",
   "browser.light": "Browser",
   "coding.read": "Coding",
   "vault.secure": "Vault",
+  "coding.edit": "Source edit",
+  "plugin.scaffold": "Plugin scaffold",
 };
 
 type RunSlotStatus = "queued" | "running" | "ok" | "fail";
@@ -135,6 +153,8 @@ type RunSlot = {
   chatId?: string;
   gates?: Record<string, boolean | string | number>;
   evidence?: string;
+  passed?: number;
+  trialTotal?: number;
 };
 
 type EvidenceDetail = {
@@ -278,6 +298,7 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
   const signedIn = Boolean(user?.id);
   const benchAgentId = agentId?.trim() || activeAgentId?.trim() || "intelligence";
   const isIntelligenceAgent = benchAgentId === "intelligence";
+  const isCliBenchAgent = benchAgentId.startsWith("cli-");
   const agentLabel = displayNameForAgent(benchAgentId);
   const [plane, setPlane] = useState<BenchPlane>(() =>
     isAdmin ? "platform" : "user"
@@ -305,6 +326,7 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
   const [savingSelection, setSavingSelection] = useState(false);
   /** Empty / FOCUS_ALL = free baseline. Otherwise pin one suite-fit seat. */
   const [focusRosterId, setFocusRosterId] = useState<string>(FOCUS_ALL);
+  const [trials, setTrials] = useState(5);
 
   const effectivePlane: BenchPlane = isAdmin ? plane : "user";
 
@@ -419,6 +441,28 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
     isAdmin,
     reload,
   ]);
+
+  const runPreflight = useCallback(async () => {
+    if (!signedIn || !isAdmin || busy) return;
+    try {
+      const result = await fetchAdminBenchPreflight();
+      const failed = result.checks.filter((c) => !c.ok);
+      if (failed.length === 0) {
+        const seat = result.recommendedThirdSeat;
+        toast.success("Bench preflight passed", {
+          description: seat
+            ? `Third seat: ${seat.provider}/${seat.modelId} (${seat.remaining == null ? "unmetered" : `${seat.remaining} left`})`
+            : undefined,
+        });
+      } else {
+        toast.error("Bench preflight failed", {
+          description: failed.map((c) => c.name).join(", "),
+        });
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Preflight failed");
+    }
+  }, [signedIn, isAdmin, busy]);
 
   const snapMatchesAgent =
     !bench?.agentId || bench.agentId === benchAgentId;
@@ -833,6 +877,7 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
     const candidate = opts?.candidate ?? "roster";
     const suiteToolSet =
       suites.find((s) => s.id === suiteId)?.toolSet ?? null;
+    const runTrials = ARTIFACT_SUITE_IDS.has(suiteId) ? trials : 1;
     const pinId =
       opts?.rosterId?.trim() ||
       (focusRosterId !== FOCUS_ALL ? focusRosterId : "");
@@ -844,7 +889,7 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
 
     // Load suite-fit free pool for THIS suite (not the prior FAQ/chat focus).
     let roster: AdminBenchRosterRow[] = [];
-    if (candidate !== "auto") {
+    if (candidate !== "auto" && !isCliBenchAgent) {
       try {
         const snap =
           effectivePlane === "platform"
@@ -894,8 +939,16 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
       }
     }
 
-    const initial: RunSlot[] =
-      candidate === "auto"
+    const initial: RunSlot[] = isCliBenchAgent
+      ? [
+          {
+            rosterId: benchAgentId,
+            provider: "opencode",
+            model: "opencode/big-pickle",
+            status: "queued",
+          },
+        ]
+      : candidate === "auto"
         ? [
             {
               rosterId: "auto",
@@ -964,6 +1017,7 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
                 mode: "dogfood",
                 candidate: cand,
                 experiment,
+                trials: runTrials,
                 ...(harnessProfile ? { harnessProfile } : {}),
                 ...(cand === "roster" && entry !== "auto"
                   ? { rosterIds: [entry.id] }
@@ -974,6 +1028,7 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
                 agentId: benchAgentId,
                 candidate: cand,
                 experiment,
+                trials: runTrials,
                 ...(harnessProfile ? { harnessProfile } : {}),
                 ...(cand === "roster" && entry !== "auto"
                   ? { rosterIds: [entry.id] }
@@ -1002,7 +1057,20 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
             (!skillId || r.skillId === skillId)
         );
         const hit = skillRow ?? fromBench;
-        const ok = hit?.ok === true;
+        const trialRows = (
+          Array.isArray(res.records) ? res.records : []
+        ).filter(
+          (r): r is AdminBenchSkillScore =>
+            "skillId" in r &&
+            typeof (r as AdminBenchSkillScore).skillId === "string" &&
+            (r as AdminBenchSkillScore).rosterId === targetRosterId &&
+            (!skillId || (r as AdminBenchSkillScore).skillId === skillId)
+        );
+        const passedTrials = trialRows.filter((r) => r.ok === true).length;
+        const ok =
+          trialRows.length > 0
+            ? trialRows.every((r) => r.ok === true)
+            : hit?.ok === true;
         if (ok) okCount += 1;
         else failCount += 1;
 
@@ -1012,12 +1080,17 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
               ? {
                   ...s,
                   status: ok ? "ok" : "fail",
-                  score: hit?.score,
+                  score:
+                    trialRows.length > 0
+                      ? passedTrials / trialRows.length
+                      : hit?.score,
                   latencyMs: hit?.latencyMs,
                   cause: hit?.error,
                   chatId: hit?.chatId,
                   gates: hit?.gates,
                   evidence: hit?.evidence,
+                  passed: trialRows.length > 0 ? passedTrials : undefined,
+                  trialTotal: trialRows.length > 0 ? trialRows.length : undefined,
                 }
               : s
           )
@@ -1058,7 +1131,18 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
       }
     };
 
-    if (candidate === "auto") {
+    if (isCliBenchAgent) {
+      const slot = initial[0]!;
+      await runOne(
+        {
+          id: slot.rosterId,
+          provider: slot.provider,
+          model: slot.model,
+        },
+        0,
+        "roster"
+      );
+    } else if (candidate === "auto") {
       await runOne("auto", 0, "auto");
     } else {
       for (let i = 0; i < roster.length; i++) {
@@ -1190,6 +1274,28 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
                   ))}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Trials
+                  </span>
+                  <Select
+                    value={String(trials)}
+                    onValueChange={(value) => setTrials(Number(value) || 1)}
+                    disabled={busy}
+                  >
+                    <SelectTrigger
+                      size="sm"
+                      className="h-8 w-20 text-xs"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[1, 3, 5, 10].map((value) => (
+                        <SelectItem key={value} value={String(value)}>
+                          {value}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <Select
                     value={focusRosterId}
                     onValueChange={(id) => {
@@ -1236,7 +1342,9 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
                     variant={
                       activeSuiteId === s.id ? "default" : "outline"
                     }
-                    disabled={busy || freeRoster.length === 0}
+                    disabled={
+                      busy || (!isCliBenchAgent && freeRoster.length === 0)
+                    }
                     onClick={() => void runSuite(s.id, s.label)}
                   >
                     {busy && activeSuiteId === s.id ? (
@@ -1250,7 +1358,7 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
                     {s.label}
                   </Button>
                 ))}
-                {suites[0] ? (
+                {suites[0] && !isCliBenchAgent ? (
                   <Button
                     size="sm"
                     variant="secondary"
@@ -1262,6 +1370,16 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
                     }
                   >
                     Compare Auto
+                  </Button>
+                ) : null}
+                {isAdmin ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => void runPreflight()}
+                  >
+                    Preflight
                   </Button>
                 ) : null}
                 <Button
@@ -1999,6 +2117,9 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
                                 {slot.score != null
                                   ? slot.score.toFixed(2)
                                   : "—"}
+                                {slot.passed != null && slot.trialTotal != null
+                                  ? ` · ${slot.passed}/${slot.trialTotal}`
+                                  : ""}
                                 {slot.latencyMs != null
                                   ? ` · ${(slot.latencyMs / 1000).toFixed(1)}s`
                                   : ""}
@@ -2267,9 +2388,8 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
                     >
                       <label className="flex items-center gap-2 text-sm font-medium">
                         <Checkbox
-                          checked={
-                            allOn ? true : someOn ? "indeterminate" : false
-                          }
+                          checked={allOn}
+                          indeterminate={someOn}
                           onCheckedChange={(v) =>
                             toggleProvider(provider, v === true)
                           }

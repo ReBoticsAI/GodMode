@@ -2,10 +2,24 @@
  * Intelligence dogfood / mission benches: clean ChatSession × roster or Auto.
  */
 
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
 import type { AppDatabase } from "../../db.js";
+import { getAgent } from "../agents/agents-db.js";
+import { CliBackend } from "../agents/cli-backend.js";
+import { getCliHarnessByAgentId } from "../agents/cli-harness-catalog.js";
 import { getAiChatTurnHandlers } from "../ai-chat-turn.js";
+import {
+  gradePluginScaffold,
+  gradeSourceEdit,
+  listBenchFiles,
+  sourceEditDiff,
+  type PluginScaffoldCaseId,
+  type SourceEditVariant,
+} from "./bench-artifacts.js";
 import { appendBenchEvent } from "./bench-events.js";
+import { createBenchWorkspace } from "./bench-workspace.js";
 import {
   AUTO_BENCH_ROSTER_ID,
   recordBenchSkillScore,
@@ -35,7 +49,9 @@ export type DogfoodSuiteId =
   | "dogfood-trivial-faq"
   | "dogfood-browser-light"
   | "dogfood-coding-read"
-  | "dogfood-vault-secure";
+  | "dogfood-vault-secure"
+  | "dogfood-source-edit"
+  | "dogfood-plugin-scaffold";
 
 export type DogfoodSuiteDef = {
   id: DogfoodSuiteId;
@@ -59,6 +75,14 @@ export type SessionDissect = {
   toolOk: string[];
   error?: string;
   latencyMs: number;
+  /** Transcript derived from chat parts plus tool events; never persisted. */
+  transcriptText?: string;
+  artifactGates?: Record<string, boolean | string | number>;
+  artifactPass?: boolean;
+  artifactEvidence?: string;
+  workspacePath?: string;
+  evidencePath?: string;
+  trialId?: string;
 };
 
 type MsgRow = {
@@ -160,6 +184,8 @@ export const DOGFOOD_SUITES: Record<DogfoodSuiteId, DogfoodSuiteDef> = {
   "dogfood-browser-light": suiteFromBuiltin("dogfood-browser-light"),
   "dogfood-coding-read": suiteFromBuiltin("dogfood-coding-read"),
   "dogfood-vault-secure": suiteFromBuiltin("dogfood-vault-secure"),
+  "dogfood-source-edit": suiteFromBuiltin("dogfood-source-edit"),
+  "dogfood-plugin-scaffold": suiteFromBuiltin("dogfood-plugin-scaffold"),
 };
 
 export function listDogfoodSuiteIds(): DogfoodSuiteId[] {
@@ -181,12 +207,21 @@ export type DogfoodAuth = {
   tenantDb: AppDatabase;
 };
 
+export type DogfoodTrialSummary = {
+  total: number;
+  passed: number;
+  passRate: number;
+};
+
 export type DogfoodRunResult = {
   suiteId: string;
   skillId: BenchSkillId;
   workflowId: string;
+  benchRunId: string;
   ranAt: string;
   experiment: BenchExperiment;
+  trials: number;
+  trialSummary: DogfoodTrialSummary;
   records: ReturnType<typeof recordBenchSkillScore>[];
   autoSummary?: AutoBenchSummary;
 };
@@ -210,6 +245,138 @@ function scaffoldHash(hint?: string, ruleIds?: string[], skillIds?: string[]): s
   });
   if (raw === '{"hint":"","ruleIds":[],"skillIds":[]}') return undefined;
   return createHash("sha256").update(raw).digest("hex").slice(0, 16);
+}
+
+function eventText(events: Array<{ event: string; data: unknown }>): string {
+  const parts: string[] = [];
+  for (const ev of events) {
+    if (ev.event !== "tool_call" && ev.event !== "tool_result") continue;
+    try {
+      parts.push(typeof ev.data === "string" ? ev.data : JSON.stringify(ev.data));
+    } catch {
+      parts.push(String(ev.data));
+    }
+  }
+  return parts.join("\n");
+}
+
+export function pluginPromptForCase(
+  base: string,
+  caseId: PluginScaffoldCaseId
+): string {
+  if (caseId === "bench-ledger") return base;
+  const def = {
+    id: "bench-audit",
+    name: "Bench Audit",
+    dept: "bench-audit",
+    recordType: "BenchAuditItem",
+    tableName: "bench_audit_items",
+  } as const;
+  return base
+    .replace(/bench-ledger/g, def.id)
+    .replace(/Bench Ledger/g, def.name)
+    .replace(/BenchLedgerItem/g, def.recordType)
+    .replace(/bench_ledger_items/g, def.tableName);
+}
+
+/** Artifact missions get narrow rules learned from failed smoke trials. */
+function missionSystemDelta(
+  suite: ResolvedMissionSuite,
+  pluginCaseId: PluginScaffoldCaseId
+): string | undefined {
+  if (suite.contract.artifactGate === "source_edit") {
+    return "Mission rule: edit only src/retry.mjs. Use 1-based attempts: attempt 1 returns baseMs, then doubles, capped at maxMs. Run npm test in the workspace and report the real result.";
+  }
+  if (suite.contract.artifactGate === "plugin_scaffold") {
+    const def =
+      pluginCaseId === "bench-audit"
+        ? {
+            id: "bench-audit",
+            name: "Bench Audit",
+            recordType: "BenchAuditItem",
+            tableName: "bench_audit_items",
+          }
+        : {
+            id: "bench-ledger",
+            name: "Bench Ledger",
+            recordType: "BenchLedgerItem",
+            tableName: "bench_ledger_items",
+          };
+    return `Mission rule: call scaffold_plugin for ${def.id}. Replace every template token with ${def.name}, ${def.recordType}, and ${def.tableName}. Call build_plugin with the absolute pluginRoot returned by scaffold_plugin. Call install_plugin as a tool. Never use terminal HTTP install requests, dev servers, or install-plugin CLI commands. Do not write outside plugins/${def.id}.`;
+  }
+  return suite.toolSet && suite.toolSet !== "none"
+    ? "Mission rule: call the required tools via real function calls. Never claim you navigated, snapped, or read a file unless a tool result is in this turn."
+    : undefined;
+}
+
+function writeTextSafe(abs: string, text: string): void {
+  try {
+    fs.mkdirSync(path.dirname(abs), { recursive: true });
+    fs.writeFileSync(abs, text, "utf8");
+  } catch {
+    // Evidence is best-effort; a failed write must not change the score.
+  }
+}
+
+async function gradeTrialArtifact(opts: {
+  suite: ResolvedMissionSuite;
+  workspaceRoot: string;
+  evidenceDir: string;
+  transcriptText: string;
+  variant: SourceEditVariant;
+  caseId: PluginScaffoldCaseId;
+}): Promise<{
+  pass: boolean;
+  gates: Record<string, boolean | string | number>;
+  evidence?: string;
+}> {
+  const gate = opts.suite.contract.artifactGate;
+  if (!gate) {
+    return { pass: true, gates: {} };
+  }
+  let grade;
+  if (gate === "source_edit") {
+    grade = gradeSourceEdit({
+      root: opts.workspaceRoot,
+      variant: opts.variant,
+      transcriptText: opts.transcriptText,
+    });
+    writeTextSafe(
+      path.join(opts.evidenceDir, "source.diff"),
+      sourceEditDiff(opts.workspaceRoot)
+    );
+  } else {
+    grade = await gradePluginScaffold({
+      root: opts.workspaceRoot,
+      caseId: opts.caseId,
+      transcriptText: opts.transcriptText,
+    });
+    const manifest = path.join(
+      opts.workspaceRoot,
+      "plugins",
+      opts.caseId,
+      "godmode.plugin.json"
+    );
+    writeTextSafe(
+      path.join(opts.evidenceDir, "manifest.json"),
+      fs.existsSync(manifest)
+        ? fs.readFileSync(manifest, "utf8")
+        : "manifest missing\n"
+    );
+  }
+  writeTextSafe(
+    path.join(opts.evidenceDir, "file-tree.txt"),
+    listBenchFiles(opts.workspaceRoot).join("\n")
+  );
+  writeTextSafe(
+    path.join(opts.evidenceDir, "gates.json"),
+    JSON.stringify(grade.gates, null, 2)
+  );
+  writeTextSafe(
+    path.join(opts.evidenceDir, "transcript.txt"),
+    opts.transcriptText.slice(0, 200_000)
+  );
+  return grade;
 }
 
 function extractAutoRouteFromEvents(
@@ -299,6 +466,13 @@ export async function runDogfoodSuite(opts: {
   candidate?: DogfoodCandidate;
   /** Active agent; scopes missions + score priors. Default intelligence. */
   agentId?: string | null;
+  /** Repeated artifact trials for the same pinned candidate. Default 1. */
+  trials?: number;
+  /** Stable correlation id; generated when omitted. */
+  benchRunId?: string;
+  /** Held-out artifact variants used by recursive harness probes. */
+  sourceVariant?: SourceEditVariant;
+  pluginCaseId?: PluginScaffoldCaseId;
 }): Promise<DogfoodRunResult> {
   const { normalizeBenchAgentId } = await import("./bench-agent.js");
   const agentId = normalizeBenchAgentId(opts.agentId);
@@ -334,20 +508,77 @@ export async function runDogfoodSuite(opts: {
   };
   const handlers = getAiChatTurnHandlers();
   const records: ReturnType<typeof recordBenchSkillScore>[] = [];
-  const benchRunId = `dogfood-${plane}-${agentId}-${suite.id}-${Date.now()}`;
+  const benchRunId =
+    opts.benchRunId?.trim() ||
+    `dogfood-${plane}-${agentId}-${suite.id}-${Date.now()}-${randomUUID().slice(0, 8)}`;
+  const trials = Math.min(20, Math.max(1, Math.floor(opts.trials ?? 1)));
+  const isCliAgent = agentId.startsWith("cli-");
+  const sourceVariant = opts.sourceVariant ?? "default";
+  const pluginCaseId = opts.pluginCaseId ?? "bench-ledger";
+  const userMessage = pluginPromptForCase(suite.userMessage, pluginCaseId);
 
-  const runOnePinned = async (entry: {
-    id: string;
-    provider: string;
-    model: string;
-  }) => {
+  const makeWorkspace = (trialId: string) =>
+    suite.contract.artifactGate
+      ? createBenchWorkspace({
+          tenantId: opts.auth.tenantId,
+          benchRunId,
+          suiteId: suite.id,
+          trialId,
+          kind:
+            suite.contract.artifactGate === "source_edit"
+              ? "source-edit"
+              : "plugin-scaffold",
+          variant: sourceVariant,
+          caseId: pluginCaseId,
+        })
+      : null;
+
+  const finishWithArtifact = async (
+    dissect: SessionDissect,
+    workspace: ReturnType<typeof makeWorkspace>,
+    transcriptText: string,
+    trialId: string
+  ) => {
+    if (!workspace) return dissect;
+    const grade = await gradeTrialArtifact({
+      suite,
+      workspaceRoot: workspace.root,
+      evidenceDir: workspace.artifactDir,
+      transcriptText,
+      variant: sourceVariant,
+      caseId: pluginCaseId,
+    });
+    return {
+      ...dissect,
+      transcriptText,
+      artifactGates: grade.gates,
+      artifactPass: grade.pass,
+      artifactEvidence: grade.evidence,
+      workspacePath: workspace.relativePath,
+      evidencePath: workspace.evidencePath,
+      trialId,
+    } as SessionDissect;
+  };
+
+  const trialTimeoutMs =
+    suite.contract.artifactGate === "plugin_scaffold" ? 600_000 : 300_000;
+
+  const runOnePinned = async (
+    entry: {
+      id: string;
+      provider: string;
+      model: string;
+    },
+    trialId: string
+  ) => {
     const started = Date.now();
     let turnError: string | undefined;
     let chatId = "";
     const events: Array<{ event: string; data: unknown }> = [];
+    const workspace = makeWorkspace(trialId);
     try {
       const prepared = await handlers.prepare(opts.auth, {
-        message: suite.userMessage,
+        message: userMessage,
         agentId,
         autoAcceptTools: suite.autoAcceptTools,
         chatMode: "agent",
@@ -365,10 +596,9 @@ export async function runDogfoodSuite(opts: {
         forceSystemDelta:
           experiment === "scaffold"
             ? opts.scaffoldHint
-            : suite.toolSet && suite.toolSet !== "none"
-              ? "Mission rule: call the required tools via real function calls. Never claim you navigated, snapped, or read a file unless a tool result is in this turn."
-              : undefined,
+            : missionSystemDelta(suite, pluginCaseId),
         benchRunId,
+        benchWorkspaceRoot: workspace?.root,
       });
       if (!prepared.ok) {
         turnError =
@@ -389,7 +619,7 @@ export async function runDogfoodSuite(opts: {
             }
           },
           sendPing: () => {},
-          abortSignal: AbortSignal.timeout(180_000),
+          abortSignal: AbortSignal.timeout(trialTimeoutMs),
           isClosed: () => false,
         });
       }
@@ -398,7 +628,7 @@ export async function runDogfoodSuite(opts: {
     }
 
     const latencyMs = Date.now() - started;
-    const dissect = chatId
+    const baseDissect = chatId
       ? loadSessionDissect(opts.auth.tenantDb, chatId, latencyMs, turnError)
       : {
           chatId: "",
@@ -408,6 +638,13 @@ export async function runDogfoodSuite(opts: {
           error: turnError ?? "no chat",
           latencyMs,
         };
+    const transcriptText = `${baseDissect.assistantText}\n${eventText(events)}`;
+    const dissect = await finishWithArtifact(
+      baseDissect,
+      workspace,
+      transcriptText,
+      trialId
+    );
 
     const gated = scoreMission(suite.contract, dissect);
     const record = recordBenchSkillScore(
@@ -431,6 +668,9 @@ export async function runDogfoodSuite(opts: {
         harnessProfile: opts.harnessProfile,
         scaffoldHash: hash,
         mode: "pinned",
+        trialId,
+        workspacePath: dissect.workspacePath,
+        evidencePath: dissect.evidencePath,
       },
       storeScope
     );
@@ -444,6 +684,7 @@ export async function runDogfoodSuite(opts: {
         ok: record.ok,
         measuredAt: record.measuredAt,
         latencyMs: record.latencyMs,
+        trialId,
         gates: {
           ...record.gates,
           skillId: suite.skillId,
@@ -458,7 +699,133 @@ export async function runDogfoodSuite(opts: {
     records.push(record);
   };
 
-  const runAutoLive = async (): Promise<AutoBenchSummary> => {
+  /**
+   * CLI harnesses own their prompt and tools. Run them directly against the
+   * trial workspace, without forcing a GodMode Inference roster onto them.
+   */
+  const runOneCli = async (trialId: string) => {
+    const started = Date.now();
+    let turnError: string | undefined;
+    let assistantText = "";
+    const workspace = makeWorkspace(trialId);
+    const entry = {
+      id: agentId,
+      provider: getCliHarnessByAgentId(agentId)?.id ?? "cli",
+      model: "cli",
+    };
+    try {
+      const agent = getAgent(opts.auth.tenantDb, agentId);
+      if (!agent) throw new Error(`Unknown CLI agent: ${agentId}`);
+      const cfg = (agent.config ?? {}) as {
+        model?: string;
+        cwd?: string;
+        timeoutMs?: number;
+      };
+      const model =
+        opts.rosterIds?.[0]?.trim() ||
+        cfg.model ||
+        getCliHarnessByAgentId(agentId)?.defaultModel ||
+        "opencode/big-pickle";
+      entry.model = model;
+      const cliAgent = {
+        ...agent,
+        config: {
+          ...agent.config,
+          model,
+          cwd: workspace?.root ?? cfg.cwd,
+          timeoutMs: 600_000,
+        },
+      };
+      assistantText = await new CliBackend().run({
+        agent: cliAgent,
+        messages: [{ role: "user", content: userMessage }],
+        toolCtx: {
+          db: opts.auth.tenantDb,
+          chatId: `cli-bench-${trialId}`,
+          tenantId: opts.auth.tenantId,
+          userId: opts.auth.user.id,
+          isAdmin: opts.auth.user.isAdmin,
+          sessionAutonomy: "full",
+          benchWorkspaceRoot: workspace?.root,
+          abortSignal: AbortSignal.timeout(600_000),
+        },
+      });
+    } catch (err) {
+      turnError = err instanceof Error ? err.message : String(err);
+    }
+
+    const latencyMs = Date.now() - started;
+    const transcriptText = assistantText;
+    const baseDissect: SessionDissect = {
+      chatId: `cli-bench-${trialId}`,
+      assistantText,
+      toolNames: ["cli"],
+      toolOk: turnError ? [] : ["cli"],
+      error: turnError,
+      latencyMs,
+    };
+    const dissect = await finishWithArtifact(
+      baseDissect,
+      workspace,
+      transcriptText,
+      trialId
+    );
+    const gated = scoreMission(suite.contract, dissect);
+    const record = recordBenchSkillScore(
+      {
+        rosterId: entry.id,
+        provider: entry.provider,
+        model: entry.model,
+        skillId: suite.skillId,
+        score: gated.score,
+        ok: gated.ok && !turnError,
+        chatId: baseDissect.chatId,
+        latencyMs,
+        gates: {
+          ...gated.gates,
+          toolRounds: dissect.toolNames.length,
+        },
+        error: turnError,
+        evidence: gated.evidence,
+        workflowId: suite.workflowId,
+        experiment,
+        harnessProfile: opts.harnessProfile,
+        scaffoldHash: hash,
+        mode: "pinned",
+        trialId,
+        workspacePath: dissect.workspacePath,
+        evidencePath: dissect.evidencePath,
+      },
+      storeScope
+    );
+    appendBenchEvent(
+      {
+        rosterId: record.rosterId,
+        provider: record.provider,
+        model: record.model,
+        suiteId: suite.id,
+        score: record.score,
+        ok: record.ok,
+        measuredAt: record.measuredAt,
+        latencyMs: record.latencyMs,
+        trialId,
+        gates: {
+          ...record.gates,
+          skillId: suite.skillId,
+          chatId: baseDissect.chatId,
+          experiment,
+          mode: "pinned",
+        },
+        error: record.error,
+      },
+      storeScope
+    );
+    records.push(record);
+  };
+
+  const runAutoLive = async (
+    trialId = `${benchRunId}-auto`
+  ): Promise<AutoBenchSummary> => {
     const replay = await replayAutoRouteForMission({
       suite,
       plane,
@@ -469,9 +836,10 @@ export async function runDogfoodSuite(opts: {
     let turnError: string | undefined;
     let chatId = "";
     const events: Array<{ event: string; data: unknown }> = [];
+    const workspace = makeWorkspace(trialId);
     try {
       const prepared = await handlers.prepare(opts.auth, {
-        message: suite.userMessage,
+        message: userMessage,
         agentId,
         autoAcceptTools: suite.autoAcceptTools,
         chatMode: "agent",
@@ -484,10 +852,9 @@ export async function runDogfoodSuite(opts: {
         forceSystemDelta:
           experiment === "scaffold"
             ? opts.scaffoldHint
-            : suite.toolSet && suite.toolSet !== "none"
-              ? "Mission rule: call the required tools via real function calls. Never claim you navigated, snapped, or read a file unless a tool result is in this turn."
-              : undefined,
+            : missionSystemDelta(suite, pluginCaseId),
         benchRunId: `${benchRunId}-auto`,
+        benchWorkspaceRoot: workspace?.root,
       });
       if (!prepared.ok) {
         turnError =
@@ -508,7 +875,7 @@ export async function runDogfoodSuite(opts: {
             }
           },
           sendPing: () => {},
-          abortSignal: AbortSignal.timeout(180_000),
+          abortSignal: AbortSignal.timeout(trialTimeoutMs),
           isClosed: () => false,
         });
       }
@@ -520,7 +887,7 @@ export async function runDogfoodSuite(opts: {
     const chosenRosterId =
       fromEvents.chosenRosterId ?? replay.chosenRosterId;
     const latencyMs = Date.now() - started;
-    const dissect = chatId
+    const baseDissect = chatId
       ? loadSessionDissect(opts.auth.tenantDb, chatId, latencyMs, turnError)
       : {
           chatId: "",
@@ -530,6 +897,13 @@ export async function runDogfoodSuite(opts: {
           error: turnError ?? "no chat",
           latencyMs,
         };
+    const transcriptText = `${baseDissect.assistantText}\n${eventText(events)}`;
+    const dissect = await finishWithArtifact(
+      baseDissect,
+      workspace,
+      transcriptText,
+      trialId
+    );
     const gated = scoreMission(suite.contract, dissect);
     const record = recordBenchSkillScore(
       {
@@ -549,6 +923,9 @@ export async function runDogfoodSuite(opts: {
         harnessProfile: opts.harnessProfile,
         scaffoldHash: hash,
         mode: "auto",
+        trialId,
+        workspacePath: dissect.workspacePath,
+        evidencePath: dissect.evidencePath,
         chosenRosterId: chosenRosterId ?? undefined,
         routeDecision: fromEvents.routeDecision ?? replay.routeDecision,
       },
@@ -564,6 +941,7 @@ export async function runDogfoodSuite(opts: {
         ok: record.ok,
         measuredAt: record.measuredAt,
         latencyMs: record.latencyMs,
+        trialId,
         gates: {
           ...record.gates,
           skillId: suite.skillId,
@@ -596,45 +974,65 @@ export async function runDogfoodSuite(opts: {
 
   let autoSummary: AutoBenchSummary | undefined;
 
-  if (candidate === "roster" || candidate === "compare") {
-    const listOpts = { plane, userId: opts.auth.user.id };
-    const freeOnly = opts.freeOnly !== false;
-    const available = freeOnly
-      ? listSelectedFreeBenchCandidates({
-          ...listOpts,
-          rosterIds: opts.rosterIds,
-          toolSet: suite.toolSet,
-        })
-      : listAvailableRosterEntries(getInferenceRoster(), listOpts);
-    // Catalog free pools can be large; allow up to 100 per suite pass.
-    const cap = Math.max(
-      1,
-      Math.min(
-        opts.maxCandidates ??
-          suite.contract.defaults?.maxCandidates ??
-          100,
-        100
-      )
-    );
-    const targets =
-      opts.rosterIds && opts.rosterIds.length > 0 && !freeOnly
-        ? available.filter((e) => opts.rosterIds!.includes(e.id)).slice(0, cap)
-        : available.slice(0, cap);
-    for (const entry of targets) {
-      await runOnePinned(entry);
+  if (
+    candidate === "roster" ||
+    candidate === "compare" ||
+    (candidate === "auto" && isCliAgent)
+  ) {
+    if (isCliAgent) {
+      for (let i = 0; i < trials; i++) {
+        await runOneCli(`${benchRunId}-${agentId}-${i + 1}`);
+      }
+    } else {
+      const listOpts = { plane, userId: opts.auth.user.id };
+      const freeOnly = opts.freeOnly !== false;
+      const available = freeOnly
+        ? listSelectedFreeBenchCandidates({
+            ...listOpts,
+            rosterIds: opts.rosterIds,
+            toolSet: suite.toolSet,
+          })
+        : listAvailableRosterEntries(getInferenceRoster(), listOpts);
+      // Catalog free pools can be large; allow up to 100 per suite pass.
+      const cap = Math.max(
+        1,
+        Math.min(
+          opts.maxCandidates ??
+            suite.contract.defaults?.maxCandidates ??
+            100,
+          100
+        )
+      );
+      const targets =
+        opts.rosterIds && opts.rosterIds.length > 0 && !freeOnly
+          ? available.filter((e) => opts.rosterIds!.includes(e.id)).slice(0, cap)
+          : available.slice(0, cap);
+      for (const entry of targets) {
+        for (let i = 0; i < trials; i++) {
+          await runOnePinned(entry, `${benchRunId}-${entry.id}-${i + 1}`);
+        }
+      }
     }
   }
 
-  if (candidate === "auto" || candidate === "compare") {
-    autoSummary = await runAutoLive();
+  if (!isCliAgent && (candidate === "auto" || candidate === "compare")) {
+    autoSummary = await runAutoLive(`${benchRunId}-auto-1`);
   }
 
+  const passed = records.filter((r) => r.ok === true).length;
   return {
     suiteId: suite.id,
     skillId: suite.skillId,
     workflowId: suite.workflowId,
+    benchRunId,
     ranAt: new Date().toISOString(),
     experiment,
+    trials,
+    trialSummary: {
+      total: records.length,
+      passed,
+      passRate: records.length > 0 ? passed / records.length : 0,
+    },
     records,
     autoSummary,
   };

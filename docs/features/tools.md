@@ -2,12 +2,15 @@
 slug: tools
 title: "Tools"
 section: "Knowledge and memory"
-location: "Chat → Knowledge → Tools"
+location: "Directory → agent drawer → Context → Tools"
 summary: "Platform tools allowlisted for the active agent."
 ---
 # Tools
 
 ![tools in GodMode](/features/tools.png)
+
+Architecture: `docs/architecture/metadata-kernel.md`, `docs/architecture/agent-system.md`. Naming: `docs/NAMING.md`.
+
 
 
 The Tools tab shows platform tools allowlisted for the active agent. Pipeline and policy decide what each agent may call.

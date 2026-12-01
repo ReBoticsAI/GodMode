@@ -57,15 +57,14 @@ export function buildForcedAutoRoute(
       : entry.band === "trivial"
         ? 512
         : 2048;
+  const provider = entry.provider as GodModeInferenceProvider;
   return {
     rosterId: entry.id,
-    provider: entry.provider,
+    provider,
     modelId: entry.model,
-    transport: entry.provider,
-    baseUrl: supplyBaseUrlForProvider(
-      entry.provider as GodModeInferenceProvider
-    ),
-    apiKeyRef: supplySecretIdForProvider(entry.provider),
+    transport: provider,
+    baseUrl: supplyBaseUrlForProvider(provider),
+    apiKeyRef: supplySecretIdForProvider(provider),
     userVaultSupply: userPlane,
     plane: userPlane ? "user" : "platform",
     band: entry.band,

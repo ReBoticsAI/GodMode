@@ -1,4 +1,13 @@
+---
+slug: computer-use
+title: "Computer Use"
+section: "Productivity"
+location: "Directory → Canvas → Computer"
+summary: "Agent-owned Linux desktop sandbox with human take-over via noVNC."
+---
 # Computer Use
+
+Architecture: `docs/architecture/computer-stage.md`. Naming: `docs/NAMING.md`.
 
 Agent-owned Linux desktop sandbox with human take-over via noVNC. Shown in chat-first **Canvas → Computer**.
 

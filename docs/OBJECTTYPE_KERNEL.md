@@ -1,3 +1,5 @@
+> **Nav note:** Chat-first Directory is primary UX. Metadata Kernel (ObjectType) is the durable contract layer; Graph chrome is not first land ([CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md), [NAMING.md](./NAMING.md)).
+
 # ObjectType Kernel
 
 The ObjectType kernel is GodMode's contract layer between authenticated consumers

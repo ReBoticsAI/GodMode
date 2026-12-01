@@ -48,11 +48,15 @@ export type WorkflowBenchPath = {
   forbidTools?: string[];
 };
 
+export type BenchArtifactGate = "source_edit" | "plugin_scaffold";
+
 export type WorkflowBenchContract = {
   skillId: BenchSkillId | string;
   label?: string;
   userMessage: string;
   toolSet: ToolSet | string;
+  /** Artifact-backed missions require post-turn workspace grading. */
+  artifactGate?: BenchArtifactGate;
   autoAcceptTools?: boolean;
   invariants?: WorkflowBenchAssert[];
   outcomes?: WorkflowBenchAssert[];
@@ -86,6 +90,11 @@ export function parseWorkflowBenchContract(
     label: typeof raw.label === "string" ? raw.label : undefined,
     userMessage: String(raw.userMessage).trim(),
     toolSet: String(raw.toolSet).trim() as ToolSet,
+    artifactGate:
+      raw.artifactGate === "source_edit" ||
+      raw.artifactGate === "plugin_scaffold"
+        ? raw.artifactGate
+        : undefined,
     autoAcceptTools: raw.autoAcceptTools !== false,
     invariants: Array.isArray(raw.invariants)
       ? (raw.invariants as WorkflowBenchAssert[])

@@ -12,6 +12,7 @@ import { useIntelligence } from "@/lib/intelligence-context";
 import { resourceLabelForId } from "@/lib/public-resources";
 import {
   personalAgentDrawerSection,
+  isShellStructurePage,
   shellResourceLabel,
   shellResourceTarget,
 } from "@/lib/shell-resources";
@@ -36,6 +37,7 @@ import {
   openDashboardShellSurface,
 } from "./ChatShellSurfaceHost";
 import { DashboardPanel } from "./DashboardPanel";
+import { ShellStructurePage } from "./ShellStructurePage";
 import { useOptionalCollaborationCanvas } from "./collaboration-canvas-context";
 
 const AgentDrawerPanel = lazy(() =>
@@ -57,6 +59,8 @@ function occupantTitle(occupant: ShellDrawerOccupant | null): string {
       return "Dashboard";
     case "app":
       return occupant.app.surface.authLabel;
+    case "structure":
+      return occupant.label?.trim() || "Page";
     case "public-resource":
       return resourceLabelForId(occupant.resourceId);
   }
@@ -142,7 +146,16 @@ export function ChatShellDrawer({ className }: { className?: string }) {
       return;
     }
     const target = shellResourceTarget(node);
-    if (!target) return;
+    if (!target) {
+      if (isShellStructurePage(node)) {
+        openPageDrawer({
+          kind: "structure",
+          nodeId: node.id,
+          label: shellResourceLabel(node, homeLabel),
+        });
+      }
+      return;
+    }
     if (homeAgentId) {
       const section = personalAgentDrawerSection(node);
       if (section) {
@@ -272,6 +285,9 @@ export function ChatShellDrawer({ className }: { className?: string }) {
                 onOpenResource={openPublicResourceDrawer}
               />
             </div>
+          ) : null}
+          {pageOccupant.kind === "structure" ? (
+            <ShellStructurePage nodeId={pageOccupant.nodeId} />
           ) : null}
         </TabsContent>
         {!isVisitor ? (

@@ -8,15 +8,15 @@ const require = createRequire(import.meta.url);
 export const WELCOME_WIKI_BODY = [
   "# Welcome to GodMode",
   "",
-  "You start with **Intelligence** (the nervous system: grow GodMode from chat) and **Digital You** (your twin). Your workspace has **no anatomy yet**. That is intentional.",
+  "**GodMode is the Command Center where you Create, Edit, Organize, Connect, Monitor, Execute, Validate and Govern yourself, your people and your agents.**",
   "",
-  "Ask Intelligence in chat to grow your first department, agent or pages. It can do this with tools, not just instructions. You can also open **Structure** later to rearrange the tree by hand.",
+  "You start with **Intelligence** (grows GodMode from chat) and **Digital You** (your twin). The Directory is empty of domain work on purpose.",
   "",
-  "Use the sidebar for Calendar, Tasks, Wiki and Vault. Browse **Marketplace** to install packs others have published, or **Shared** when someone grants you access.",
+  "Ask Intelligence in chat to grow your first department, agent, or pages. Open the left **Directory** for Calendar, Tasks, Wiki, Vault, and Marketplace. Use the right **drawer** for Page, Context, and Canvas (Write / Browser / Computer).",
   "",
-  "Read more in the wiki: [[godmode-overview]], [[workspace-structure]], [[agents]], [[shared-and-marketplace]], [[personal-tools]].",
+  "Read more: [[godmode-overview]], [[workspace-structure]], [[digital-you]], [[agents]], [[shared-and-marketplace]], [[personal-tools]], [[recursive-self-improvement]].",
   "",
-  "Add API keys in **Vault → Inference**, then set Intelligence to use a cloud provider in **Agents → Pipeline → Backend**.",
+  "Add API keys in **Vault → Inference**, then use **GodMode Inference · Auto** or **User Inference · Auto** once Vault is ready.",
 ].join("\n");
 
 /** Idempotent: ensure the onboarding welcome page exists for a tenant (Workspace DB). */

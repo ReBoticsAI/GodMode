@@ -93,21 +93,19 @@ function ShellHeader() {
         <ModeToggle size="icon" />
         {!isVisitor ? <NotificationBellButton /> : null}
         <ChatAccountMenu />
-        {!isVisitor ? (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={
-              drawerOpen ? "Close right sidebar" : "Open right sidebar"
-            }
-            aria-expanded={drawerOpen}
-            aria-pressed={drawerOpen}
-            onClick={toggleDrawer}
-          >
-            <PanelRightIcon />
-          </Button>
-        ) : null}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={
+            drawerOpen ? "Close right sidebar" : "Open right sidebar"
+          }
+          aria-expanded={drawerOpen}
+          aria-pressed={drawerOpen}
+          onClick={toggleDrawer}
+        >
+          <PanelRightIcon />
+        </Button>
       </div>
     </header>
   );

@@ -2,12 +2,15 @@
 slug: rules
 title: "Rules"
 section: "Knowledge and memory"
-location: "Chat → Knowledge → Rules"
+location: "Directory → agent drawer → Context → Rules"
 summary: "Behavior constraints attached to the active agent."
 ---
 # Rules
 
 ![rules in GodMode](/features/rules.png)
+
+Architecture: `docs/architecture/agent-system.md`, `docs/architecture/memory-rag.md`. Naming: `docs/NAMING.md`.
+
 
 
 Rules are behavior constraints attached to the active agent. They shape how the agent responds and which actions it prefers.

@@ -1,3 +1,5 @@
+> **Nav note:** Chat-first Directory is primary UX. Graph is map/API, not first land ([CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md)).
+
 # Data and compute isolation ladder
 
 Design note for [#777](https://github.com/ReBoticsAI/GodMode/issues/777): the
@@ -28,18 +30,19 @@ Product default: **shared VPS fleet** with a **per-user runtime box** as the
 Cloud isolation unit. A whole dedicated VPS per customer is a later billing SKU
 (Phase 5), not the baseline Cloud claim.
 
-## The Graph is the map
+## Topology map (not primary nav)
 
-**The Graph** is the user-facing architecture of a GodMode instance: **You**,
-**Intelligence**, **Hub** (Bridge), Workspaces, Agents, Vaults, owner surfaces, and Chat.
-It is the control-surface metaphor for what exists and how windows open
-([SQLITE_UNIVERSE.md](SQLITE_UNIVERSE.md), [OBJECTTYPE_KERNEL.md](OBJECTTYPE_KERNEL.md)).
+**Chat-first Directory** is primary UX. When present, **the Graph** is an optional
+architecture map of a GodMode instance: **You**, **Intelligence**, **Hub** (Bridge),
+Workspaces, Agents, Vaults, and Chat
+([SQLITE_UNIVERSE.md](SQLITE_UNIVERSE.md), [OBJECTTYPE_KERNEL.md](OBJECTTYPE_KERNEL.md),
+[CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md)).
 
-Isolation does **not** replace that map. It wraps and feeds it:
+Isolation does **not** replace that map. It wraps and feeds the instance:
 
 | Layer | Role |
 |-------|------|
-| **Graph** | Topology users own and navigate (product architecture) |
+| **Chat-first shell / Graph map** | Product UX + optional topology (not Graph-as-nav) |
 | **SQLite universe + Data Router** | Storage execution: which shard files open; digests to UI/agents |
 | **Per-user runtime box (#781)** | Hard compute boundary around that whole instance |
 | **Disposable job (#780)** | One throwaway burst inside the box |

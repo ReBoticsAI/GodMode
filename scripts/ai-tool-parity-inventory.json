@@ -6,6 +6,10 @@
       "class": "infra_coding",
       "rationale": "Coding-stage multi-hunk file edit; not an ObjectType domain mutation."
     },
+    "bench_run_suite": {
+      "class": "protocol_exception",
+      "rationale": "Inference quality bench run shared by the Intelligence UI and agents; ephemeral harness telemetry in platform_meta, not an ObjectType domain mutation."
+    },
     "build_plugin": {
       "class": "infra_coding",
       "rationale": "In-process plugin esbuild; authoring infra, not a kernel Record action."
@@ -53,6 +57,30 @@
     "coding_worktree_promote": {
       "class": "infra_coding",
       "rationale": "Tenant coding worktree promote; Layer 2 infra."
+    },
+    "computer_click": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use desktop click on an agent-owned session; session protocol, not an ObjectType mutation."
+    },
+    "computer_key": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use desktop key press on an agent-owned session; session protocol, not an ObjectType mutation."
+    },
+    "computer_scroll": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use desktop scroll on an agent-owned session; session protocol, not an ObjectType mutation."
+    },
+    "computer_session_close": {
+      "class": "protocol_exception",
+      "rationale": "Close Computer Use desktop session; session lifecycle protocol."
+    },
+    "computer_session_create": {
+      "class": "protocol_exception",
+      "rationale": "Start Computer Use desktop session; session lifecycle protocol."
+    },
+    "computer_type": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use desktop typing on an agent-owned session; session protocol, not an ObjectType mutation."
     },
     "create_conversation": {
       "class": "kernel_generated",
@@ -145,6 +173,10 @@
     "promote_support_to_card": {
       "class": "kernel_generated",
       "rationale": "Cutover alias to SupportTicket.promote_to_card (shared support-to-kanban service)."
+    },
+    "record_bench_score": {
+      "class": "protocol_exception",
+      "rationale": "Inference bench score write shared by the Intelligence UI and agents; ephemeral platform_meta telemetry, not an ObjectType domain mutation."
     },
     "refresh_holdings": {
       "class": "kernel_generated",

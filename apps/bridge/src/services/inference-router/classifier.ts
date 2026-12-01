@@ -1,6 +1,7 @@
 import {
   resolveGodModeInferenceSupplyKey,
   supplyBaseUrlForProvider,
+  type GodModeInferenceProvider,
 } from "../godmode-inference-supply.js";
 import { resolveUserVaultSupplyKey } from "../user-inference-supply.js";
 import {
@@ -96,7 +97,9 @@ export async function classifyComplexity(
       : resolveGodModeInferenceSupplyKey(entry.provider);
   if (!apiKey) return heuristic;
 
-  const baseUrl = supplyBaseUrlForProvider(entry.provider).replace(/\/$/, "");
+  const baseUrl = supplyBaseUrlForProvider(
+    entry.provider as GodModeInferenceProvider
+  ).replace(/\/$/, "");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CLASSIFIER_TIMEOUT_MS);
   try {

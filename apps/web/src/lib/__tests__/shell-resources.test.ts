@@ -273,11 +273,10 @@ describe("owner-derived shell resources", () => {
     expect(groups.map((g) => g.title)).toEqual([
       "Dane",
       "Platform",
-      "Marketplace",
+      "Plugins",
       "People",
       "Agents",
-      "Cloud Chat",
-      "Local Chat",
+      "Chat",
     ]);
     expect(groups.map((g) => g.key)).toEqual([
       "person",
@@ -286,26 +285,26 @@ describe("owner-derived shell resources", () => {
       "people",
       "agents",
       "cloud",
-      "install",
     ]);
     expect(groups[0].nodes.map((n) => n.label)).toEqual([
       "Dashboard",
-      "Digital You",
-      "Tasks",
       "Calendar",
+      "Tasks",
+      "Contacts",
       "Vault",
       "Canvas",
-      "Contacts",
+      "Digital You",
     ]);
     expect(groups[1].nodes.map((n) => n.label)).toEqual([
       "Intelligence",
       "Wiki",
-      "Records",
-      "Shared",
       "Settings",
     ]);
-    expect(groups[1].nodes[0]?.children).toEqual([]);
-    expect(groups[2].title).toBe("Marketplace");
+    expect(groups[1].nodes[2]?.children.map((n) => n.label)).toEqual([
+      "Records",
+      "Shared",
+    ]);
+    expect(groups[2].title).toBe("Plugins");
     expect(groups[2].ownerId).toBe("marketplace");
   });
 
@@ -566,11 +565,10 @@ describe("owner-derived shell resources", () => {
       "Admin",
       "Dane",
       "Platform",
-      "Marketplace",
+      "Plugins",
       "People",
       "Agents",
-      "Cloud Chat",
-      "Local Chat",
+      "Chat",
     ]);
   });
 

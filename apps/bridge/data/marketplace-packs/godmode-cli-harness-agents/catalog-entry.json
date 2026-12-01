@@ -3,10 +3,10 @@
   "kind": "bundle",
   "installType": "clone",
   "title": "CLI harness agents",
-  "description": "Directory Agents for OpenCode, Claude Code, Cursor, Codex, and Gemini. Free. Install the CLI on your Local Bridge, Connect Vault or CLI login, then chat with multi-turn session resume.",
-  "version": "0.1.0",
+  "description": "Directory Agents for OpenCode, Claude Code, Cursor, Codex, and Antigravity (agy). Free. Install the CLI on your Local Bridge, Connect Vault or CLI login, then chat with multi-turn session resume.",
+  "version": "0.1.1",
   "author": "ReBotics AI",
-  "tags": ["agents", "cli", "coding", "opencode", "claude", "cursor"],
+  "tags": ["agents", "cli", "coding", "opencode", "claude", "cursor", "antigravity"],
   "bundlePath": "packs/godmode-cli-harness-agents/bundle.json",
   "priceCents": 0
 }

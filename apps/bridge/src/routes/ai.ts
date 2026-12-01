@@ -5,6 +5,7 @@ import {
   setOpencodeConsoleModelCache,
 } from "../services/opencode-console-platform.js";
 import type { EventEmitter } from "node:events";
+import path from "node:path";
 import { config } from "../config.js";
 import { requireEditorForMutation, getReqTenantDb } from "../services/auth/middleware.js";
 import {
@@ -21,6 +22,7 @@ import {
   isAgentPauseAuthorityError,
 } from "../services/authority/agent-pause-authority.js";
 import type { AppDatabase } from "../db.js";
+import { isBenchWorkspaceRoot } from "../services/inference-router/bench-workspace.js";
 import type { LlmManager } from "../services/llm-manager.js";
 import { AI_CHAT_COMMANDS } from "../services/ai-commands-registry.js";
 import {
@@ -1806,6 +1808,7 @@ export function createAiRouter(
       forceHarnessProfileId: rawForceHarnessProfileId,
       forceSystemDelta: rawForceSystemDelta,
       benchRunId: rawBenchRunId,
+      benchWorkspaceRoot: rawBenchWorkspaceRoot,
     } = body as {
       chatId?: string;
       message: string;
@@ -1827,6 +1830,7 @@ export function createAiRouter(
       forceHarnessProfileId?: string;
       forceSystemDelta?: string;
       benchRunId?: string;
+      benchWorkspaceRoot?: string;
     };
 
     const forceRosterId =
@@ -1864,6 +1868,21 @@ export function createAiRouter(
       typeof rawBenchRunId === "string" && rawBenchRunId.trim()
         ? rawBenchRunId.trim()
         : undefined;
+    const benchWorkspaceRoot =
+      typeof rawBenchWorkspaceRoot === "string" &&
+      rawBenchWorkspaceRoot.trim()
+        ? path.resolve(rawBenchWorkspaceRoot.trim())
+        : undefined;
+    if (
+      benchWorkspaceRoot &&
+      !isBenchWorkspaceRoot(benchWorkspaceRoot, auth.tenantId)
+    ) {
+      return {
+        ok: false,
+        status: 400,
+        body: { error: "Invalid bench workspace override" },
+      };
+    }
 
     if (effectiveForceRosterId || effectiveForceAutoRoute) {
       if (effectiveForceInferencePlane === "platform" && !auth.user.isAdmin) {
@@ -2145,6 +2164,7 @@ export function createAiRouter(
         forceHarnessProfileId: effectiveForceHarnessProfileId,
         forceSystemDelta,
         benchRunId,
+        benchWorkspaceRoot,
       },
     };
 
@@ -2183,6 +2203,7 @@ export function createAiRouter(
       forceHarnessProfileId,
       forceSystemDelta,
       benchRunId,
+      benchWorkspaceRoot,
     } = prepared;
 
     const workTenantId = work.tenantId;
@@ -3197,6 +3218,7 @@ export function createAiRouter(
             isAdmin: Boolean(auth.user.isAdmin),
             tenantId: workTenantId,
             sessionAutonomy,
+            benchWorkspaceRoot,
             turnImages: images,
             abortSignal: abortController.signal,
             onTerminalOutput: (chunk) => {

@@ -1,6 +1,7 @@
 import {
   supplyBaseUrlForProvider,
   supplySecretIdForProvider,
+  type GodModeInferenceProvider,
 } from "../godmode-inference-supply.js";
 import type { LlmKnobPlan } from "./decision-knobs.js";
 import { listQuarantinedModelKeys } from "./bench-model-quarantine.js";
@@ -112,13 +113,14 @@ function toResult(
 ): AutoRouteResult {
   // User plane never burns GodMode Inference grants (caller's Vault / local).
   const userVaultSupply = plane === "user";
+  const provider = entry.provider as GodModeInferenceProvider;
   return {
     rosterId: entry.id,
-    provider: entry.provider,
+    provider,
     modelId: entry.model,
-    transport: entry.provider,
-    baseUrl: supplyBaseUrlForProvider(entry.provider),
-    apiKeyRef: supplySecretIdForProvider(entry.provider),
+    transport: provider,
+    baseUrl: supplyBaseUrlForProvider(provider),
+    apiKeyRef: supplySecretIdForProvider(provider),
     userVaultSupply,
     plane,
     band,

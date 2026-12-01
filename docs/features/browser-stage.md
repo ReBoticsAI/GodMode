@@ -1,4 +1,13 @@
+---
+slug: browser-stage
+title: "Browser stage"
+section: "Productivity"
+location: "Directory → Canvas → Browser"
+summary: "Governed agent browser reach with a human-visible stage (watch / pause / take over)."
+---
 # Browser stage
+
+Architecture: `docs/architecture/browser-stage.md`. Naming: `docs/NAMING.md`.
 
 Governed Agent browser reach with a human-visible stage (watch / pause / take over). Part of epic [#374](https://github.com/ReBoticsAI/GodMode/issues/374).
 

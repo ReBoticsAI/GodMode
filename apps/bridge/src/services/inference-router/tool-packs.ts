@@ -75,6 +75,8 @@ const CODING = [
   "apply_patch",
   "read_diagnostics",
   "todo_write",
+  "scaffold_plugin",
+  "build_plugin",
 ] as const;
 
 const VAULT = [

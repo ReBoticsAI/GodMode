@@ -25,6 +25,10 @@ describe("contributes.agents manifest", () => {
     expect(oc?.backend).toBe("cli");
     expect(oc?.config?.cliHarnessId).toBe("opencode");
     expect(oc?.config?.model).toBe("opencode/big-pickle");
+    const agy = parsed.contributes?.agents?.find((a) => a.id === "cli-gemini");
+    expect(agy?.name).toBe("Antigravity");
+    expect(agy?.config?.cliHarnessId).toBe("antigravity_cli");
+    expect(agy?.config?.command).toBe("agy");
   });
 
   it("rejects invalid contributes.agents", () => {

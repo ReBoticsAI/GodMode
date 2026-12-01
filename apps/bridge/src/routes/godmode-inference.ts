@@ -41,6 +41,7 @@ import {
   saveBenchFreeSelection,
 } from "../services/inference-router/bench-candidates.js";
 import { runModelAcceptProbe } from "../services/inference-router/model-accept-probe.js";
+import { runBenchPreflight } from "../services/inference-router/bench-preflight.js";
 import {
   listBenchScores,
   loadBenchScores,
@@ -101,6 +102,13 @@ function agentIdFromBenchReq(req: {
         ? b
         : "";
   return normalizeBenchAgentId(raw);
+}
+
+function trialsFromBenchReq(req: {
+  body?: Record<string, unknown>;
+}): number | undefined {
+  const raw = Number(req.body?.trials);
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : undefined;
 }
 
 /** Explicit toolSet query, or resolve from suiteId when present. */
@@ -165,8 +173,8 @@ function skillIdsForAgentSuites(
   agentId: string
 ): string[] {
   const fromSuites = mapMissionSuites(db, agentId)
-    .map((s) => s.skillId)
-    .filter((id): id is string => typeof id === "string" && id.length > 0);
+    .map((s) => String(s.skillId ?? ""))
+    .filter((id) => id.length > 0);
   if (fromSuites.length > 0) return [...new Set(fromSuites)];
   if (isIntelligenceBenchAgent(agentId)) return [...BENCH_SKILL_IDS];
   return [];
@@ -1128,6 +1136,21 @@ export function createGodModeInferenceRouter(): Router {
     }
   );
 
+  /** Read-only infrastructure + quota check before scored agent runs. */
+  router.get("/admin/auto-router/bench/preflight", requireAuth, async (req, res) => {
+    if (!req.user?.isAdmin) {
+      res.status(403).json({ error: "Admin only" });
+      return;
+    }
+    try {
+      res.json(await runBenchPreflight());
+    } catch (err) {
+      res.status(500).json({
+        error: err instanceof Error ? err.message : "Bench preflight failed",
+      });
+    }
+  });
+
   /**
    * Run a bench suite. Default mode=dogfood (Intelligence clean chat).
    * mode=health keeps the light pinned-completion ping.
@@ -1199,6 +1222,11 @@ export function createGodModeInferenceRouter(): Router {
           candidate,
           experiment,
           agentId,
+          trials: trialsFromBenchReq(req),
+          sourceVariant:
+            req.body?.sourceVariant === "heldout" ? "heldout" : undefined,
+          pluginCaseId:
+            req.body?.pluginCaseId === "bench-audit" ? "bench-audit" : undefined,
           harnessProfile:
             typeof req.body?.harnessProfile === "string"
               ? req.body.harnessProfile
@@ -1383,6 +1411,11 @@ export function createGodModeInferenceRouter(): Router {
           candidate,
           experiment,
           agentId,
+          trials: trialsFromBenchReq(req),
+          sourceVariant:
+            req.body?.sourceVariant === "heldout" ? "heldout" : undefined,
+          pluginCaseId:
+            req.body?.pluginCaseId === "bench-audit" ? "bench-audit" : undefined,
           harnessProfile:
             typeof req.body?.harnessProfile === "string"
               ? req.body.harnessProfile

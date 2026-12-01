@@ -126,6 +126,56 @@ export function tenantWorkspaceHostPath(_dataDir, tenantId) {
   return ["tenant-workspaces", safe].join("/");
 }
 
+/** User id for throwaway artifact path segment only (no path separators). */
+export function sanitizeUserId(userId) {
+  const id = String(userId ?? "").trim();
+  if (!id || /[\\/]/.test(id) || id.includes("..") || id.includes("\0")) {
+    throw new Error("Invalid userId");
+  }
+  return id;
+}
+
+/** Allowlisted argv heads for disposable job throwaways (#780). */
+export const ALLOWED_JOB_ARGV_HEADS = ["node", "npm", "npx", "true", "echo"];
+
+export function normalizeJobKind(kind) {
+  const raw = String(kind ?? "").trim().toLowerCase();
+  if (raw === "shell" || raw === "noop") return raw;
+  throw new Error(`Unsupported job kind: ${kind}. Allowed: noop, shell`);
+}
+
+export function normalizeJobArgv(kind, argv) {
+  if (kind === "noop") return ["true"];
+  const parts = (argv ?? []).map((p) => String(p).trim()).filter(Boolean);
+  if (!parts.length) {
+    throw new Error("shell jobs require a non-empty argv");
+  }
+  const head = parts[0];
+  if (!ALLOWED_JOB_ARGV_HEADS.includes(head)) {
+    throw new Error(
+      `Job argv head not allowed: ${head}. Allowed: ${ALLOWED_JOB_ARGV_HEADS.join(", ")}`
+    );
+  }
+  for (const part of parts) {
+    if (/[;&|`$<>]/.test(part) || part.includes("\0")) {
+      throw new Error(`Job argv contains forbidden shell metacharacters: ${part}`);
+    }
+  }
+  return parts;
+}
+
+/**
+ * Artifact handoff root for a disposable job.
+ * Prefer tenant workspace when tenantId is set; else users/<userId>/job-artifacts.
+ */
+export function jobArtifactHostPath(dataDir, opts) {
+  const userId = sanitizeUserId(opts.userId);
+  if (opts.tenantId) {
+    return tenantWorkspaceHostPath(dataDir, opts.tenantId);
+  }
+  return ["users", userId, "job-artifacts"].join("/");
+}
+
 export const LOCAL_SUPERVISOR_HOSTS = new Set([
   "127.0.0.1",
   "::1",

@@ -1,4 +1,8 @@
-import { FEATURE_DOCS } from "@/lib/feature-docs";
+import {
+  FEATURE_DOCS,
+  FEATURE_SECTION_ORDER,
+  type FeatureDocMeta,
+} from "@/lib/feature-docs";
 import {
   MARKETING_BASE,
   MARKETING_HOME,
@@ -10,7 +14,21 @@ export type PublicResourceNode = {
   /** Legacy marketing path, e.g. /www/features/digital-you. */
   path: string;
   children?: readonly PublicResourceNode[];
+  /** Directory folder: chevron expand/collapse only; does not open a page. */
+  folder?: boolean;
 };
+
+/** Prefix for Features Directory category folders. */
+export const FEATURE_SECTION_RESOURCE_PREFIX = "site:features:section:";
+
+export function featureSectionResourceId(section: string): string {
+  const slug = section
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${FEATURE_SECTION_RESOURCE_PREFIX}${slug || "other"}`;
+}
 
 const GITHUB_PATH = "https://github.com/ReBoticsAI/GodMode";
 
@@ -48,13 +66,54 @@ function normalizePath(pathname: string): string {
   return path;
 }
 
-const featureChildren: readonly PublicResourceNode[] = FEATURE_DOCS.filter(
-  (doc) => doc.slug !== "_index"
-).map((doc) => ({
-  id: `site:features:${doc.slug}`,
-  label: doc.title,
-  path: marketingPath(`/features/${doc.slug}`),
-}));
+function featureLeaf(doc: FeatureDocMeta): PublicResourceNode {
+  return {
+    id: `site:features:${doc.slug}`,
+    label: doc.title,
+    path: marketingPath(`/features/${doc.slug}`),
+  };
+}
+
+/** Collapse legacy / default section labels into FEATURE_SECTION_ORDER names. */
+function normalizeFeatureSection(section: string): string {
+  const key = section.trim();
+  if (!key || key === "Features") return "Hubs";
+  if (key === "Intelligence") return "Platform and agents";
+  return key;
+}
+
+/** Group feature pages under collapsible section folders for the Directory. */
+function buildFeatureSectionChildren(): readonly PublicResourceNode[] {
+  const docs = FEATURE_DOCS.filter((doc) => doc.slug !== "_index");
+  const bySection = new Map<string, FeatureDocMeta[]>();
+  for (const doc of docs) {
+    const key = normalizeFeatureSection(doc.section);
+    const list = bySection.get(key) ?? [];
+    list.push(doc);
+    bySection.set(key, list);
+  }
+
+  const orderedKnown = FEATURE_SECTION_ORDER.filter((section) =>
+    bySection.has(section)
+  );
+  const extras = [...bySection.keys()]
+    .filter(
+      (section) =>
+        !(FEATURE_SECTION_ORDER as readonly string[]).includes(section)
+    )
+    .sort((a, b) => a.localeCompare(b));
+
+  return [...orderedKnown, ...extras].map((section) => ({
+    id: featureSectionResourceId(section),
+    label: section,
+    path: marketingPath("/features"),
+    folder: true,
+    children: (bySection.get(section) ?? []).map(featureLeaf),
+  }));
+}
+
+const featureChildren: readonly PublicResourceNode[] =
+  buildFeatureSectionChildren();
 
 export const PUBLIC_HOME_RESOURCES: readonly PublicResourceNode[] = [
   {

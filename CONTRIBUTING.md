@@ -49,6 +49,10 @@ offsite object storage for backups.
 - Chat shell: follow [docs/CHAT_FIRST_SHELL.md](docs/CHAT_FIRST_SHELL.md)
   (Directory ownership, drawer, tabs, Empty/Spinner). The old Graph chrome guide
   is historical reference only.
+- Public naming: follow [docs/NAMING.md](docs/NAMING.md). Sell copy uses
+  **Command Center** + the full manifesto; architecture pages may show internal aliases.
+- Ship Core through the [GodMode Roadmap](https://github.com/users/ReBoticsAI/projects/1)
+  Ready → Done loop (one working epic at a time).
 - Open pull requests against `main`. Docs-only clarifications (README, CONTRIBUTING, and similar markdown) are welcome without running the full kernel gate; still say in the PR that CI impact is none.
 - Run `npm run test:gate` before submitting kernel or route changes.
   `npm run audit:kernel:strict` and `npm run test:objecttypes` are available as

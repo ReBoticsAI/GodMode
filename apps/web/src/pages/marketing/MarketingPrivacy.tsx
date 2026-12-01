@@ -229,11 +229,11 @@ export default function MarketingPrivacy() {
                   policy.
                 </li>
                 <li>
-                  <strong>GodMode Inference:</strong> when offered as a live product feature,
-                  prompts and related request context may be processed on ReBotics-operated
-                  inference infrastructure for that path. Until GodMode Inference is live for
-                  your tenant, assume Cloud AI calls use keys and endpoints you configure,
-                  plus any local or platform models enabled for your tenant.
+                  <strong>GodMode Inference / Inference Router:</strong> when you use
+                  platform Auto supply or paid Inference packs, prompts and related request
+                  context may be processed on ReBotics-operated inference infrastructure for
+                  that path. Otherwise Cloud AI calls use keys and endpoints you configure
+                  (Vault / User Inference), plus any local models enabled for your tenant.
                 </li>
               </ul>
 

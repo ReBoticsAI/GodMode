@@ -34,7 +34,6 @@ export type ShellResourceGroupKey =
   | "marketplace"
   | "people"
   | "cloud"
-  | "install"
   | "agent";
 
 const SHELL_GROUP_ORDER: Record<ShellResourceGroupKey, number> = {
@@ -45,7 +44,6 @@ const SHELL_GROUP_ORDER: Record<ShellResourceGroupKey, number> = {
   people: 40,
   agents: 50,
   cloud: 60,
-  install: 70,
   agent: 80,
 };
 
@@ -129,6 +127,20 @@ export function shellResourceTarget(
   return surface ? { kind: "surface", surface } : null;
 }
 
+/** Row kinds that only group children and never render a page themselves. */
+const SHELL_CONTAINER_KINDS = new Set(["folder", "department", "division"]);
+
+/**
+ * True when a Directory row maps to a structure page renderer rather than a
+ * shell surface or agent. Plugin-owned rows (Welcome, record lists, tab groups)
+ * use this path so they open inside the shell drawer.
+ */
+export function isShellStructurePage(node: StructureNode): boolean {
+  if (node.kind === "canvas") return false;
+  if (SHELL_CONTAINER_KINDS.has(node.kind)) return false;
+  return shellResourceTarget(node) === null;
+}
+
 /**
  * Personal-home rows whose surface has a matching section in the persona's
  * Agent drawer. They navigate the Agent tab instead of creating a second
@@ -157,7 +169,7 @@ function titleForRoot(
     return { title: "Agents" };
   }
   if (root.id === "marketplace") {
-    return { title: "Marketplace" };
+    return { title: "Plugins" };
   }
   if (root.ownerKind === "agent") {
     const ownerTitle =
@@ -170,10 +182,10 @@ function titleForRoot(
     return { title: "People" };
   }
   if (root.ownerKind === "system" && root.ownerId === "cloud") {
-    return { title: "Cloud Chat" };
+    return { title: "Chat" };
   }
   if (root.ownerKind === "system" && root.ownerId === "install") {
-    return { title: "Local Chat" };
+    return { title: "Chat" };
   }
   return { title: root.label };
 }
@@ -181,7 +193,7 @@ function titleForRoot(
 export interface BuildShellResourceGroupsOptions {
   homeLabel: string;
   isAdmin: boolean;
-  /** Plugin-contributed rows render under Marketplace, not their old owner. */
+  /** Plugin-contributed rows render under Plugins, not their old owner. */
   hiddenNodeIds?: ReadonlySet<string>;
 }
 
@@ -317,9 +329,7 @@ export function buildShellResourceGroups(
                     ? root.id === "platform"
                       ? "platform"
                       : "agent"
-                    : root.ownerId === "cloud"
-                      ? "cloud"
-                      : "install",
+                    : "cloud",
       ownerKind: root.ownerKind,
       ownerId: root.ownerId,
       title,
@@ -341,11 +351,72 @@ export function buildShellResourceGroups(
       existing.nodes.push(...group.nodes);
       continue;
     }
+    // Local Chat is folded into Chat in the Directory.
+    if (group.key === "cloud" && existing) {
+      existing.nodes.push(...group.nodes);
+      continue;
+    }
     groups.push(group);
     byKey.set(group.key, group);
   }
 
   for (const group of groups) {
+    if (group.key === "platform") {
+      const settingsIdx = group.nodes.findIndex(
+        (node) => node.id === "platform-settings" || node.kind === "settings"
+      );
+      if (settingsIdx >= 0) {
+        const settings = group.nodes[settingsIdx];
+        const nestedKinds = new Set(["records", "shared"]);
+        const nested: StructureNode[] = [];
+        const topLevel: StructureNode[] = [];
+        for (const node of group.nodes) {
+          if (nestedKinds.has(node.kind) && node.id !== settings.id) {
+            nested.push(node);
+          } else {
+            topLevel.push(node);
+          }
+        }
+        if (nested.length > 0) {
+          const nextSettings: StructureNode = {
+            ...settings,
+            children: [...settings.children, ...nested].sort(
+              (a, b) =>
+                Number(b.builtIn) - Number(a.builtIn) ||
+                a.sortOrder - b.sortOrder ||
+                a.label.localeCompare(b.label)
+            ),
+          };
+          group.nodes = topLevel.map((node) =>
+            node.id === settings.id ? nextSettings : node
+          );
+        } else {
+          group.nodes = topLevel;
+        }
+      }
+    }
+
+    if (group.key === "person") {
+      const rank = (node: StructureNode): number => {
+        if (node.kind === "dashboard") return 0;
+        if (node.kind === "calendar") return 10;
+        if (node.kind === "tasks") return 20;
+        if (node.kind === "contacts") return 30;
+        if (node.kind === "personal-vault" || node.kind === "vault") return 40;
+        if (node.kind === "canvas") return 50;
+        if (node.kind === "persona") return 1000;
+        return 500 + node.sortOrder;
+      };
+      group.nodes.sort(
+        (a, b) =>
+          rank(a) - rank(b) ||
+          Number(b.builtIn) - Number(a.builtIn) ||
+          a.sortOrder - b.sortOrder ||
+          a.label.localeCompare(b.label)
+      );
+      continue;
+    }
+
     group.nodes.sort(
       (a, b) =>
         Number(b.builtIn) - Number(a.builtIn) ||

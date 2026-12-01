@@ -187,6 +187,18 @@ export function IntelligenceComposer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
 
+  useEffect(() => {
+    const onPrefill = (event: Event) => {
+      const detail = (event as CustomEvent<{ text?: string }>).detail;
+      const text = typeof detail?.text === "string" ? detail.text.trim() : "";
+      if (!text) return;
+      onChange(text);
+      window.setTimeout(() => textareaRef.current?.focus(), 0);
+    };
+    window.addEventListener("godmode:composer-prefill", onPrefill);
+    return () => window.removeEventListener("godmode:composer-prefill", onPrefill);
+  }, [onChange]);
+
   const isPanel = variant === "panel";
 
   // Right-edge drag handle on the footer pill resizes the shared composer width

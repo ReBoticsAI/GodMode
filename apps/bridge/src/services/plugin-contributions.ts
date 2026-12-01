@@ -1,4 +1,5 @@
 import type { AppDatabase } from "../db.js";
+import { columnExists } from "./db-migrations.js";
 
 export type PluginContributionRole = "owner" | "shared";
 
@@ -197,6 +198,176 @@ export function backfillPluginContributions(db: AppDatabase): void {
 export function migratePluginContributionRegistry(db: AppDatabase): void {
   ensurePluginContributionsTable(db);
   backfillPluginContributions(db);
+}
+
+/** Determine whether a structure node belongs to a different plugin. */
+export function nodeBelongsToOtherPlugin(
+  node: { id: string; agentId?: string | null; ownerId?: string | null },
+  currentPluginId: string,
+  allPluginIds: readonly string[]
+): string | null {
+  const otherIds = allPluginIds.filter((id) => id !== currentPluginId);
+  const haystack = [node.id, node.agentId ?? "", node.ownerId ?? ""].join(" ").toLowerCase();
+  for (const otherId of otherIds) {
+    if (haystack.includes(otherId.toLowerCase())) return otherId;
+    const segment = otherId.split("-")[0].toLowerCase();
+    if (segment.length >= 4 && haystack.includes(segment)) return otherId;
+  }
+  return null;
+}
+
+/** Remove all StructureNode contributions for a plugin (before re-sync). */
+export function cleanupWrongPluginContributions(
+  db: AppDatabase,
+  pluginId: string,
+  _allPluginIds: readonly string[]
+): void {
+  if (!hasPluginContributionsTable(db)) return;
+  db.prepare(
+    `DELETE FROM plugin_contributions WHERE plugin_id=? AND object_type='StructureNode'`
+  ).run(pluginId);
+}
+
+/** Sync plugin structure contributions using plugin_id column when available. */
+export function syncPluginStructureContributions(
+  db: AppDatabase,
+  pluginId: string,
+  departments: readonly string[] | undefined
+): void {
+  const hasPluginIdCol = columnExists(db, "structure_nodes", "plugin_id");
+
+  // Determine which node IDs belong to this plugin using ownership heuristics
+  const scopes = (departments ?? [])
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .flatMap((id) => {
+      const slug = id.toLowerCase().replace(/\s+/g, "-");
+      return slug !== id ? [id, slug] : [id];
+    });
+  if (scopes.length === 0) return;
+
+  const rows = db
+    .prepare(`SELECT id, agent_id, owner_id, parent_id FROM structure_nodes`)
+    .all() as Array<{
+      id: string;
+      agent_id: string | null;
+      owner_id: string | null;
+      parent_id: string | null;
+    }>;
+
+  // Collect known agent IDs for this plugin
+  const knownAgents = new Set<string>();
+  for (const row of rows) {
+    const owned = scopes.some(
+      (scope) =>
+        row.id.toLowerCase() === scope.toLowerCase() ||
+        row.id.toLowerCase().startsWith(`${scope.toLowerCase()}-`)
+    );
+    if (!owned) continue;
+    const agentStr = [row.id, row.agent_id ?? "", row.owner_id ?? ""].join(" ").toLowerCase();
+    if (agentStr.includes(pluginId.toLowerCase())) {
+      if (row.agent_id) knownAgents.add(row.agent_id);
+      if (row.owner_id && row.owner_id !== "intelligence" && row.owner_id !== "self") {
+        knownAgents.add(row.owner_id);
+      }
+    }
+  }
+
+  // Sort by id length so parents come first
+  const sortedRows = [...rows].sort((a, b) => a.id.length - b.id.length || a.id.localeCompare(b.id));
+
+  // Determine ownership
+  const nodeOwner = new Map<string, string | null>();
+  for (const row of sortedRows) {
+    const owned = scopes.some(
+      (scope) =>
+        row.id.toLowerCase() === scope.toLowerCase() ||
+        row.id.toLowerCase().startsWith(`${scope.toLowerCase()}-`)
+    );
+    if (!owned) continue;
+
+    const agentStr = [row.agent_id ?? "", row.owner_id ?? ""].join(" ").toLowerCase();
+    if (agentStr.includes(pluginId.toLowerCase())) {
+      nodeOwner.set(row.id, pluginId);
+      continue;
+    }
+    const agentId = row.agent_id ?? row.owner_id;
+    if (agentId && knownAgents.has(agentId)) {
+      nodeOwner.set(row.id, pluginId);
+      continue;
+    }
+    const parent = row.parent_id;
+    if (parent && nodeOwner.has(parent)) {
+      const po = nodeOwner.get(parent);
+      if (po && po !== "__skip__") {
+        nodeOwner.set(row.id, po);
+        continue;
+      }
+    }
+    if (
+      row.agent_id === "intelligence" ||
+      row.owner_id === "intelligence" ||
+      row.agent_id === "self" ||
+      row.owner_id === "self" ||
+      !row.agent_id ||
+      !row.owner_id
+    ) {
+      nodeOwner.set(row.id, null); // shared
+    } else {
+      nodeOwner.set(row.id, "__skip__");
+    }
+  }
+
+  // Special case: trump-tracker is a polymarket sub-agent
+  if (pluginId === "polymarket") {
+    for (const row of rows) {
+      if (row.id.includes("trump")) {
+        nodeOwner.set(row.id, pluginId);
+      }
+    }
+  }
+
+  // Clear plugin_id for all nodes in this department first, then stamp correct ones
+  if (hasPluginIdCol) {
+    for (const row of rows) {
+      const owned = scopes.some(
+        (scope) =>
+          row.id.toLowerCase() === scope.toLowerCase() ||
+          row.id.toLowerCase().startsWith(`${scope.toLowerCase()}-`)
+      );
+      if (!owned) continue;
+      db.prepare(`UPDATE structure_nodes SET plugin_id = NULL WHERE id = ?`).run(row.id);
+    }
+  }
+
+  // Stamp plugin_id and register contributions
+  const tagStmt = hasPluginIdCol
+    ? db.prepare(`UPDATE structure_nodes SET plugin_id = ? WHERE id = ?`)
+    : null;
+
+  for (const row of rows) {
+    const owned = scopes.some(
+      (scope) =>
+        row.id.toLowerCase() === scope.toLowerCase() ||
+        row.id.toLowerCase().startsWith(`${scope.toLowerCase()}-`)
+    );
+    if (!owned) continue;
+    const owner = nodeOwner.get(row.id);
+    if (owner === "__skip__") continue;
+    if (owner === pluginId || owner === null) {
+      // Stamp plugin_id for owned nodes (not shared)
+      if (hasPluginIdCol && owner === pluginId) {
+        tagStmt!.run(pluginId, row.id);
+      }
+      const role = owner === null ? "shared" : "owner";
+      registerPluginContribution(db, {
+        pluginId,
+        objectType: "StructureNode",
+        objectId: row.id,
+        role: role as "owner" | "shared",
+      });
+    }
+  }
 }
 
 /** True when any other plugin still contributes this object. */

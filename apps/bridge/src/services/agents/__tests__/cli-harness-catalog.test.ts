@@ -15,7 +15,7 @@ describe("cli-harness-catalog", () => {
       "claude_code",
       "cursor",
       "codex",
-      "gemini_cli",
+      "antigravity_cli",
     ]);
     expect(CLI_HARNESS_CATALOG).toHaveLength(5);
   });
@@ -26,6 +26,17 @@ describe("cli-harness-catalog", () => {
     expect(oc?.backend).toBe("cli");
     expect(oc?.agentId).toBe("cli-opencode");
     expect(oc?.agentName).toBe("OpenCode");
+  });
+
+  it("resolves Antigravity as agy with legacy gemini_cli alias", () => {
+    const agy = getCliHarness("antigravity_cli");
+    expect(agy?.command).toBe("agy");
+    expect(agy?.agentId).toBe("cli-gemini");
+    expect(agy?.agentName).toBe("Antigravity");
+    expect(agy?.argsTemplate.join(" ")).toContain("--print");
+    expect(agy?.resumeArgsTemplate?.join(" ")).toContain("--conversation");
+    expect(getCliHarness("gemini_cli")?.id).toBe("antigravity_cli");
+    expect(getCliHarnessByAgentId("cli-gemini")?.id).toBe("antigravity_cli");
   });
 
   it("resolves by agent id", () => {
@@ -48,12 +59,15 @@ describe("cli-harness-catalog", () => {
     ]);
   });
 
-  it("includes resume templates for opencode and cursor", () => {
+  it("includes resume templates for opencode, cursor, and antigravity", () => {
     expect(getCliHarness("opencode")?.resumeArgsTemplate?.join(" ")).toContain(
       "{{session}}"
     );
     expect(getCliHarness("cursor")?.resumeArgsTemplate?.join(" ")).toContain(
       "{{session}}"
     );
+    expect(
+      getCliHarness("antigravity_cli")?.resumeArgsTemplate?.join(" ")
+    ).toContain("{{session}}");
   });
 });

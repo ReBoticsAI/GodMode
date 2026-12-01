@@ -44,7 +44,15 @@ const BUILTIN_IDS = [
   "dogfood-browser-light",
   "dogfood-coding-read",
   "dogfood-vault-secure",
+  "dogfood-source-edit",
+  "dogfood-plugin-scaffold",
 ] as const;
+
+const CLI_BENCH_AGENT_PREFIX = "cli-";
+const CLI_BUILTIN_IDS = new Set<string>([
+  "dogfood-source-edit",
+  "dogfood-plugin-scaffold",
+]);
 
 export type MissionAgentOpts = {
   agentId?: string | null;
@@ -88,6 +96,8 @@ export function resolveMissionSuite(
   if (!id) return null;
   const agentId = normalizeBenchAgentId(opts?.agentId);
   const wantIntelligence = isIntelligenceBenchAgent(agentId);
+  const allowCliBuiltin =
+    agentId.startsWith(CLI_BENCH_AGENT_PREFIX) && CLI_BUILTIN_IDS.has(id);
 
   if (db) {
     try {
@@ -107,10 +117,15 @@ export function resolveMissionSuite(
     }
   }
 
-  if (!wantIntelligence) return null;
+  if (!wantIntelligence && !allowCliBuiltin) return null;
   const builtin = dogfoodBuiltinContract(id);
   if (builtin) {
-    return fromContract(id, builtin, "builtin", INTELLIGENCE_AGENT_ID);
+    return fromContract(
+      id,
+      builtin,
+      "builtin",
+      allowCliBuiltin ? agentId : INTELLIGENCE_AGENT_ID
+    );
   }
   return null;
 }
@@ -126,6 +141,8 @@ export function listMissionSuiteIds(
 
   if (wantIntelligence) {
     for (const id of BUILTIN_IDS) ids.add(id);
+  } else if (agentId.startsWith(CLI_BENCH_AGENT_PREFIX)) {
+    for (const id of CLI_BUILTIN_IDS) ids.add(id);
   }
 
   if (db) {

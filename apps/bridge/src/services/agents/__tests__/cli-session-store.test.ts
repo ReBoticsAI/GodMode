@@ -41,6 +41,14 @@ describe("cli-session-store", () => {
     expect(extractSessionIdFromCliOutput(stdout)).toBe("ses_xyz");
   });
 
+  it("extracts Antigravity conversation_id from stream-json init", () => {
+    const stdout = [
+      `{"event":"init","conversation_id":"conv_agy_1"}`,
+      `{"event":"result","text":"done"}`,
+    ].join("\n");
+    expect(extractSessionIdFromCliOutput(stdout)).toBe("conv_agy_1");
+  });
+
   it("extracts text from JSON stream", () => {
     const stdout = `{"type":"text","text":"one"}\n{"part":{"text":"two"}}`;
     expect(extractTextFromCliJsonOutput(stdout)).toContain("one");

@@ -18,12 +18,14 @@ function base(partial: Partial<SessionDissect> = {}): SessionDissect {
 }
 
 describe("dogfood-runner gates", () => {
-  it("lists the four first-ship skills", () => {
+  it("lists the first-ship and artifact skills", () => {
     expect(listDogfoodSuiteIds()).toEqual([
       "dogfood-trivial-faq",
       "dogfood-browser-light",
       "dogfood-coding-read",
       "dogfood-vault-secure",
+      "dogfood-source-edit",
+      "dogfood-plugin-scaffold",
     ]);
   });
 

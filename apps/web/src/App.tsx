@@ -23,6 +23,7 @@ import {
   resourceIdForLegacyPath,
 } from "@/lib/public-resources";
 import { FirstRunWizard, OnboardingWizardProvider, useOnboardingGate } from "@/components/FirstRunWizard";
+import { NewUserOnboardingDialog } from "@/components/NewUserOnboardingDialog";
 import { NoWorkspaceGate } from "@/components/NoWorkspaceGate";
 import {
   ACTIVE_AGENT_KEY,
@@ -111,7 +112,15 @@ import { pageElementFor } from "@/lib/page-registry";
 import { loadWebPlugins } from "@/plugins/loader";
 import { webPluginRuntime } from "@/plugins/runtime";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useEffect, useMemo, useState, useRef, createElement, type ComponentType } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useRef,
+  createElement,
+  type ComponentType,
+} from "react";
 import { autoChatAgentIdForPagePath } from "@/lib/structure-agents";
 import { toast } from "sonner";
 import { connectWebSocket, fetchBridgeHealth, ensureTrialInference } from "@/api";
@@ -501,8 +510,48 @@ function AuthGatedApp() {
   const [pluginsEpoch, setPluginsEpoch] = useState(0);
   const [saas, setSaas] = useState<boolean | null>(null);
   const [forceAuth, setForceAuth] = useState(false);
+  const [shellTourOpen, setShellTourOpen] = useState(false);
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+
+  const shellTourStorageKey = activeTenantId
+    ? `godmode.shellTour.seen.${activeTenantId}`
+    : null;
+
+  const finishWizard = useCallback(() => {
+    onFinished();
+    if (!shellTourStorageKey) return;
+    try {
+      if (localStorage.getItem(shellTourStorageKey) === "1") return;
+    } catch {
+      /* ignore */
+    }
+    setShellTourOpen(true);
+  }, [onFinished, shellTourStorageKey]);
+
+  const dismissShellTour = useCallback(
+    (open: boolean) => {
+      setShellTourOpen(open);
+      if (open || !shellTourStorageKey) return;
+      try {
+        localStorage.setItem(shellTourStorageKey, "1");
+      } catch {
+        /* ignore */
+      }
+    },
+    [shellTourStorageKey]
+  );
+
+  const startShellTour = useCallback(() => {
+    dismissShellTour(false);
+    window.dispatchEvent(
+      new CustomEvent("godmode:composer-prefill", {
+        detail: {
+          text: "Give me a short tour of the Command Center: Directory, Digital You, the drawer (Page / Context / Canvas), and Vault Inference.",
+        },
+      })
+    );
+  }, [dismissShellTour]);
 
   // Former marketing URLs now land in the chat shell with the matching public
   // resource open. The /www prefix is handled by the router redirect below.
@@ -548,7 +597,7 @@ function AuthGatedApp() {
       .catch(() => setSaas(false));
   }, []);
 
-  // Soft visitor sessions stay on the public Graph lander. Real SaaS accounts
+  // Soft visitor sessions stay on the public chat-first shell. Real SaaS accounts
   // must verify email (or finish MFA) before product APIs will answer.
   const isProductSession = Boolean(
     authenticated && user && user.temporary !== true
@@ -734,8 +783,13 @@ function AuthGatedApp() {
             <FirstRunWizard
               open={needsWizard}
               epoch={wizardEpoch}
-              onFinished={onFinished}
+              onFinished={finishWizard}
               onOpenVault={onOpenVault}
+            />
+            <NewUserOnboardingDialog
+              open={shellTourOpen}
+              onOpenChange={dismissShellTour}
+              onStartTour={startShellTour}
             />
             {webPluginRuntime.wrapWithRootProviders(
               <AppShell key={pluginsEpoch} />

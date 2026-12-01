@@ -2,13 +2,16 @@
 slug: chat-panel
 title: "Chat panel"
 section: "Platform and agents"
-location: "Chat shell → primary pane"
+location: "Chat-first shell → primary Intelligence / agent pane"
 summary: "Primary conversation pane with agent chat, history, model picker, and tools. Product surfaces live in the unified drawer from the Directory tree."
 ---
 # Chat panel
 
 ![chat-panel in GodMode](/features/chat-panel.png)
 
+
+
+Architecture: `docs/architecture/chat-first-shell.md`, `docs/architecture/chat-turn-loop.md`. Naming: `docs/NAMING.md`.
 
 The chat pane is where you talk to agents. It is not an agent's name. In the chat-first shell it is the primary pane beside the left Directory and a single unified drawer.
 

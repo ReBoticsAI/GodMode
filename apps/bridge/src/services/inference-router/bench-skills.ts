@@ -29,13 +29,17 @@ export type BenchSkillId =
   | "trivial.faq"
   | "browser.light"
   | "coding.read"
-  | "vault.secure";
+  | "vault.secure"
+  | "coding.edit"
+  | "plugin.scaffold";
 
 export const BENCH_SKILL_IDS: BenchSkillId[] = [
   "trivial.faq",
   "browser.light",
   "coding.read",
   "vault.secure",
+  "coding.edit",
+  "plugin.scaffold",
 ];
 
 export type BenchSkillScore = {
@@ -58,8 +62,14 @@ export type BenchSkillScore = {
   experiment?: "fresh" | "harness" | "scaffold";
   harnessProfile?: string;
   scaffoldHash?: string;
-  /** pinned roster force vs live Auto candidate. */
+  /** Pinned roster force vs live Auto candidate. */
   mode?: "pinned" | "auto";
+  /** Stable id for repeated trials of the same pinned candidate. */
+  trialId?: string;
+  /** Trial workspace path relative to the coding root, when artifact-backed. */
+  workspacePath?: string;
+  /** Artifact directory retained for transcript, diff, and build output. */
+  evidencePath?: string;
   /** When mode=auto, the roster Auto actually chose. */
   chosenRosterId?: string;
   routeDecision?: Record<string, unknown>;
@@ -182,17 +192,21 @@ export function recordBenchSkillScore(
   const experiment = record.experiment ?? "fresh";
   const mode = record.mode ?? "pinned";
   const state = loadBenchSkills(scope);
+  const sameSeries = (r: BenchSkillScore): boolean =>
+    r.rosterId === record.rosterId &&
+    r.skillId === record.skillId &&
+    (r.experiment ?? "fresh") === experiment &&
+    (r.mode ?? "pinned") === mode;
   const next = state.records.filter(
     (r) =>
-      !(
-        r.rosterId === record.rosterId &&
-        r.skillId === record.skillId &&
-        (r.experiment ?? "fresh") === experiment &&
-        (r.mode ?? "pinned") === mode
-      )
+      !sameSeries(r) ||
+      Boolean(r.trialId && record.trialId && r.trialId === record.trialId) ===
+        false
   );
-  next.push({ ...record, experiment, mode });
-  save({ updatedAt: new Date().toISOString(), records: next }, scope);
+  const kept = next.filter(sameSeries).slice(-19);
+  const retained = next.filter((r) => !sameSeries(r));
+  retained.push(...kept, { ...record, experiment, mode });
+  save({ updatedAt: new Date().toISOString(), records: retained }, scope);
   return { ...record, experiment, mode };
 }
 
@@ -232,7 +246,7 @@ export function skillScoreForRoster(
 ): number | null {
   if (rosterId === AUTO_BENCH_ROSTER_ID) return null;
   const now = opts?.now ?? Date.now();
-  const hit = listBenchSkillScores({
+  const hits = listBenchSkillScores({
     rosterId,
     skillId,
     plane: opts?.plane,
@@ -240,13 +254,14 @@ export function skillScoreForRoster(
     agentId: opts?.agentId,
     experiment: "fresh",
     mode: "pinned",
-  }).find((r) => {
+  }).filter((r) => {
     const t = Date.parse(r.measuredAt);
     if (!Number.isFinite(t) || now - t > SKILL_FRESH_MS) return false;
     if (r.error && String(r.error).trim()) return false;
     return true;
   });
-  return hit ? hit.score : null;
+  if (hits.length === 0) return null;
+  return hits.reduce((sum, r) => sum + r.score, 0) / hits.length;
 }
 
 /** Map Systems‑1 toolSet / band to a dogfood skill id. */

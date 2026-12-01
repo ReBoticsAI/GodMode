@@ -54,4 +54,14 @@ describe("coding terminal route wiring", () => {
     expect(src).toContain('"/git/status"');
     expect(src).toContain('"/git/diff"');
   });
+
+  it("handles child stdio stream errors without crashing the host", () => {
+    const src = readFileSync(
+      join(process.cwd(), "apps/bridge/src/services/coding/terminal-service.ts"),
+      "utf8"
+    );
+    expect(src).toContain("[proc.stdin, proc.stdout, proc.stderr]");
+    expect(src).toContain('stream?.on("error", finishError)');
+    expect(src).toContain("if (settled) return;");
+  });
 });

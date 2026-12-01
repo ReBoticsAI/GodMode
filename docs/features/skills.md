@@ -2,12 +2,15 @@
 slug: skills
 title: "Skills"
 section: "Knowledge and memory"
-location: "Chat → Knowledge → Skills"
+location: "Directory → agent drawer → Context → Skills"
 summary: "Reusable playbooks the agent can invoke."
 ---
 # Skills
 
 ![skills in GodMode](/features/skills.png)
+
+Architecture: `docs/architecture/agent-system.md`, `docs/architecture/memory-rag.md`. Naming: `docs/NAMING.md`.
+
 
 
 Skills are reusable playbooks (instruction bundles), not Automations workflows. Quality gates apply on create so low-quality skills do not silently ship.

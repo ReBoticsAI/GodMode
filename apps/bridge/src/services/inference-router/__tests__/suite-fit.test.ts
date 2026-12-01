@@ -49,6 +49,25 @@ describe("suite-fit", () => {
     expect(entryFitsBenchSuite(tools, "browser")).toBe(true);
   });
 
+  it("keeps tool-capable models whose blurb also mentions vision", () => {
+    const visionTools = entry({
+      id: "routeway-minimax",
+      provider: "routeway",
+      model: "minimax-m3.1-flash:free",
+      band: "tools",
+      capabilities: ["tools", "vision", "long_context"],
+      blurb: "Routeway model. Supports tools. Vision.",
+    });
+    const visionOnly = entry({
+      id: "vision-only",
+      model: "llama-3.2-11b-vision-instruct",
+      capabilities: [],
+      blurb: "Vision model",
+    });
+    expect(entryFitsBenchSuite(visionTools, "coding")).toBe(true);
+    expect(entryFitsBenchSuite(visionOnly, "coding")).toBe(false);
+  });
+
   it("ranks groq ahead of high-score nvidia_nim / opencode for browser", () => {
     const tools = { capabilities: ["tools"] as string[] };
     const list = filterEntriesForBenchSuite(

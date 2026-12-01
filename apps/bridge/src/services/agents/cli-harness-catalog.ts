@@ -8,7 +8,10 @@ export type CliHarnessId =
   | "claude_code"
   | "cursor"
   | "codex"
-  | "gemini_cli";
+  | "antigravity_cli";
+
+/** Legacy Gemini CLI catalog id; resolves to antigravity_cli. */
+export const LEGACY_GEMINI_CLI_HARNESS_ID = "gemini_cli";
 
 export type CliHarnessBackend = "cli" | "acp" | "cursor";
 
@@ -141,19 +144,32 @@ export const CLI_HARNESS_CATALOG: readonly CliHarnessEntry[] = [
     agentIcon: "code",
   },
   {
-    id: "gemini_cli",
-    label: "Gemini",
-    description: "Google Gemini CLI coding harness.",
+    id: "antigravity_cli",
+    label: "Antigravity",
+    description:
+      "Google Antigravity CLI coding harness (agy). Replaces the deprecated Gemini CLI consumer path.",
     backend: "cli",
-    command: "gemini",
-    argsTemplate: ["-p", "{{prompt}}"],
+    command: "agy",
+    // Headless print mode. --mode=auto approves workspace edits / safe sandboxed
+    // commands where available (falls back to default when auto is unsupported).
+    argsTemplate: ["--print", "{{prompt}}", "--mode=auto"],
+    resumeArgsTemplate: [
+      "--print",
+      "{{prompt}}",
+      "--conversation",
+      "{{session}}",
+      "--mode=auto",
+    ],
+    // Consumer Antigravity prefers Google login / keyring; Vault keys still help
+    // enterprise / API-key paths when present.
     envKeyNames: ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENAI_API_KEY"],
     vaultSecretName: "gemini_api_key",
     vaultSecretId: "gemini-api-key",
     probeArgs: ["--version"],
-    docsUrl: "https://github.com/google-gemini/gemini-cli",
+    docsUrl: "https://antigravity.google/docs/cli/",
+    // Keep Directory agent id stable for existing installs; display name is Antigravity.
     agentId: "cli-gemini",
-    agentName: "Gemini",
+    agentName: "Antigravity",
     agentIcon: "sparkle",
   },
 ] as const;
@@ -163,7 +179,11 @@ const BY_AGENT_ID = new Map(CLI_HARNESS_CATALOG.map((e) => [e.agentId, e]));
 
 export function getCliHarness(id: string | null | undefined): CliHarnessEntry | null {
   if (!id?.trim()) return null;
-  return BY_ID.get(id.trim() as CliHarnessId) ?? null;
+  const key = id.trim();
+  if (key === LEGACY_GEMINI_CLI_HARNESS_ID) {
+    return BY_ID.get("antigravity_cli") ?? null;
+  }
+  return BY_ID.get(key as CliHarnessId) ?? null;
 }
 
 export function getCliHarnessByAgentId(

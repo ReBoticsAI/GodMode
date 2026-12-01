@@ -7859,6 +7859,7 @@ export type AdminBenchScoreRecord = {
   ok: boolean;
   measuredAt: string;
   latencyMs?: number;
+  trialId?: string;
   gates?: Record<string, boolean | string | number>;
   error?: string;
 };
@@ -7878,6 +7879,7 @@ export type AdminBenchEvent = {
   score: number;
   ok: boolean;
   latencyMs?: number;
+  trialId?: string;
   cause: string;
   error?: string;
   gates?: Record<string, boolean | string | number>;
@@ -7901,6 +7903,9 @@ export type AdminBenchSkillScore = {
   harnessProfile?: string;
   scaffoldHash?: string;
   mode?: "pinned" | "auto";
+  trialId?: string;
+  workspacePath?: string;
+  evidencePath?: string;
   chosenRosterId?: string;
   routeDecision?: Record<string, unknown>;
 };
@@ -7995,6 +8000,29 @@ export function fetchAdminAutoRouterBench(opts?: {
   );
 }
 
+export type AdminBenchQuotaCandidate = {
+  provider: "cohere" | "nvidia_nim" | "openrouter" | "routeway";
+  ok: boolean;
+  remaining: number | null;
+  limit: number | null;
+  modelId: string | null;
+  latencyMs: number | null;
+  detail: string;
+};
+
+export type AdminBenchPreflight = {
+  ok: boolean;
+  checks: Array<{ name: string; ok: boolean; detail: string }>;
+  quotaCandidates?: AdminBenchQuotaCandidate[];
+  recommendedThirdSeat?: AdminBenchQuotaCandidate | null;
+};
+
+export function fetchAdminBenchPreflight() {
+  return api<AdminBenchPreflight>(
+    "/godmode-inference/admin/auto-router/bench/preflight"
+  );
+}
+
 export function runAdminAutoRouterBench(opts: {
   suiteId: string;
   agentId?: string;
@@ -8004,6 +8032,9 @@ export function runAdminAutoRouterBench(opts: {
   experiment?: "fresh" | "harness" | "scaffold";
   harnessProfile?: string;
   scaffoldHint?: string;
+  trials?: number;
+  sourceVariant?: "default" | "heldout";
+  pluginCaseId?: "bench-ledger" | "bench-audit";
 }) {
   return api<{
     mode?: string;
@@ -8013,6 +8044,9 @@ export function runAdminAutoRouterBench(opts: {
     skillId?: string;
     records: AdminBenchScoreRecord[] | AdminBenchSkillScore[];
     ranAt: string;
+    benchRunId?: string;
+    trials?: number;
+    trialSummary?: { total: number; passed: number; passRate: number };
     autoSummary?: unknown;
     autoRouter: AdminAutoRouterSnapshot;
     bench: Partial<AdminAutoRouterBenchSnapshot> & {
@@ -8032,6 +8066,9 @@ export function runAdminAutoRouterBench(opts: {
         ? { harnessProfile: opts.harnessProfile }
         : {}),
       ...(opts.scaffoldHint ? { scaffoldHint: opts.scaffoldHint } : {}),
+      ...(opts.trials ? { trials: opts.trials } : {}),
+      ...(opts.sourceVariant ? { sourceVariant: opts.sourceVariant } : {}),
+      ...(opts.pluginCaseId ? { pluginCaseId: opts.pluginCaseId } : {}),
     }),
   });
 }
@@ -8055,6 +8092,9 @@ export function runUserAutoRouterBench(opts: {
   experiment?: "fresh" | "harness" | "scaffold";
   harnessProfile?: string;
   scaffoldHint?: string;
+  trials?: number;
+  sourceVariant?: "default" | "heldout";
+  pluginCaseId?: "bench-ledger" | "bench-audit";
 }) {
   return api<{
     mode?: string;
@@ -8081,6 +8121,9 @@ export function runUserAutoRouterBench(opts: {
         ? { harnessProfile: opts.harnessProfile }
         : {}),
       ...(opts.scaffoldHint ? { scaffoldHint: opts.scaffoldHint } : {}),
+      ...(opts.trials ? { trials: opts.trials } : {}),
+      ...(opts.sourceVariant ? { sourceVariant: opts.sourceVariant } : {}),
+      ...(opts.pluginCaseId ? { pluginCaseId: opts.pluginCaseId } : {}),
     }),
   });
 }

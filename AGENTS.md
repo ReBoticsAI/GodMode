@@ -18,8 +18,10 @@
 - UI and agents must consume the same kernel capability: web forms call the same action schema, agents use generated ObjectType tools or thin delegating wrappers. New static `write: true` AI tools require an entry in `scripts/ai-tool-parity-inventory.json`; prefer a declared action instead.
 - Protocol exceptions are wire-level only (cookies, streams or binary, ephemeral presence, read-only analytical POST, signed command or payment transport). Durable effects still kernel-dispatch; see `docs/OBJECTTYPE_KERNEL.md`.
 - Domain-specific integrations belong in external plugin repos, not OSS core. `plugins/` holds local examples. Core changes must not add private `@godmode-plugin-*` dependencies or operator PII (`npm run audit:oss`, `scripts/oss-debt.json`).
-- `sites/www` is not a separate app: the marketing site is served from `apps/web` at `/www` locally and `/` on Cloudflare Pages.
-- The Graph is a client R3F map over `GET /api/graph/projection`, not proof of per-node storage or compute isolation. Follow `.cursor/rules/graph-isolation-assumptions.mdc`: Hub not Heart, You on Graph versus `User` in objectType and API, and do not conflate map, SQLite universe, and isolation ladder.
+- `sites/www` is not a separate app: marketing embeds in the chat-first shell (`/?resource=site:…`; `/www/*` redirects). Cloudflare Pages may serve marketing at `/`.
+- Primary UX is the chat-first shell ([docs/CHAT_FIRST_SHELL.md](docs/CHAT_FIRST_SHELL.md)). Graph projection (`GET /api/graph/projection`) is an architecture/map API, not primary nav. Follow `.cursor/rules/graph-isolation-assumptions.mdc`: Hub not Heart, You versus `User` in objectType/API, and do not conflate map, SQLite universe, and isolation ladder.
+- Public naming: [docs/NAMING.md](docs/NAMING.md) (Command Center, Inference Router, Systems‑1 Prompt Router, RSI, Metadata Kernel). Architecture hub: [docs/architecture/index.md](docs/architecture/index.md).
+- Ship Core via the GodMode Roadmap Project Ready → Done loop (one working epic at a time).
 - Flow-core pattern: `GraphDoc -> compileGraphToSpec() -> Spec -> apply()`. Structure layout is a sidecar (`structure.graph_json` in `ai_settings`); tree edits write `structure_nodes`.
 
 ## Conventions that gates enforce

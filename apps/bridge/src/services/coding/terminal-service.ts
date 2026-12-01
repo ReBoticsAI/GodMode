@@ -11,6 +11,7 @@ import {
 } from "./terminal-sandbox.js";
 import { startTerminalEgressProxy } from "./terminal-egress-proxy.js";
 import { acquireTerminalSlot } from "./coding-quota.js";
+import { assertBenchTerminalCommandAllowed } from "../inference-router/bench-workspace.js";
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 const MAX_OUTPUT_BYTES = 512 * 1024;
@@ -52,6 +53,7 @@ export async function runTerminal(
   const rootOpts = { tenantId: opts.tenantId, root: opts.root };
   const cwdRel = opts.cwd?.trim() || ".";
   const cwd = resolveRepoPath(cwdRel, rootOpts);
+  assertBenchTerminalCommandAllowed(cwd, command);
   const codingRoot = resolveCodingRoot(rootOpts);
   const timeoutMs = Math.min(
     Math.max(Number(opts.timeoutMs ?? DEFAULT_TIMEOUT_MS), 1000),
@@ -108,6 +110,19 @@ export async function runTerminal(
       let stdout = "";
       let stderr = "";
       let timedOut = false;
+      let settled = false;
+
+      const finishError = (err: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        opts.abortSignal?.removeEventListener("abort", onAbort);
+        reject(err);
+      };
+
+      for (const stream of [proc.stdin, proc.stdout, proc.stderr]) {
+        stream?.on("error", finishError);
+      }
 
       const onAbort = () => {
         timedOut = true;
@@ -139,13 +154,11 @@ export async function runTerminal(
         opts.onOutput?.({ stream: "stderr", text });
       });
 
-      proc.on("error", (err) => {
-        clearTimeout(timer);
-        opts.abortSignal?.removeEventListener("abort", onAbort);
-        reject(err);
-      });
+      proc.on("error", finishError);
 
       proc.on("close", (code, signal) => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         opts.abortSignal?.removeEventListener("abort", onAbort);
         resolve({

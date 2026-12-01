@@ -21,7 +21,7 @@ export type PluginSqliteDb = {
   };
 };
 
-export const DOMAIN_ITEMS_TABLE = "domain_items";
+export const DOMAIN_ITEMS_TABLE = "__RECORD_TABLE__";
 
 type DomainItemRow = {
   id: string;
@@ -208,7 +208,7 @@ export function domainItemObjectTypeDef(opts: {
 
 /**
  * Register a domain ObjectType whose Records live only in openPluginDb
- * (`domain_items` table). Call ensureDomainItemsTable from tenant:install.
+ * (`__RECORD_TABLE__` table). Call ensureDomainItemsTable from tenant:install.
  */
 export function registerDomainSqliteObjectType(
   api: GodModePluginApi,

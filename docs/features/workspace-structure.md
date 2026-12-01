@@ -10,9 +10,12 @@ summary: "The left Directory tree is the canonical workspace structure. Built-in
 ![workspace-structure in GodMode](/features/workspace-structure.png)
 
 
-GodMode organizes work as anatomy:
 
-1. **Department**: a region of the body (for example Work, Life or a client project)
+Architecture: `docs/architecture/directory-structure.md`. Naming: `docs/NAMING.md`.
+
+GodMode organizes work as nested regions on the Directory tree:
+
+1. **Department**: a top-level region (for example Work, Life, or a client project)
 2. **Division**: groups work inside a region
 3. **Page**: a surface you open and use
 

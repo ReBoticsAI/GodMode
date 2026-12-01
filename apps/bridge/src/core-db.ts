@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from "uuid";
 import { config } from "./config.js";
 import { configureDbPragmas, logDbConfig } from "./services/db-config.js";
 import { backfillWelcomeWikiPages } from "./services/welcome-wiki.js";
+import { backfillPlatformWikiPages } from "./services/platform-wiki-seed.js";
 import {
   addCol,
   columnExists,
@@ -681,6 +682,8 @@ export function initCoreDb(): CoreDatabase {
   coreDbSingleton = db;
   // After singleton so getTenantDb → getCloudDb works during wiki Workspace writes.
   backfillWelcomeWikiPages(db);
+  // Refresh platform feature wiki from docs/features/*.md for existing tenants.
+  backfillPlatformWikiPages(db);
   return db;
 }
 

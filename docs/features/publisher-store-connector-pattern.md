@@ -1,4 +1,13 @@
+---
+slug: publisher-store-connector-pattern
+title: "Publisher / store connector pattern"
+section: "Social and extension"
+location: "Directory → Marketplace · plugin connectors"
+summary: "Catalog pattern for publisher and store console connectors outside Core identity."
+---
 # Publisher / store console connector pattern
+
+Architecture: `docs/architecture/marketplace.md`, `docs/architecture/plugin-platform.md`. Naming: `docs/NAMING.md`.
 
 Channel and store consoles stay vendor plugins or Official packs. Core owns media tools, pages, schedules, Authority, and this **catalog** so Intelligence can install a connector instead of growing vendor consoles in public GodMode.
 

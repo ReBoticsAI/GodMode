@@ -1,7 +1,18 @@
 import { CLOUD_APP_ORIGIN } from "./cloudAppUrl";
 
-/** Cloud Bridge base for unauthenticated Marketplace public JSON (#688). */
-export const MARKETPLACE_PUBLIC_API_BASE = `${CLOUD_APP_ORIGIN}/api/marketplace/commerce`;
+const COMMERCE_API_PATH = "/api/marketplace/commerce";
+
+/**
+ * Unauthenticated Marketplace public JSON (#688).
+ * Prefer same-origin Bridge (Vite proxy, SaaS app, self-host) so visitors are not
+ * blocked by Cloud CORS. Fall back to Cloud when this host has no /api Bridge.
+ */
+export function marketplacePublicApiBase(): string {
+  return COMMERCE_API_PATH;
+}
+
+/** @deprecated Prefer marketplacePublicApiBase(); kept for imports that expect a string. */
+export const MARKETPLACE_PUBLIC_API_BASE = COMMERCE_API_PATH;
 
 export type PublicCatalogListing = {
   id: string;
@@ -22,6 +33,7 @@ export type PublicOfficialEntry = {
   description?: string;
   priceCents?: number;
   price_cents?: number;
+  kind?: string;
 };
 
 export type PublicSellerListing = {
@@ -43,10 +55,22 @@ export type PublicSellerStorefront = {
   listings: PublicSellerListing[];
 };
 
+async function fetchMarketplacePublic(path: string): Promise<Response> {
+  const relativeUrl = `${COMMERCE_API_PATH}${path}`;
+  try {
+    const local = await fetch(relativeUrl);
+    if (local.ok || local.status === 404) return local;
+    // Bridge 5xx / unexpected: try Cloud.
+  } catch {
+    // No Bridge on this host (static Pages): try Cloud.
+  }
+  return fetch(`${CLOUD_APP_ORIGIN}${COMMERCE_API_PATH}${path}`);
+}
+
 export async function fetchPublicOfficialCatalog(): Promise<{
   entries: PublicOfficialEntry[];
 }> {
-  const res = await fetch(`${MARKETPLACE_PUBLIC_API_BASE}/catalog/official/public`);
+  const res = await fetchMarketplacePublic("/catalog/official/public");
   if (!res.ok) throw new Error(`Official catalog failed (${res.status})`);
   const json = (await res.json()) as {
     entries?: PublicOfficialEntry[];
@@ -60,7 +84,7 @@ export async function fetchPublicCommunityCatalog(): Promise<{
   listings: PublicCatalogListing[];
   entries: PublicOfficialEntry[];
 }> {
-  const res = await fetch(`${MARKETPLACE_PUBLIC_API_BASE}/catalog/community/public`);
+  const res = await fetchMarketplacePublic("/catalog/community/public");
   if (!res.ok) throw new Error(`Community catalog failed (${res.status})`);
   const json = (await res.json()) as {
     listings?: PublicCatalogListing[];
@@ -75,8 +99,8 @@ export async function fetchPublicCommunityCatalog(): Promise<{
 export async function fetchPublicSellerStorefront(
   handle: string
 ): Promise<PublicSellerStorefront | null> {
-  const res = await fetch(
-    `${MARKETPLACE_PUBLIC_API_BASE}/sellers/${encodeURIComponent(handle)}`
+  const res = await fetchMarketplacePublic(
+    `/sellers/${encodeURIComponent(handle)}`
   );
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`Seller storefront failed (${res.status})`);

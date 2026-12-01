@@ -139,6 +139,16 @@ async function buildPluginWithEsbuildUnchecked(
   return { ok: true, pluginRoot: resolved, outputs };
 }
 
+/**
+ * Benchmark-only build path. Callers must pass a throwaway workspace root.
+ * Deploy authority is intentionally bypassed because there is no tenant install.
+ */
+export async function buildPluginForBench(
+  pluginRoot: string
+): Promise<{ ok: true; pluginRoot: string; outputs: string[] }> {
+  return buildPluginWithEsbuildUnchecked(pluginRoot);
+}
+
 /** Build if dist entry missing; used by Marketplace Unofficial and Intelligence. */
 export async function ensurePluginBuilt(
   pluginRoot: string,

@@ -34,6 +34,8 @@ export interface LoadedWebPlugin {
 class WebPluginRuntime {
   private readonly plugins: LoadedWebPlugin[] = [];
   private readonly extraRenderers = new Map<string, () => ReactElement>();
+  /** Maps page kind → owning plugin id, for error reporting. */
+  private readonly kindToPlugin = new Map<string, string>();
 
   register(manifest: { id: string; version: string; name: string }, registerFn: GodModeWebPluginRegister): void {
     const routes: PluginRouteDef[] = [];
@@ -41,6 +43,9 @@ class WebPluginRuntime {
     const pageKinds: PluginPageKindDef[] = [];
     const shellChrome: PluginShellChrome[] = [];
     const rootProviders: PluginRootProviderDef[] = [];
+
+    // Track kind → plugin mapping for error reporting.
+    // (Populated after registerFn runs, since kinds are registered during the call.)
 
     const api: GodModeWebPluginApi = {
       manifest,
@@ -92,6 +97,7 @@ class WebPluginRuntime {
           for (const k of kinds) {
             const Comp = k.component;
             webPluginRuntime.extraRenderers.set(k.kind, () => createElement(Comp));
+            webPluginRuntime.kindToPlugin.set(k.kind, manifest.id);
           }
         },
       },
@@ -170,6 +176,21 @@ class WebPluginRuntime {
     return this.plugins.map((p) => p.id);
   }
 
+  /** Returns the plugin id that owns a page kind, or null if not a plugin kind. */
+  pluginForKind(kind: string): string | null {
+    return this.kindToPlugin.get(kind) ?? null;
+  }
+
+  /** Returns true if the kind is a plugin kind (not a core kind). */
+  isPluginKind(kind: string): boolean {
+    return this.kindToPlugin.has(kind);
+  }
+
+  /** Returns true if the kind is currently registered (plugin loaded). */
+  hasKind(kind: string): boolean {
+    return this.extraRenderers.has(kind);
+  }
+
   /** Drop a prior web registration so a newer bundle can re-register kinds. */
   unregister(pluginId: string): void {
     const idx = this.plugins.findIndex((p) => p.id === pluginId);
@@ -177,6 +198,7 @@ class WebPluginRuntime {
     const [removed] = this.plugins.splice(idx, 1);
     for (const k of removed.pageKinds) {
       this.extraRenderers.delete(k.kind);
+      this.kindToPlugin.delete(k.kind);
     }
   }
 

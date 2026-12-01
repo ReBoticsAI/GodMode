@@ -63,9 +63,23 @@ export function extractSessionIdFromCliOutput(stdout: string): string | null {
   for (let i = lines.length - 1; i >= 0; i--) {
     try {
       const obj = JSON.parse(lines[i]) as Record<string, unknown>;
-      for (const key of ["sessionID", "sessionId", "session_id", "id"]) {
+      for (const key of [
+        "sessionID",
+        "sessionId",
+        "session_id",
+        "conversation_id",
+        "conversationId",
+        "id",
+      ]) {
         const v = obj[key];
         if (typeof v === "string" && v.trim()) return v.trim();
+      }
+      // Antigravity stream-json init: { event: "init", conversation_id: "…" }
+      if (obj.event === "init") {
+        for (const key of ["conversation_id", "conversationId"]) {
+          const v = obj[key];
+          if (typeof v === "string" && v.trim()) return v.trim();
+        }
       }
       const session = obj.session;
       if (session && typeof session === "object") {

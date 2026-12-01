@@ -326,7 +326,7 @@ export function BackendTab({
                 saveAgent({ config: { ...cfg, cliHarnessId: undefined } });
                 return;
               }
-              applyHarness(v);
+              if (v) applyHarness(v);
             }}
           >
             <SelectTrigger className="h-8 text-xs">

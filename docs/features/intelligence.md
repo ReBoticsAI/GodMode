@@ -2,23 +2,26 @@
 slug: intelligence
 title: "Intelligence"
 section: "Platform and agents"
-location: "Chat panel → agent picker"
-summary: "Platform agent / nervous system: grow GodMode and its anatomy from chat."
+location: "Directory → Intelligence (primary chat)"
+summary: "Built-in platform agent: grow the Command Center from chat."
 ---
 # Intelligence
 
 ![intelligence in GodMode](/features/intelligence.png)
 
 
-**Intelligence** is the built-in **platform agent**. It is the nervous system: talk to it to grow GodMode and its anatomy (structure, agents, wiki, plugins and cross-cutting ops) from chat.
+
+Architecture: `docs/architecture/agent-system.md`, `docs/architecture/chat-turn-loop.md`. Naming: `docs/NAMING.md`.
+
+**Intelligence** is the built-in **platform agent**. Talk to it from the primary chat pane to grow the Command Center: structure, agents, wiki, plugins, and cross-cutting operations.
 
 ## Where to open
 
-Chat panel → agent picker → **Intelligence**
+Directory → **Intelligence** (primary chat). Pick **Intelligence** in the agent picker when you are already in chat.
 
 ## What it is not
 
-Intelligence is not the product name and not the model (the brain). **GodMode** is the body. Intelligence is the agent you talk to in order to grow it.
+Intelligence is not the product name and not the inference model. **GodMode** is the Command Center. Intelligence is the agent you talk to in order to grow it.
 
 ## Agent notes
 

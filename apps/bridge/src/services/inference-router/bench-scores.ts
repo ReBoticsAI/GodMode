@@ -19,6 +19,7 @@ export type BenchScoreRecord = {
   ok: boolean;
   measuredAt: string;
   latencyMs?: number;
+  trialId?: string;
   gates?: Record<string, boolean | string | number>;
   error?: string;
 };

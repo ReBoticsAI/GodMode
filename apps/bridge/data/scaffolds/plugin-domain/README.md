@@ -20,7 +20,7 @@ Install seeds:
 
 Empty Welcome copy appears only when total is 0.
 
-This scaffold registers ObjectType `__RECORD_TYPE__` with a RecordAdapter over `domain_items` in plugin SQLite.
+This scaffold registers ObjectType `__RECORD_TYPE__` with a RecordAdapter over `__RECORD_TABLE__` in plugin SQLite.
 
 After install, prove with generated tools (or generics):
 

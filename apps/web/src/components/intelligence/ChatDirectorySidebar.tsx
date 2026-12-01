@@ -27,6 +27,7 @@ import {
   fetchAiArtifact,
   fetchAiArtifacts,
   fetchInstalledCatalog,
+  fetchNotifications,
   fetchTenantMembers,
   lookupUserByEmail,
   type AiArtifact,
@@ -72,6 +73,7 @@ import {
   collectShellNodeAgentIds,
   findDashboardNode,
   groupShellNodesByAgentOwner,
+  isShellStructurePage,
   personalAgentDrawerSection,
   shellResourceLabel,
   shellResourceTarget,
@@ -208,6 +210,8 @@ export function ChatDirectorySidebar({
   const [collapsedSections, setCollapsedSections] = useState<Set<string>>(
     () => new Set()
   );
+  const [notificationCount, setNotificationCount] = useState(0);
+  const [selectedPluginId, setSelectedPluginId] = useState<string | null>(null);
   const { user, activeTenantId } = useTenant();
   const { nodes } = useStructure();
   const shellChrome = useOptionalChatShellChrome();
@@ -297,6 +301,28 @@ export function ChatDirectorySidebar({
       cancelled = true;
     };
   }, [activeTenantId, isVisitor, loadInstalledPlugins]);
+
+  useEffect(() => {
+    if (isVisitor || !activeTenantId) {
+      setNotificationCount(0);
+      return;
+    }
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const res = await fetchNotifications({ unreadOnly: true, limit: 100 });
+        if (!cancelled) setNotificationCount(res.notifications.length);
+      } catch {
+        if (!cancelled) setNotificationCount(0);
+      }
+    };
+    void load();
+    const timer = window.setInterval(() => void load(), 60_000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [activeTenantId, isVisitor]);
 
   const ownershipAgentIds = useMemo(() => {
     if (isVisitor) return [];
@@ -406,9 +432,26 @@ export function ChatDirectorySidebar({
           agentIds.set(c.pluginId, ids);
         }
       }
+      // Scaffolded plugins seed a root whose id is the plugin id. Attribute
+      // that subtree when an install predates the contribution registry so
+      // its pages do not merge into the owner's personal Directory section.
+      for (const plugin of installedPlugins) {
+        if (nodeIds.has(plugin.id)) continue;
+        const root = flatShellNodes.find(
+          (node) => node.id === plugin.id && node.parentId === null
+        );
+        if (!root) continue;
+        const ids = new Set<string>();
+        const walk = (node: StructureNode) => {
+          ids.add(node.id);
+          for (const child of node.children) walk(child);
+        };
+        walk(root);
+        nodeIds.set(plugin.id, ids);
+      }
     }
     return { nodeIds, agentIds };
-  }, [installedPlugins, isVisitor, pluginContributions]);
+  }, [flatShellNodes, installedPlugins, isVisitor, pluginContributions]);
 
   const hiddenShellNodeIds = useMemo(() => {
     const ids = new Set<string>();
@@ -423,8 +466,13 @@ export function ChatDirectorySidebar({
     for (const owned of pluginContributionMaps.agentIds.values()) {
       for (const id of owned) ids.add(id);
     }
+    for (const nodeIds of pluginContributionMaps.nodeIds.values()) {
+      for (const id of collectShellNodeAgentIds(flatShellNodes, nodeIds)) {
+        ids.add(id);
+      }
+    }
     return ids;
-  }, [pluginContributionMaps]);
+  }, [flatShellNodes, pluginContributionMaps]);
 
   const ownerGroups = useMemo(
     () =>
@@ -456,6 +504,7 @@ export function ChatDirectorySidebar({
   const selectedShellNodeId = useMemo(() => {
     const occupant: ShellDrawerOccupant | null = shellChrome?.drawer ?? null;
     if (!occupant) return null;
+    if (occupant.kind === "structure") return occupant.nodeId;
     if (occupant.kind === "dashboard") return dashboardId;
     if (occupant.kind === "canvas") {
       return flatShellNodes.find((node) => node.kind === "canvas")?.id ?? null;
@@ -496,12 +545,33 @@ export function ChatDirectorySidebar({
   const openShellResource = (nodeId: string) => {
     const node = flatShellNodes.find((n) => n.id === nodeId);
     if (!node) return;
+    // Track which plugin this node belongs to (for sidebar highlighting).
+    let isPluginNode = false;
+    for (const [pluginId, ids] of pluginContributionMaps.nodeIds) {
+      if (ids.has(nodeId)) {
+        setSelectedPluginId(pluginId);
+        isPluginNode = true;
+        break;
+      }
+    }
+    if (!isPluginNode) {
+      setSelectedPluginId(null);
+    }
     if (node.kind === "canvas") {
       window.dispatchEvent(new CustomEvent("godmode:open-canvas"));
       return;
     }
     const target = shellResourceTarget(node);
-    if (!target) return;
+    if (!target) {
+      if (isShellStructurePage(node) && shellChrome) {
+        shellChrome.openPageDrawer({
+          kind: "structure",
+          nodeId: node.id,
+          label: shellResourceLabel(node, homeLabel),
+        });
+      }
+      return;
+    }
     if (target.kind === "agent") {
       const label = otherAgents.find((a) => a.agentId === target.agentId)?.label;
       onSelectAgent(target.agentId, label);
@@ -533,6 +603,7 @@ export function ChatDirectorySidebar({
     shellChrome?.drawer?.kind === "app" &&
     shellChrome.drawer.app.surface.tab === "marketplace";
   const openMarketplace = () => {
+    setSelectedPluginId(null);
     if (!shellChrome || !marketplaceSurface) return;
     shellChrome.openPageDrawer({
       kind: "app",
@@ -555,6 +626,15 @@ export function ChatDirectorySidebar({
             selected={selectedResourceId === node.id}
             className={hasChildren ? "pr-8" : undefined}
             onClick={() => {
+              if (node.folder && hasChildren) {
+                setExpandedResources((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(node.id)) next.delete(node.id);
+                  else next.add(node.id);
+                  return next;
+                });
+                return;
+              }
               onOpenResource(node.id);
               if (hasChildren) {
                 setExpandedResources((prev) => new Set(prev).add(node.id));
@@ -661,25 +741,33 @@ export function ChatDirectorySidebar({
 
   const renderOwnerGroup = (group: ShellResourceGroup) => {
     if (group.key === "cloud") {
-      if (cloudChannels.length === 0) {
+      if (
+        localChannelRows.length === 0 &&
+        godmodeChannelRows.length === 0 &&
+        otherCloudChannelRows.length === 0
+      ) {
         return (
           <p className="px-2 py-1 text-xs text-muted-foreground">
             {cloudLobbyOnline ? "No channels" : "Cloud lobby offline"}
           </p>
         );
       }
-      return cloudChannels.map((c) => renderChannel(c, { plane: "cloud" }));
-    }
-
-    if (group.key === "install") {
-      if (installChannels.length === 0) {
-        return (
-          <p className="px-2 py-1 text-xs text-muted-foreground">
-            No channels
-          </p>
-        );
-      }
-      return installChannels.map((c) => renderChannel(c, { plane: "install" }));
+      return (
+        <>
+          {localChannelRows}
+          {godmodeChannelRows.length > 0 ? (
+            <DirectorySubsection
+              title="GodMode"
+              sectionKey="chat-godmode"
+              collapsed={collapsedSections.has("chat-godmode")}
+              onToggle={() => toggleSection("chat-godmode")}
+            >
+              {godmodeChannelRows}
+            </DirectorySubsection>
+          ) : null}
+          {otherCloudChannelRows}
+        </>
+      );
     }
 
     if (group.key === "agents" || group.key === "agent") {
@@ -692,7 +780,7 @@ export function ChatDirectorySidebar({
       const visibleAgents = otherAgents.filter((a) =>
         visibleAgentIds.has(a.agentId)
       );
-      const agentRows = visibleAgents.map((a) => {
+      const renderAgentOwnedRow = (a: (typeof visibleAgents)[number]) => {
         const children = grouped.byAgent.get(a.agentId) ?? [];
         const rowKey = `agent-owned:${a.agentId}`;
         const expanded = children.length > 0 && expandedResources.has(rowKey);
@@ -705,6 +793,7 @@ export function ChatDirectorySidebar({
                 selected={isAgentRowSelected(a.agentId)}
                 className={children.length > 0 ? "pr-8" : undefined}
                 onClick={() => {
+                  setSelectedPluginId(null);
                   onSelectAgent(a.agentId, a.label);
                   if (children.length > 0) {
                     setExpandedResources((prev) => new Set(prev).add(rowKey));
@@ -739,8 +828,20 @@ export function ChatDirectorySidebar({
             ) : null}
           </div>
         );
-      });
-      if (looseRows.length === 0 && agentRows.length === 0) {
+      };
+
+      const codingAgentRows = visibleAgents
+        .filter((a) => a.agentId.startsWith("cli-"))
+        .map(renderAgentOwnedRow);
+      const otherAgentRows = visibleAgents
+        .filter((a) => !a.agentId.startsWith("cli-"))
+        .map(renderAgentOwnedRow);
+
+      if (
+        looseRows.length === 0 &&
+        codingAgentRows.length === 0 &&
+        otherAgentRows.length === 0
+      ) {
         return (
           <p className="px-2 py-1 text-xs text-muted-foreground">No agents</p>
         );
@@ -748,7 +849,17 @@ export function ChatDirectorySidebar({
       return (
         <>
           {looseRows}
-          {agentRows}
+          {otherAgentRows}
+          {codingAgentRows.length > 0 ? (
+            <DirectorySubsection
+              title="Coding Agents"
+              sectionKey="agents-coding"
+              collapsed={collapsedSections.has("agents-coding")}
+              onToggle={() => toggleSection("agents-coding")}
+            >
+              {codingAgentRows}
+            </DirectorySubsection>
+          ) : null}
         </>
       );
     }
@@ -756,13 +867,6 @@ export function ChatDirectorySidebar({
     if (group.key === "marketplace") {
       return (
         <>
-          <DirectoryRow
-            label="Browse Marketplace"
-            icon={<StoreIcon data-icon="inline-start" />}
-            selected={marketplaceSelected}
-            disabled={!shellChrome || !marketplaceSurface}
-            onClick={openMarketplace}
-          />
           {installedPlugins.map((plugin) => {
             const nodeIds = pluginContributionMaps.nodeIds.get(plugin.id);
             const agentIds = pluginContributionMaps.agentIds.get(plugin.id);
@@ -787,31 +891,51 @@ export function ChatDirectorySidebar({
                 icon={<BotIcon data-icon="inline-start" />}
                 treeChild
                 selected={isAgentRowSelected(a.agentId)}
-                onClick={() => onSelectAgent(a.agentId, a.label)}
+                onClick={() => { setSelectedPluginId(null); onSelectAgent(a.agentId, a.label); }}
               />
             ));
             const childCount = pluginNodes.length + pluginAgentRows.length;
             const rowKey = `marketplace-plugin-${plugin.id}`;
             const expanded = childCount > 0 && expandedResources.has(rowKey);
+            // Find the plugin's root structure node (top-level contributed node).
+            const rootNodeId = nodeIds
+              ? [...nodeIds]
+                  .filter((id) => {
+                    const node = flatShellNodes.find((n) => n.id === id);
+                    if (!node) return false;
+                    // Prefer nodes whose ID contains the plugin id
+                    return id.toLowerCase().includes(plugin.id.toLowerCase());
+                  })[0] ??
+                [...nodeIds]
+                  .filter((id) => {
+                    const node = flatShellNodes.find((n) => n.id === id);
+                    return !!node && (!node.parentId || !nodeIds.has(node.parentId));
+                  })[0] ??
+                null
+              : null;
+            const pluginSelected = selectedPluginId === plugin.id;
             return (
               <div key={rowKey} className="flex flex-col gap-0.5">
                 <div className="relative">
                   <DirectoryRow
                     label={plugin.label}
                     icon={<PackageIcon data-icon="inline-start" />}
-                    treeChild
-                    selected={marketplaceSelected}
+                    selected={pluginSelected}
                     className={childCount > 0 ? "pr-8" : undefined}
                     onClick={() => {
+                      setSelectedPluginId(plugin.id);
+                      if (rootNodeId) {
+                        openShellResource(rootNodeId);
+                      } else {
+                        openMarketplace();
+                      }
                       if (childCount > 0) {
                         setExpandedResources((prev) => {
                           const next = new Set(prev);
-                          if (next.has(rowKey)) next.delete(rowKey);
-                          else next.add(rowKey);
+                          next.add(rowKey);
                           return next;
                         });
                       }
-                      openMarketplace();
                     }}
                   />
                   {childCount > 0 ? (
@@ -947,6 +1071,31 @@ export function ChatDirectorySidebar({
 
     const ownedNodes = group.nodes;
 
+    if (group.key === "platform") {
+      const marketplaceRow = (
+        <DirectoryRow
+          label="Marketplace"
+          icon={<StoreIcon data-icon="inline-start" />}
+          selected={marketplaceSelected}
+          disabled={!shellChrome || !marketplaceSurface}
+          onClick={openMarketplace}
+        />
+      );
+      const settingsIdx = ownedNodes.findIndex(
+        (node) => node.id === "platform-settings" || node.kind === "settings"
+      );
+      const before =
+        settingsIdx >= 0 ? ownedNodes.slice(0, settingsIdx) : ownedNodes;
+      const after = settingsIdx >= 0 ? ownedNodes.slice(settingsIdx) : [];
+      return (
+        <>
+          {before.map((node) => renderShellNode(node))}
+          {marketplaceRow}
+          {after.map((node) => renderShellNode(node))}
+        </>
+      );
+    }
+
     if (ownedNodes.length === 0) {
       return (
         <p className="px-2 py-1 text-xs text-muted-foreground">No resources</p>
@@ -1076,13 +1225,24 @@ export function ChatDirectorySidebar({
             icon={<BotIcon data-icon="inline-start" />}
             treeChild
             selected={isAgentRowSelected(agentId)}
-            onClick={() => onSelectAgent(agentId, slug)}
+            onClick={() => { setSelectedPluginId(null); onSelectAgent(agentId, slug); }}
           />
         ) : null}
         {!isVisitor && agentId ? renderDocuments(agentId) : null}
       </div>
     );
   };
+
+  const godmodeCloudSlugs = new Set(["general", "dev", "roadmap", "support"]);
+  const localChannelRows = installChannels.map((c) =>
+    renderChannel(c, { plane: "install" })
+  );
+  const godmodeChannelRows = cloudChannels
+    .filter((c) => godmodeCloudSlugs.has(c.slug.toLowerCase()))
+    .map((c) => renderChannel(c, { plane: "cloud" }));
+  const otherCloudChannelRows = cloudChannels
+    .filter((c) => !godmodeCloudSlugs.has(c.slug.toLowerCase()))
+    .map((c) => renderChannel(c, { plane: "cloud" }));
 
   return (
     <aside
@@ -1093,24 +1253,45 @@ export function ChatDirectorySidebar({
     >
       {isVisitor ? (
         <div className="border-b px-3 py-2">
-          <Alert className="py-1.5 text-xs">
+          <Alert className="border-amber-500/60 py-1.5 text-xs">
             <InfoIcon />
             <AlertDescription className="text-xs text-muted-foreground">
               Visitor mode is read-only outside chat.
             </AlertDescription>
           </Alert>
         </div>
-      ) : !entitlement?.ok ? (
-        <div className="border-b px-3 py-2">
-          <Alert className="py-1.5 text-xs">
-            <InfoIcon />
-            <AlertDescription className="text-xs text-muted-foreground">
-              Public channels are read-only until Cloud, Seller, or paid
-              Inference.
-            </AlertDescription>
-          </Alert>
-        </div>
-      ) : null}
+      ) : (
+        (() => {
+          const blocked = !entitlement?.ok;
+          const hasNotifications = notificationCount > 0;
+          const tone = blocked
+            ? "border-red-500/70"
+            : hasNotifications
+              ? "border-amber-500/70"
+              : "border-emerald-500/70";
+          const message = blocked
+            ? "Public channels are read-only until Cloud, Seller, or paid Inference."
+            : hasNotifications
+              ? `${notificationCount} unread notification${notificationCount === 1 ? "" : "s"}.`
+              : "Public channels are available.";
+          return (
+            <div className="border-b px-3 py-2">
+              <Alert className={cn("py-1.5 text-xs", tone)}>
+                <InfoIcon />
+                <AlertDescription className="text-xs text-muted-foreground">
+                  <span>{message}</span>
+                  {blocked && hasNotifications ? (
+                    <span className="ml-1">
+                      {notificationCount} unread notification
+                      {notificationCount === 1 ? "" : "s"}.
+                    </span>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            </div>
+          );
+        })()
+      )}
 
       <ScrollArea className="min-h-0 flex-1">
         <div className="flex flex-col gap-1 px-2 py-2">
@@ -1156,6 +1337,50 @@ export function ChatDirectorySidebar({
         </div>
       </ScrollArea>
     </aside>
+  );
+}
+
+function DirectorySubsection({
+  title,
+  children,
+  sectionKey,
+  collapsed = false,
+  onToggle,
+}: {
+  title: string;
+  children: ReactNode;
+  sectionKey?: string;
+  collapsed?: boolean;
+  onToggle?: () => void;
+}) {
+  const collapsible = Boolean(sectionKey && onToggle);
+  return (
+    <div className="flex flex-col gap-0.5">
+      {collapsible ? (
+        <div className="relative">
+          <button
+            type="button"
+            className="flex w-full items-center gap-1 px-2 pt-2 pb-0.5 pr-8 text-left text-[11px] font-medium uppercase tracking-wide text-muted-foreground/80 hover:text-muted-foreground"
+            aria-expanded={!collapsed}
+            aria-label={`${collapsed ? "Expand" : "Collapse"} ${title}`}
+            onClick={onToggle}
+          >
+            <span className="min-w-0 flex-1 truncate">{title}</span>
+          </button>
+          <ChevronRightIcon
+            className={cn(
+              "pointer-events-none absolute right-2 top-1/2 size-3 -translate-y-1/2 text-muted-foreground/80 transition-transform",
+              !collapsed && "rotate-90"
+            )}
+          />
+        </div>
+      ) : (
+        <div className="px-2 pt-2 pb-0.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/80">
+          {title}
+        </div>
+      )}
+      {!collapsible || !collapsed ? children : null}
+    </div>
   );
 }
 

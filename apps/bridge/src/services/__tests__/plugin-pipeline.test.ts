@@ -173,9 +173,11 @@ describe("plugin loop reliability (#433)", () => {
 
     const pluginDb = openPluginSqlite("pipeline-bar", "tenant-a");
     const tables = pluginDb
-      .prepare(`SELECT name FROM sqlite_master WHERE type='table' AND name='domain_items'`)
+      .prepare(
+        `SELECT name FROM sqlite_master WHERE type='table' AND name='pipeline_bar_items'`
+      )
       .all() as Array<{ name: string }>;
-    expect(tables).toEqual([{ name: "domain_items" }]);
+    expect(tables).toEqual([{ name: "pipeline_bar_items" }]);
 
     const installed = listInstalledPlugins(core, "tenant-a");
     expect(installed).toEqual(

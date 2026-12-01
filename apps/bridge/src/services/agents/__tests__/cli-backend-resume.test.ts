@@ -28,7 +28,7 @@ vi.mock("../cli-harness-auth.js", () => ({
   buildHarnessSpawnEnv: () => ({ ...process.env }),
 }));
 
-import { CliBackend } from "../cli-backend.js";
+import { CliBackend, quoteWindowsArg } from "../cli-backend.js";
 import {
   getCliHarnessSessionId,
   setCliHarnessSessionId,
@@ -100,6 +100,47 @@ describe("CliBackend resume", () => {
 
     expect(answer).toContain("done");
     expect(getCliHarnessSessionId(db, "cli-opencode", "chat-1")).toBe("ses_new");
+    expect(spawnMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs CLI trials in the bench workspace override cwd", async () => {
+    const db = openDb();
+    const benchRoot = "C:\\bench\\trial-1\\workspace";
+    spawnMock.mockImplementation(
+      (
+        _cmd: string,
+        args: string[],
+        opts: { cwd?: string; stdio?: string[] }
+      ) => {
+        expect(opts.cwd).toBe(benchRoot);
+        expect(opts.stdio).toEqual(["ignore", "pipe", "pipe"]);
+        expect(args).toContain(
+          process.platform === "win32" ? quoteWindowsArg("fix the bug") : "fix the bug"
+        );
+        return fakeProc(
+          JSON.stringify({ sessionID: "ses_bench", text: "done", type: "result" })
+        );
+      }
+    );
+
+    const agent = {
+      id: "cli-opencode",
+      name: "OpenCode",
+      backend: "cli",
+      config: {
+        cliHarnessId: "opencode",
+        model: "opencode/big-pickle",
+        cwd: "C:\\live\\workspace",
+      },
+    } as unknown as AiAgent;
+
+    const answer = await new CliBackend().run({
+      agent,
+      messages: [{ role: "user", content: "fix the bug" }],
+      toolCtx: { db, chatId: "bench-chat", benchWorkspaceRoot: benchRoot },
+    } as AgentRunRequest);
+
+    expect(answer).toContain("done");
     expect(spawnMock).toHaveBeenCalledTimes(1);
   });
 });

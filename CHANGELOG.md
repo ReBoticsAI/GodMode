@@ -6,13 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Architecture hub under `docs/architecture/` (Command Center overview, turn
+  timeline, per-system breakdowns) plus `docs/NAMING.md` for marketing vs
+  internal names (Inference Router, Systems‑1 Prompt Router, RSI, Metadata Kernel).
+- Feature page for Recursive Self Improvement; public copy uses Command Center
+  + full manifesto (Digital Body sell metaphor retired).
+- Shell tour dialog after FirstRunWizard; platform wiki backfill on Cloud boot.
+
 ### Changed
 
+- Chat-first shell is primary UX (Directory, chat, unified drawer). Graph chrome
+  is not first land.
 - Directory personal plane is titled by first name only. Wiki is a top-level
   Platform row beside Settings. Canvas under the personal plane owns Write,
   which uses the Coding workspace file tree.
 - Canvas kind tabs no longer include Document or Code. Document artifacts open
   Write instead.
+- Marketing Overview and README are short Command Center sell surfaces; depth
+  lives in Features and architecture docs.
+- Overview / README hero is a real chat-first UI walkthrough video (MP4 + GIF
+  fallback), not AI mock banner art. GitHub README plays from the `demo-assets`
+  release CDN.
+- Welcome wiki and onboarding docs describe Directory / drawer / Canvas instead
+  of Graph-first land.
+- CLI harness agent formerly Gemini now uses Google Antigravity CLI (`agy`).
+  Directory id `cli-gemini` is unchanged; legacy `cliHarnessId: gemini_cli`
+  still resolves.
 
 ### Removed
 
@@ -20,6 +41,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   channel, handle, and agent data deleted by migrations.
 - Standalone Coding, Browser, Bank, and Platform API keys Directory rows.
   Inference key management remains in Vault.
+- Unused standalone `MarketingRoutes` mount path (marketing embeds in the shell).
 
 ## [1.0.1] - 2026-10-03
 

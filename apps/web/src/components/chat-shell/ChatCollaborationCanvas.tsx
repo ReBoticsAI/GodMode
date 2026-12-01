@@ -4,9 +4,12 @@ import {
   MonitorIcon,
   MusicIcon,
   PenLineIcon,
+  PlusIcon,
   TerminalIcon,
   VideoIcon,
+  XIcon,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
@@ -186,7 +189,7 @@ function CanvasBody({ canvas }: { canvas: CollaborationCanvasState }) {
 
 /**
  * Collaboration canvas body. When `embedded`, the unified shell drawer owns
- * chrome (title/close); this renders kind tabs + body only.
+ * chrome (title/close); this renders canvas tabs, a kind selector, and body.
  */
 export function ChatCollaborationCanvas({
   className,
@@ -203,6 +206,11 @@ export function ChatCollaborationCanvas({
     body: "",
     sessionId: null,
   };
+  const tabs = api?.tabs ?? [];
+  const activeTabId = api?.activeTabId ?? null;
+  const openCanvas = api?.openCanvas ?? (() => undefined);
+  const closeTab = api?.closeTab ?? (() => undefined);
+  const focusTab = api?.focusTab ?? (() => undefined);
   const setCanvasKind = api?.setCanvasKind ?? (() => undefined);
   const setCanvasTitle = api?.setCanvasTitle ?? (() => undefined);
 
@@ -232,6 +240,64 @@ export function ChatCollaborationCanvas({
           />
         </div>
       )}
+
+      {tabs.length > 0 ? (
+        <div className="flex min-w-0 items-center gap-1 border-b px-2 py-1">
+          <div
+            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            role="tablist"
+            aria-label="Canvas tabs"
+          >
+            {tabs.map((tab) => {
+              const active = tab.id === activeTabId;
+              return (
+                <div
+                  key={tab.id}
+                  className={cn(
+                    "group flex shrink-0 items-center rounded-md border text-xs",
+                    active
+                      ? "border-border bg-muted text-foreground"
+                      : "border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                  )}
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className="max-w-40 truncate px-2 py-1 text-left"
+                    onClick={() => focusTab(tab.id)}
+                    title={tab.title || "Untitled"}
+                  >
+                    {tab.title || "Untitled"}
+                  </button>
+                  <button
+                    type="button"
+                    className="mr-1 rounded-sm p-0.5 opacity-60 hover:bg-background/60 hover:opacity-100"
+                    aria-label={`Close ${tab.title || "Untitled"} canvas`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      closeTab(tab.id);
+                    }}
+                  >
+                    <XIcon className="size-3" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-7 shrink-0"
+            aria-label="New canvas tab"
+            onClick={() => openCanvas({ kind: canvas.kind })}
+          >
+            <PlusIcon className="size-3.5" />
+          </Button>
+        </div>
+      ) : null}
+
       <Tabs
         value={canvas.kind}
         onValueChange={(v) => setCanvasKind(v as CollaborationCanvasKind)}

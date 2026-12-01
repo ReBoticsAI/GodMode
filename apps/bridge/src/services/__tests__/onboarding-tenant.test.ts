@@ -1,11 +1,11 @@
 /**
- * Lightweight checks for per-tenant onboarding helpers.
- * Run: npx tsx apps/bridge/src/services/__tests__/onboarding-tenant.test.ts
+ * Per-tenant onboarding helpers (hub: Vault keys mark llmReady; env keys do not).
  */
 process.env.DEPLOYMENT_MODE = "hub";
 
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
+import { describe, it } from "vitest";
 import type { AppDatabase } from "../../db.js";
 import type { LlmManager } from "../llm-manager.js";
 
@@ -41,108 +41,84 @@ const stubLlm = {
   getStatus: () => ({ state: "stopped" as const }),
 } as unknown as LlmManager;
 
-{
-  const db = emptyTenantDb();
-  const before = getOnboardingStatus(stubLlm, db);
-  assert.equal(before.completed, false);
-  assert.equal(before.llmReady, false);
-
-  markLlmReady(db);
-  const mid = getOnboardingStatus(stubLlm, db);
-  assert.equal(mid.llmReady, true);
-  assert.equal(mid.completed, false);
-
-  markOnboardingComplete(db);
-  const after = getOnboardingStatus(stubLlm, db);
-  assert.equal(after.completed, true);
-  assert.equal(after.llmReady, true);
-
-  resetOnboarding(db);
-  const reset = getOnboardingStatus(stubLlm, db);
-  assert.equal(reset.completed, false);
-  assert.equal(reset.llmReady, false);
-}
-
-{
-  const a = emptyTenantDb();
-  const b = emptyTenantDb();
-  markOnboardingComplete(a);
-  markLlmReady(a);
-  const statusB = getOnboardingStatus(stubLlm, b);
-  assert.equal(statusB.completed, false, "other workspace must not inherit onboarding");
-  assert.equal(statusB.llmReady, false);
-}
-
-{
-  const none = getOnboardingStatus(stubLlm, null);
-  assert.equal(none.completed, false);
-  assert.equal(none.llmReady, false);
-}
-
-{
-  // Hub: process-env CURSOR_API_KEY must not skip the wizard for every tenant.
-  const prevKey = process.env.CURSOR_API_KEY;
-  process.env.CURSOR_API_KEY = "test-platform-cursor-key";
-  try {
+describe("onboarding-tenant", () => {
+  it("tracks llmReady and completed flags per workspace", () => {
     const db = emptyTenantDb();
-    const status = getOnboardingStatus(stubLlm, db);
-    assert.equal(status.cursorConnected, true, "env key is visible as connected");
-    assert.equal(
-      status.llmReady,
-      false,
-      "hub must not treat platform CURSOR_API_KEY as tenant llmReady"
-    );
-  } finally {
-    if (prevKey === undefined) delete process.env.CURSOR_API_KEY;
-    else process.env.CURSOR_API_KEY = prevKey;
-  }
-}
+    const before = getOnboardingStatus(stubLlm, db);
+    assert.equal(before.completed, false);
+    assert.equal(before.llmReady, false);
 
-{
-  // Hub: process-env OpenAI key must not mark every tenant llmReady.
-  const prevKey = process.env.OPENAI_API_KEY;
-  process.env.OPENAI_API_KEY = "test-platform-openai-key";
-  try {
-    const db = emptyTenantDb();
-    const status = getOnboardingStatus(stubLlm, db);
-    assert.equal(
-      status.llmReady,
-      false,
-      "hub must not treat platform OPENAI_API_KEY as tenant llmReady"
-    );
-  } finally {
-    if (prevKey === undefined) delete process.env.OPENAI_API_KEY;
-    else process.env.OPENAI_API_KEY = prevKey;
-  }
-}
+    markLlmReady(db);
+    const mid = getOnboardingStatus(stubLlm, db);
+    assert.equal(mid.llmReady, true);
+    assert.equal(mid.completed, false);
 
-{
-  // Hub: Vault OpenAI / Anthropic / Cursor keys mark llmReady without the flag.
-  const openaiDb = emptyTenantDb();
-  upsertOpenAiApiKey(openaiDb, "sk-test-openai-vault-key");
-  assert.equal(
-    getOnboardingStatus(stubLlm, openaiDb).llmReady,
-    true,
-    "Vault OpenAI key should set llmReady on hub"
-  );
+    markOnboardingComplete(db);
+    const after = getOnboardingStatus(stubLlm, db);
+    assert.equal(after.completed, true);
+    assert.equal(after.llmReady, true);
 
-  const anthropicDb = emptyTenantDb();
-  upsertAnthropicApiKey(anthropicDb, "sk-ant-test-vault-key");
-  assert.equal(
-    getOnboardingStatus(stubLlm, anthropicDb).llmReady,
-    true,
-    "Vault Anthropic key should set llmReady on hub"
-  );
+    resetOnboarding(db);
+    const reset = getOnboardingStatus(stubLlm, db);
+    assert.equal(reset.completed, false);
+    assert.equal(reset.llmReady, false);
+  });
 
-  const cursorDb = emptyTenantDb();
-  upsertCursorApiKey(cursorDb, "cursor-test-vault-key");
-  const cursorStatus = getOnboardingStatus(stubLlm, cursorDb);
-  assert.equal(cursorStatus.cursorConnected, true);
-  assert.equal(
-    cursorStatus.llmReady,
-    true,
-    "Vault Cursor key should set llmReady on hub"
-  );
-}
+  it("does not inherit onboarding across workspaces", () => {
+    const a = emptyTenantDb();
+    const b = emptyTenantDb();
+    markOnboardingComplete(a);
+    markLlmReady(a);
+    const statusB = getOnboardingStatus(stubLlm, b);
+    assert.equal(statusB.completed, false);
+    assert.equal(statusB.llmReady, false);
+  });
 
-console.log("onboarding-tenant.test.ts: ok");
+  it("treats null tenant db as incomplete", () => {
+    const none = getOnboardingStatus(stubLlm, null);
+    assert.equal(none.completed, false);
+    assert.equal(none.llmReady, false);
+  });
+
+  it("does not treat platform CURSOR_API_KEY as tenant llmReady on hub", () => {
+    const prevKey = process.env.CURSOR_API_KEY;
+    process.env.CURSOR_API_KEY = "test-platform-cursor-key";
+    try {
+      const db = emptyTenantDb();
+      const status = getOnboardingStatus(stubLlm, db);
+      assert.equal(status.cursorConnected, true);
+      assert.equal(status.llmReady, false);
+    } finally {
+      if (prevKey === undefined) delete process.env.CURSOR_API_KEY;
+      else process.env.CURSOR_API_KEY = prevKey;
+    }
+  });
+
+  it("does not treat platform OPENAI_API_KEY as tenant llmReady on hub", () => {
+    const prevKey = process.env.OPENAI_API_KEY;
+    process.env.OPENAI_API_KEY = "test-platform-openai-key";
+    try {
+      const db = emptyTenantDb();
+      assert.equal(getOnboardingStatus(stubLlm, db).llmReady, false);
+    } finally {
+      if (prevKey === undefined) delete process.env.OPENAI_API_KEY;
+      else process.env.OPENAI_API_KEY = prevKey;
+    }
+  });
+
+  it("marks llmReady from Vault OpenAI / Anthropic / Cursor keys", () => {
+    const openaiDb = emptyTenantDb();
+    upsertOpenAiApiKey(openaiDb, "sk-test-openai-vault-key");
+    assert.equal(getOnboardingStatus(stubLlm, openaiDb).llmReady, true);
+
+    const anthropicDb = emptyTenantDb();
+    upsertAnthropicApiKey(anthropicDb, "sk-ant-test-vault-key");
+    assert.equal(getOnboardingStatus(stubLlm, anthropicDb).llmReady, true);
+
+    const cursorDb = emptyTenantDb();
+    upsertCursorApiKey(cursorDb, "cursor-test-vault-key");
+    const cursorStatus = getOnboardingStatus(stubLlm, cursorDb);
+    assert.equal(cursorStatus.cursorConnected, true);
+    assert.equal(cursorStatus.llmReady, true);
+  });
+});

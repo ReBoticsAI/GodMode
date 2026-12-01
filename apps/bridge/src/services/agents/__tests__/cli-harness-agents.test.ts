@@ -71,6 +71,9 @@ describe("cli-harness-agents seed", () => {
     expect(getAgent(db, "cli-opencode")?.config.model).toBe("opencode/big-pickle");
     expect(getAgent(db, "cli-claude")?.backend).toBe("acp");
     expect(getAgent(db, "cli-cursor")?.backend).toBe("cursor");
+    expect(getAgent(db, "cli-gemini")?.name).toBe("Antigravity");
+    expect(getAgent(db, "cli-gemini")?.config.cliHarnessId).toBe("antigravity_cli");
+    expect(getAgent(db, "cli-gemini")?.config.command).toBe("agy");
 
     const second = seedCliHarnessAgents(db);
     expect(second.created).toEqual([]);

@@ -14,6 +14,7 @@ import { registerDataManagementMigrations, ensureCapabilityTables } from "./serv
 import { registerStructureNodesMigration, cleanupProvisionedStructureAgents } from "./services/structure-nodes-migration.js";
 import { registerStructureRegroupMigration } from "./services/structure-regroup-migration.js";
 import { registerGroupTabsMigration } from "./services/group-tabs-migration.js";
+import { registerStructurePluginIdMigration } from "./services/structure-plugin-id-migration.js";
 import { ensureWikiWorkspaceSchema } from "./services/wiki-workspace-migrate.js";
 import { ensureHooksWorkspaceSchema } from "./services/hooks-workspace-migrate.js";
 import { ensurePlatformEventsWorkspaceSchema } from "./services/platform-events-workspace-migrate.js";
@@ -1172,6 +1173,7 @@ export function migrateTenantDb(db: Database.Database): void {
   registerStructureNodesMigration();
   registerStructureRegroupMigration();
   registerGroupTabsMigration();
+  registerStructurePluginIdMigration();
   for (const migration of TENANT_BOOT_MIGRATIONS) {
     registerMigration(migration.version, migration.name, migration.up);
   }
@@ -1233,6 +1235,7 @@ export function migrateTenantDb(db: Database.Database): void {
       object_type   TEXT,
       right_sidebar TEXT,
       agent_id      TEXT,
+      plugin_id     TEXT,
       owner_kind    TEXT NOT NULL DEFAULT 'person',
       owner_id      TEXT,
       built_in      INTEGER NOT NULL DEFAULT 0,

@@ -318,6 +318,7 @@ import {
   notifyPluginLoopFailure,
   toPluginLoopError,
 } from "./plugin-loop-error.js";
+import { assertBenchPathAllowed } from "./inference-router/bench-workspace.js";
 import { indexMemory, removeMemoryFromIndex } from "./embeddings/memory-embeddings.js";
 import { exportEntity } from "./portability.js";
 import { listInferenceEndpoints } from "./inference-service.js";
@@ -361,6 +362,8 @@ export interface ToolExecContext {
   sessionAutonomy?: import("./agents/agents-db.js").CodeAutonomyLevel;
   /** Images from the current user chat turn (data URLs). */
   turnImages?: string[];
+  /** Bench-only absolute coding workspace override for artifact trials. */
+  benchWorkspaceRoot?: string;
   /** Read-only coding explore sub-run (#450). Mutating coding tools are rejected. */
   codingExploreOnly?: boolean;
   /** Active tool call id for streaming terminal output. */
@@ -556,9 +559,13 @@ async function executeStaticKernelAlias(
       // Handled in provider/local loops via expandAdvertisedTools. If we land
       // here, expansion was not wired for this backend.
       return {
-        error:
-          "request_tools is only available on Auto turns with mid-turn expand wired.",
-        hint: "Continue in a follow-up message, or use a fuller tool policy.",
+        handled: true,
+        result: {
+          ok: false,
+          error:
+            "request_tools is only available on Auto turns with mid-turn expand wired.",
+          hint: "Continue in a follow-up message, or use a fuller tool policy.",
+        },
       };
     }
     case "ask_user_choice": {
@@ -1393,6 +1400,9 @@ function codingFsOpts(ctx: ToolExecContext): {
   root?: string;
 } {
   const tenantId = codingTenantId(ctx);
+  if (ctx.benchWorkspaceRoot?.trim()) {
+    return { tenantId, root: path.resolve(ctx.benchWorkspaceRoot.trim()) };
+  }
   const agentId = ctx.activeAgentId;
   let root: string | undefined;
   if (agentId && ctx.db) {
@@ -4899,6 +4909,11 @@ export async function executeTool(
     }
 
     case "coding_worktree_promote": {
+      if (ctx.benchWorkspaceRoot?.trim()) {
+        throw new Error(
+          "coding_worktree_promote is disabled in benchmark workspaces."
+        );
+      }
       if ((config.isHub || config.isClient) && !ctx.tenantId) {
         throw new Error("tenant required for coding_worktree_promote on hub/client");
       }
@@ -4999,6 +5014,15 @@ export async function executeTool(
       if (!ctx.tenantId) throw new Error("tenant required");
       const pluginId = String(args.pluginId ?? "").trim();
       if (!pluginId) throw new Error("pluginId required");
+      const rawRoot =
+        typeof args.pluginRoot === "string" && args.pluginRoot.trim()
+          ? args.pluginRoot.trim()
+          : defaultPluginRoot(pluginId, codingFsOpts(ctx));
+      const benchPluginRoot = assertBenchPathAllowed(
+        ctx.benchWorkspaceRoot,
+        rawRoot,
+        "install_plugin"
+      );
       try {
         const already = listInstalledPlugins(getCloudDb(), ctx.tenantId).find(
           (row) => row.plugin_id === pluginId
@@ -5020,12 +5044,8 @@ export async function executeTool(
                 : "Plugin already active for this tenant.",
           };
         }
-        const rawRoot =
-          typeof args.pluginRoot === "string" && args.pluginRoot.trim()
-            ? args.pluginRoot.trim()
-            : defaultPluginRoot(pluginId, codingFsOpts(ctx));
         const pluginRoot = assertLivePluginRoot(
-          assertWithinCodingRoot(rawRoot, {
+          assertWithinCodingRoot(benchPluginRoot, {
             tenantId: ctx.tenantId,
           })
         );
@@ -5083,7 +5103,12 @@ export async function executeTool(
         if (!ctx.tenantId && (config.isHub || config.isClient)) {
           throw new Error("tenant required for build_plugin on hub/client");
         }
-        const pluginRoot = assertWithinCodingRoot(rawRoot, {
+        const benchRoot = assertBenchPathAllowed(
+          ctx.benchWorkspaceRoot,
+          rawRoot,
+          "build_plugin"
+        );
+        const pluginRoot = assertWithinCodingRoot(benchRoot, {
           tenantId: ctx.tenantId,
         });
         const built = await buildPluginWithEsbuild(pluginRoot, {
@@ -5283,6 +5308,24 @@ export async function executeTool(
               )
             );
           const objectType = objectTypeForKernelTool(name, args);
+          if (
+            ctx.benchWorkspaceRoot?.trim() &&
+            name === "run_record_action" &&
+            objectType === "CatalogInstall" &&
+            args.action === "activate_plugin_path"
+          ) {
+            const input =
+              args.input && typeof args.input === "object"
+                ? (args.input as Record<string, unknown>)
+                : {};
+            if (input.path != null) {
+              assertBenchPathAllowed(
+                ctx.benchWorkspaceRoot,
+                String(input.path),
+                "activate_plugin_path"
+              );
+            }
+          }
           const isMutation =
             name.startsWith("create_") ||
             name.startsWith("update_") ||

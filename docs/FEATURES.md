@@ -1,12 +1,12 @@
 # GodMode features
 
-Complete reference for GodMode shipped in core. **Intelligence** is the built-in platform agent (nervous system); the **Chat panel** is where you talk to agents.
+Complete reference for GodMode shipped in core. The **chat-first shell** is the Command Center: **Directory**, primary chat, and one unified drawer. **Intelligence** is the built-in platform agent that grows that shell from conversation.
 
 Canonical per-feature pages (marketing site and platform wiki seed):
 
 ## Hubs
 
-- [GodMode overview](features/godmode-overview.md) - Digital body, self-expansion, Digital You, Connect.
+- [GodMode overview](features/godmode-overview.md) - Command Center, self-expansion, Digital You, Connect.
 - [Workspace structure](features/workspace-structure.md) - Left Directory tree: durable owner rows, with domain pages added by users or Intelligence.
 - [Shared and Marketplace](features/shared-and-marketplace.md) - Live grants and the pack marketplace at a glance.
 - [Personal tools](features/personal-tools.md) - Calendar, Tasks, Vault, Bank, header notifications, and the Digital subtree.
@@ -15,13 +15,13 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 
 - [Admin Updates](features/admin-updates.md) - Stable/nightly channels, signed release checks, defer/skip, host-supervisor apply.
 - [Home hub](features/home-hub.md) - Dashboard drawer with quick links to Calendar, Tasks, Vault, Wiki, Shared, and Marketplace.
-- [Intelligence](features/intelligence.md) - Nervous system: grow GodMode and its anatomy from chat.
+- [Intelligence](features/intelligence.md) - Platform agent: grow the Command Center from chat.
 - [Digital You](features/digital-you.md) - Twin: learns your voice, guides you here and stands in when you are not.
 - [Chat panel](features/chat-panel.md) - Primary chat pane with agent chat, history, model picker, tools, and one unified drawer.
 - [Model picker](features/model-picker.md) - Unified catalog: local GGUFs, Cursor subscription, cloud providers, and shared endpoints.
 - [Model harness profiles](features/model-harness-profiles.md) - Per-family tool mode, sampling, and discovery middleware.
 - [Cursor Cloud](features/cursor-cloud.md) - Run Intelligence on your Cursor plan with GodMode tools.
-- [Agents](features/agents.md) - Org chart: Intelligence, Digital You and specialized agents; Pipeline configures each agent.
+- [Agents](features/agents.md) - Agent lineup: Intelligence, Digital You, and specialized agents; Pipeline configures each agent.
 - [DMs and channels](features/dms-and-channels.md) - Direct messages and group conversations with users and agents.
 
 ## Knowledge and memory
@@ -67,4 +67,4 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 - [Ask mode](features/ask-mode.md) - Read-only Q&A without tool side effects.
 - [Slash commands](features/slash-commands.md) - Type / for /help, /clear, and custom commands from Settings.
 
-Architecture notes remain in the longer engineering docs: [OBJECTTYPE_KERNEL.md](OBJECTTYPE_KERNEL.md), [architecture.md](architecture.md), [MARKETPLACE.md](MARKETPLACE.md), [OFFICIAL_CONNECTORS.md](OFFICIAL_CONNECTORS.md).
+Architecture notes remain in the longer engineering docs: [OBJECTTYPE_KERNEL.md](OBJECTTYPE_KERNEL.md), [architecture/index.md](architecture/index.md), [NAMING.md](NAMING.md), [MARKETPLACE.md](MARKETPLACE.md), [OFFICIAL_CONNECTORS.md](OFFICIAL_CONNECTORS.md).

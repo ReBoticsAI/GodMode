@@ -9,6 +9,9 @@ summary: "Discord-style Directory: the personal plane named for the signed-in us
 
 ![dms-and-channels in GodMode](/features/dms-and-channels.png)
 
+Architecture: `docs/architecture/chat-first-shell.md`, `docs/architecture/chat-turn-loop.md`. Naming: `docs/NAMING.md`.
+
+
 The chat shell uses a Discord-style Directory with these planes:
 
 1. **<firstName>** (personal plane). Dashboard, **Digital <firstName>** (persona twin chat plus Workflows / Hooks / Schedules / Events / Benchmarks / Knowledge), Tasks, Calendar, Vault, Canvas, and Contacts. Canvas exposes Write as a kind beside Image, Video, and Audio. Notifications open from the header bell.

@@ -36,6 +36,7 @@ export type ShellDrawerOccupant =
   | ShellDrawerAgentOccupant
   | { kind: "dashboard" }
   | { kind: "app"; app: ShellDrawerApp }
+  | { kind: "structure"; nodeId: string; label?: string }
   | { kind: "public-resource"; resourceId: string };
 
 export function isShellDrawerPage(

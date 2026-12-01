@@ -41,8 +41,16 @@ export function entryFitsBenchSuite(
   entry: RosterEntry,
   toolSet?: ToolSet | null
 ): boolean {
-  if (isNonAgentModalityModel(entry.model, entry.blurb)) return false;
-  if (toolSetRequiresTools(toolSet) && !isToolCapableBenchEntry(entry)) {
+  const toolCapable = isToolCapableBenchEntry(entry);
+  const nonAgent = isNonAgentModalityModel(entry.model, entry.blurb);
+  // Catalog blurbs append "Vision" even for text/tool models that also expose
+  // an image input. Keep those eligible when tools are declared; vision-only
+  // rows without tools stay out of agent suites.
+  const visionMentioned = /\bvision\b|\bvlm\b/i.test(
+    `${entry.model} ${entry.blurb ?? ""}`
+  );
+  if (nonAgent && !(toolCapable && visionMentioned)) return false;
+  if (toolSetRequiresTools(toolSet) && !toolCapable) {
     return false;
   }
   return true;
