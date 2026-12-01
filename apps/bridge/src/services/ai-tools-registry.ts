@@ -935,6 +935,61 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     parameters: { type: "object", properties: {} },
   },
   {
+    name: "list_harness_components",
+    description:
+      "List the eight Harness2-style editable harness components for this agent (system prompt, guardrails, memory, skills, tool guidance, scripts, subagents, plugins). Prefer this before inventing a parallel knowledge store.",
+    mode: "auto",
+    category: "platform",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "read_harness_component",
+    description:
+      "Read one harness component by id (system_prompt, guardrails, memory, skills, tool_guidance, scripts, subagents, middleware_plugins).",
+    mode: "auto",
+    category: "platform",
+    parameters: {
+      type: "object",
+      properties: {
+        componentId: {
+          type: "string",
+          description:
+            "One of: system_prompt, guardrails, memory, skills, tool_guidance, scripts, subagents, middleware_plugins",
+        },
+      },
+      required: ["componentId"],
+    },
+  },
+  {
+    name: "propose_harness_edit",
+    description:
+      "Propose or apply an edit to a harness component. system_prompt and tool_guidance apply with confirmation. guardrails/memory/skills/scripts stage Reflection proposals for human approval. subagents and middleware_plugins return the existing tool path (create_agent / scaffold_plugin).",
+    mode: "confirm",
+    write: true,
+    category: "platform",
+    parameters: {
+      type: "object",
+      properties: {
+        componentId: {
+          type: "string",
+          description:
+            "One of: system_prompt, guardrails, memory, skills, tool_guidance, scripts, subagents, middleware_plugins",
+        },
+        content: {
+          type: "string",
+          description: "Full replacement text / rule body / skill body / memory text",
+        },
+        title: { type: "string" },
+        description: { type: "string" },
+        targetId: {
+          type: "string",
+          description: "Optional stable id for Reflection proposals",
+        },
+      },
+      required: ["componentId"],
+    },
+  },
+  {
     name: "todo_write",
     description:
       "Create or update your Active Work plan for this chat. Items nest under the host-run card by default (do not create_project_card a parallel parent). Persist as Kanban cards (pending→Backlog, in_progress→In Progress, completed/cancelled→Done) and as a live in-chat checklist. For multi-step work: ONE parent with nested subtasks (exactly one in_progress); pass the FULL nested list each time with updated statuses so cards update in place. Parent items with nested subtasks are auto-tagged for the autonomous executor. Optional maxTaskTicks (default 200) on the parent or top level for long runs.",

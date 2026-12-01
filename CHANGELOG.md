@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Harness components (#863)** - Knowledge → Harness catalogs eight editable
+  harness surfaces for Intelligence. Tools and API list/read/propose edits;
+  system prompt and tool guidance load on the next assembled turn; rule/skill/
+  memory proposals still go through Reflection.
+
 ### Changed
 
 - Directory personal plane is titled by first name only. Wiki is a top-level

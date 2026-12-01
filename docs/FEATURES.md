@@ -26,6 +26,7 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 
 ## Knowledge and memory
 
+- [Harness components](features/harness-components.md) - Eight Harness2-inspired editable surfaces (prompt, guardrails, memory, skills, tool guidance, scripts, subagents, plugins).
 - [Rules](features/rules.md) - Behavior constraints attached to the active agent.
 - [Skills](features/skills.md) - Reusable playbooks the agent can invoke.
 - [Memory](features/memory.md) - Semantic facts (global or chat-scoped); hybrid RAG when embeddings are enabled.

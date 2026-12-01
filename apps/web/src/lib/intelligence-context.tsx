@@ -371,6 +371,7 @@ export type AgentsSection =
   | "activity";
 
 export type KnowledgeSubTab =
+  | "harness"
   | "rules"
   | "skills"
   | "memory"

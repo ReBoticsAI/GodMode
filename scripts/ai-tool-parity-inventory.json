@@ -206,6 +206,10 @@
       "class": "infra_coding",
       "rationale": "Layer 4 ephemeral npm/native build; authoring infra."
     },
+    "propose_harness_edit": {
+      "class": "infra_llm",
+      "rationale": "Harness2 component edit / Reflection staging for agent prompt policy; not an ObjectType domain mutation (#863)."
+    },
     "record_bench_score": {
       "class": "infra_llm",
       "rationale": "Single Inference Router bench score write into platform_meta; not an ObjectType domain mutation."

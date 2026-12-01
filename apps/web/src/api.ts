@@ -1917,6 +1917,68 @@ export const fetchAiLoraAdapters = () => api<AiLoraAdapter[]>("/ai/lora-adapters
 export const fetchAiQueue = () => api<{ jobs: AiQueueJob[] }>("/ai/queue");
 export const fetchAiAgents = () => api<{ agents: AiAgent[] }>("/ai/agents");
 export const fetchAiAgent = (id: string) => api<AiAgent>(`/ai/agents/${id}`);
+
+export type HarnessComponentId =
+  | "system_prompt"
+  | "guardrails"
+  | "memory"
+  | "skills"
+  | "tool_guidance"
+  | "scripts"
+  | "subagents"
+  | "middleware_plugins";
+
+export interface HarnessComponentSummary {
+  id: HarnessComponentId;
+  label: string;
+  description: string;
+  storage: string;
+  editable: boolean;
+  editPath: "direct_confirm" | "reflection_proposal" | "existing_tools";
+  knowledgeSubTab: "rules" | "skills" | "memory" | "tools" | "reflection" | null;
+  loadedBy: string;
+  pathOrKey: string;
+  codeOwnedNote?: string;
+  readSummary: string;
+}
+
+export interface HarnessComponentDetail extends HarnessComponentSummary {
+  content: string;
+  items?: Array<{ id: string; label: string; detail?: string }>;
+}
+
+export const fetchAiHarnessComponents = (agentId: string) =>
+  api<{ components: HarnessComponentSummary[] }>(
+    `/ai/agents/${agentId}/harness-components`
+  );
+
+export const fetchAiHarnessComponent = (agentId: string, componentId: string) =>
+  api<{ component: HarnessComponentDetail }>(
+    `/ai/agents/${agentId}/harness-components/${componentId}`
+  );
+
+export const proposeAiHarnessEdit = (
+  agentId: string,
+  componentId: string,
+  body: {
+    content?: string;
+    title?: string;
+    description?: string;
+    targetId?: string;
+  }
+) =>
+  api<{
+    ok: boolean;
+    componentId: string;
+    editPath: string;
+    proposalId?: string;
+    applied?: boolean;
+    next?: string;
+    error?: string;
+  }>(`/ai/agents/${agentId}/harness-components/${componentId}/propose`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 export const createAiAgent = async (body: {
   name: string;
   description?: string;

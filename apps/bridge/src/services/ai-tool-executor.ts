@@ -68,6 +68,12 @@ export {
 import { runCursorAgent } from "./agents/cursor-backend.js";
 import { buildContractorContextBundle } from "./contractor-context.js";
 import { createAgent, getAgent, listAgents, updateAgent, withSecretValue } from "./agents/agents-db.js";
+import {
+  listHarnessComponents,
+  proposeHarnessEdit,
+  readHarnessComponent,
+  type HarnessComponentId,
+} from "./harness-components.js";
 import { objectTypeAutoToolDefs } from "../kernel/auto-tools.js";
 import type { OperationContext } from "../kernel/adapter-registry.js";
 import {
@@ -2450,6 +2456,42 @@ export async function executeTool(
         description: a.description,
         enabled: a.enabled,
       }));
+    }
+    case "list_harness_components": {
+      const agentId = ctx.activeAgentId ?? "intelligence";
+      return {
+        components: listHarnessComponents(ctx.db, agentId, {
+          tenantId: ctx.tenantId ?? null,
+        }),
+      };
+    }
+    case "read_harness_component": {
+      const agentId = ctx.activeAgentId ?? "intelligence";
+      const componentId = String(args.componentId ?? "").trim();
+      if (!componentId) throw new Error("componentId required");
+      const component = readHarnessComponent(ctx.db, agentId, componentId, {
+        tenantId: ctx.tenantId ?? null,
+      });
+      if (!component) throw new Error(`Unknown harness component: ${componentId}`);
+      return { component };
+    }
+    case "propose_harness_edit": {
+      const agentId = ctx.activeAgentId ?? "intelligence";
+      const componentId = String(args.componentId ?? "").trim() as HarnessComponentId;
+      if (!componentId) throw new Error("componentId required");
+      const result = proposeHarnessEdit(ctx.db, {
+        agentId,
+        componentId,
+        content: args.content != null ? String(args.content) : undefined,
+        title: args.title != null ? String(args.title) : undefined,
+        description:
+          args.description != null ? String(args.description) : undefined,
+        targetId: args.targetId != null ? String(args.targetId) : undefined,
+      });
+      if (!result.ok) {
+        throw new Error(result.error ?? "propose_harness_edit failed");
+      }
+      return result;
     }
     case "delegate_to_subagent": {
       if (!ctx.llm) throw new Error("Subagent delegation requires LLM context");

@@ -115,6 +115,12 @@ import {
   rejectReflectionProposal,
 } from "../services/reflection-proposals.js";
 import {
+  listHarnessComponents,
+  proposeHarnessEdit,
+  readHarnessComponent,
+  type HarnessComponentId,
+} from "../services/harness-components.js";
+import {
   AiDatasetBuilder,
   type DatasetSource,
 } from "../services/ai-dataset-builder.js";
@@ -1377,6 +1383,68 @@ export function createAiRouter(
       | "rejected"
       | "all";
     res.json({ proposals: listReflectionProposals(scope.db, req.params.id, status) });
+  });
+
+  /** Harness2 editable components catalog (#863). */
+  router.get("/agents/:id/harness-components", (req, res) => {
+    const scope = resolveAgentScope(req, req.params.id, "viewer");
+    if (!scope) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    res.json({
+      components: listHarnessComponents(scope.db, req.params.id, {
+        tenantId: scope.tenantId,
+      }),
+    });
+  });
+
+  router.get("/agents/:id/harness-components/:componentId", (req, res) => {
+    const scope = resolveAgentScope(req, req.params.id, "viewer");
+    if (!scope) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    const detail = readHarnessComponent(
+      scope.db,
+      req.params.id,
+      req.params.componentId,
+      { tenantId: scope.tenantId }
+    );
+    if (!detail) {
+      res.status(404).json({ error: "Unknown harness component" });
+      return;
+    }
+    res.json({ component: detail });
+  });
+
+  router.post("/agents/:id/harness-components/:componentId/propose", (req, res) => {
+    if (!requireEditorForMutation(req, res)) return;
+    const scope = resolveAgentScope(req, req.params.id, "editor");
+    if (!scope) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    const componentId = req.params.componentId as HarnessComponentId;
+    const body = (req.body ?? {}) as {
+      content?: string;
+      title?: string;
+      description?: string;
+      targetId?: string;
+    };
+    const result = proposeHarnessEdit(scope.db, {
+      agentId: req.params.id,
+      componentId,
+      content: body.content,
+      title: body.title,
+      description: body.description,
+      targetId: body.targetId,
+    });
+    if (!result.ok) {
+      res.status(400).json(result);
+      return;
+    }
+    res.json(result);
   });
 
   router.get("/secrets", (req, res) => {

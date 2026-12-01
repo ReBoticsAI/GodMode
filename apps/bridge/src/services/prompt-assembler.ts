@@ -17,6 +17,7 @@ import {
   getHarnessLightLateBlock,
   HARNESS_VERSION,
 } from "./harness-prompt.js";
+import { getHarnessToolGuidance } from "./harness-components.js";
 import type { IntelligenceChatMode } from "./chat-mode.js";
 import { agentCodeAccess } from "./agents/agents-db.js";
 import { config } from "../config.js";
@@ -491,7 +492,7 @@ export function assemblePrompt(
       continue;
     }
 
-    const body =
+    let body =
       sec.id === "memory" && opts.memoryOverride != null
         ? opts.memoryOverride
         : sec.id === "wiki" && opts.wikiOverride != null
@@ -512,6 +513,14 @@ export function assemblePrompt(
                 opts.tenantId,
                 opts.capabilitiesOverride
               );
+    // Harness2 tool_guidance (#863): agent-owned notes under capabilities.
+    if (sec.id === "capabilities") {
+      const guidance = getHarnessToolGuidance(agent);
+      if (guidance) {
+        const block = `--- Harness tool guidance ---\n${guidance}`;
+        body = body.trim() ? `${body}\n\n${block}` : block;
+      }
+    }
     bodyById.set(sec.id, body);
 
     const inSystem = SYSTEM_SECTION_IDS.has(sec.id);
