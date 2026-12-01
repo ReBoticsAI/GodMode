@@ -15,6 +15,7 @@ import {
   AtSignIcon,
   CameraIcon,
   ChevronDownIcon,
+  EyeIcon,
   FileTextIcon,
   ImageIcon,
   PlusIcon,
@@ -174,6 +175,8 @@ export function IntelligenceComposer({
     setComposerWidth,
     toolAutonomy,
     setToolAutonomy,
+    passengerMode,
+    setPassengerMode,
   } = useIntelligence();
   const collaboration = useOptionalCollaborationCanvas();
 
@@ -698,7 +701,7 @@ export function IntelligenceComposer({
           onPaste={handlePaste}
           placeholder={
             placeholder ??
-            "Message…  (@ context, / commands, Enter to send)"
+            "Messageï¿½  (@ context, / commands, Enter to send)"
           }
           rows={2}
           className={cn(
@@ -756,7 +759,7 @@ export function IntelligenceComposer({
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel>Context</DropdownMenuLabel>
                   {mentionSources.length === 0 && (
-                    <DropdownMenuItem disabled>Loading agent context…</DropdownMenuItem>
+                    <DropdownMenuItem disabled>Loading agent contextï¿½</DropdownMenuItem>
                   )}
                   {MENTION_CATEGORIES.map((cat) => {
                     const items = groupedSources.get(cat);
@@ -790,6 +793,27 @@ export function IntelligenceComposer({
 
         <div className="ml-auto flex items-center gap-1">
           {!dmMode && !visitor && (
+            <button
+              type="button"
+              className={cn(
+                "inline-flex items-center gap-1 rounded-md border px-1.5 py-1 text-[10px]",
+                passengerMode
+                  ? "border-primary/50 bg-primary/10 text-foreground"
+                  : "border-border/60 text-muted-foreground hover:text-foreground"
+              )}
+              title={
+                passengerMode
+                  ? "Passenger on: Agent drives GodMode while you watch"
+                  : "Passenger: let the Agent drive GodMode while you watch"
+              }
+              aria-pressed={passengerMode}
+              onClick={() => setPassengerMode(!passengerMode)}
+            >
+              <EyeIcon className="size-3" />
+              Passenger
+            </button>
+          )}
+          {!dmMode && !visitor && (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -807,9 +831,9 @@ export function IntelligenceComposer({
                 <DropdownMenuLabel>Auto-run tools</DropdownMenuLabel>
                 {(
                   [
-                    ["off", "Confirm — ask before writes"],
-                    ["writes", "Writes — auto edit/terminal"],
-                    ["full", "Auto — all safe tools"],
+                    ["off", "Confirm: ask before writes"],
+                    ["writes", "Writes: auto edit/terminal"],
+                    ["full", "Auto: all safe tools"],
                   ] as const
                 ).map(([level, label]) => (
                   <DropdownMenuItem
@@ -818,7 +842,7 @@ export function IntelligenceComposer({
                   >
                     {label}
                     {toolAutonomy === level && (
-                      <span className="ml-auto text-xs text-primary">?</span>
+                      <span className="ml-auto text-xs text-primary">on</span>
                     )}
                   </DropdownMenuItem>
                 ))}

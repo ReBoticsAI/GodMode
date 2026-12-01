@@ -32,6 +32,11 @@ export type AiChatTurnBody = {
   autoAcceptTools?: boolean;
   chatMode?: IntelligenceChatMode;
   toolAutonomy?: CodeAutonomyLevel;
+  /**
+   * Passenger: Agent drives the GodMode shell while the User watches.
+   * Never call this takeover.
+   */
+  passengerMode?: boolean;
   /** Welcome-guide interest. Not stored on the user message. */
   interestId?: string;
   /** Next-step button id. Not stored on the user message. */
@@ -87,6 +92,7 @@ export type PreparedAiChatTurn = {
   auth: AiChatAuthContext;
   chatMode: IntelligenceChatMode;
   sessionAutonomy: CodeAutonomyLevel;
+  passengerMode: boolean;
   resolvedAgentId: string;
   agent: AiAgent;
   scope: AiChatAgentScope;

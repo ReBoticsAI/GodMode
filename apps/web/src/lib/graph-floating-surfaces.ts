@@ -37,6 +37,8 @@ export type ShellSurfaceDetail = {
   vault?: string | null;
   sub?: string | null;
   tab?: string | null;
+  /** Live Browser / Computer session when opening a Canvas stage. */
+  sessionId?: string | null;
 };
 
 /** Old ids still arrive through deep links, Graph CTAs, and guide actions. */

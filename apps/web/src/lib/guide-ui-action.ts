@@ -15,6 +15,7 @@ import {
   PHONE_OPEN_SURFACE_REQUEST_EVENT,
   type PhoneOpenSurfaceRequestDetail,
 } from "@/lib/phone-surface-stack";
+import { readPassengerModeEnabled } from "@/lib/passenger-mode";
 import { readVisualChatEnabled } from "@/lib/storage-keys";
 
 export type GraphTourStop = {
@@ -332,18 +333,15 @@ export function applyGuideUiAction(action: GuideUiAction): void {
     );
     if (action.surface === "browser") {
       window.dispatchEvent(
-        new CustomEvent("godmode:open-browser-canvas", { detail: {} })
+        new CustomEvent("godmode:open-browser-canvas", {
+          detail: { sessionId: action.sessionId ?? null },
+        })
       );
-      if (action.sessionId) {
-        window.dispatchEvent(
-          new CustomEvent("godmode:open-browser", {
-            detail: { sessionId: action.sessionId },
-          })
-        );
-      }
     } else if (action.surface === "computer") {
       window.dispatchEvent(
-        new CustomEvent("godmode:open-computer-canvas", { detail: {} })
+        new CustomEvent("godmode:open-computer-canvas", {
+          detail: { sessionId: action.sessionId ?? null },
+        })
       );
     }
     return;
@@ -370,8 +368,9 @@ export function applyGuideUiAction(action: GuideUiAction): void {
     return;
   }
 
-  // Floating windows only when Visual chat is on (Settings → General).
-  if (!readVisualChatEnabled()) {
+  // Floating windows only when Visual chat is on (Settings → General),
+  // unless Passenger is on (Agent must drive the shell while the User watches).
+  if (!readVisualChatEnabled() && !readPassengerModeEnabled()) {
     if (action.label) {
       toast.message(`Visual chat is off. ${action.label} was not opened.`);
     }

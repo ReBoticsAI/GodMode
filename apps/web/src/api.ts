@@ -1143,6 +1143,11 @@ export interface AiChatRequest {
   chatMode?: "agent" | "plan" | "ask";
   /** Session tool autonomy: off | writes | full. */
   toolAutonomy?: "off" | "writes" | "full";
+  /**
+   * Passenger: Agent drives the GodMode shell while the User watches.
+   * Never call this takeover.
+   */
+  passengerMode?: boolean;
   /** Welcome-guide interest id. Stored message stays `message`. */
   interestId?: string;
   /** Next-step button id. Stored message stays `message`. */

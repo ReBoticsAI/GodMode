@@ -222,6 +222,7 @@ import {
   signupGuideVisualChatDelta,
   TRIAL_PAY_GODMODE_PATH,
 } from "../services/trial-inference.js";
+import { getPassengerModeHarnessBlock } from "../services/harness-prompt.js";
 import {
   applyProfileSampling,
   filterSchemasForProfile,
@@ -1863,6 +1864,7 @@ export function createAiRouter(
       autoAcceptTools = false,
       chatMode: rawChatMode,
       toolAutonomy: rawToolAutonomy,
+      passengerMode: rawPassengerMode = false,
       interestId: rawInterestId,
       pathId: rawPathId,
       clientOs: rawClientOs,
@@ -1884,6 +1886,7 @@ export function createAiRouter(
       autoAcceptTools?: boolean;
       chatMode?: IntelligenceChatMode;
       toolAutonomy?: CodeAutonomyLevel;
+      passengerMode?: boolean;
       interestId?: string;
       pathId?: string;
       clientOs?: string;
@@ -1966,13 +1969,16 @@ export function createAiRouter(
 
     const chatMode: IntelligenceChatMode =
       rawChatMode === "plan" || rawChatMode === "ask" ? rawChatMode : "agent";
+    const passengerMode = rawPassengerMode === true;
     const sessionAutonomy: CodeAutonomyLevel = intelligenceOnly
       ? "off"
-      : rawToolAutonomy === "writes" || rawToolAutonomy === "full"
-        ? rawToolAutonomy
-        : autoAcceptTools
-          ? "full"
-          : "off";
+      : passengerMode
+        ? "full"
+        : rawToolAutonomy === "writes" || rawToolAutonomy === "full"
+          ? rawToolAutonomy
+          : autoAcceptTools
+            ? "full"
+            : "off";
 
     const req = reqFromAuth(auth);
 
@@ -2186,6 +2192,7 @@ export function createAiRouter(
         auth,
         chatMode,
         sessionAutonomy,
+        passengerMode,
         resolvedAgentId,
         agent,
         scope: scopeLive,
@@ -2225,6 +2232,7 @@ export function createAiRouter(
       auth,
       chatMode,
       sessionAutonomy,
+      passengerMode,
       resolvedAgentId,
       agent,
       scope,
@@ -2757,17 +2765,25 @@ export function createAiRouter(
       chatMode,
       toolPolicy: autoRoute?.toolPolicy,
       // Compact Auto turns skip profile/signup harness deltas (often 1k+ tokens).
-      harnessDelta: compactAuto
-        ? undefined
-        : signupGuideActive
-          ? [
+      // Passenger still injects so the Agent knows to drive the shell.
+      harnessDelta: (() => {
+        const parts: string[] = [];
+        if (!compactAuto) {
+          if (signupGuideActive) {
+            parts.push(
               harnessProfile.harnessDelta,
               firstKeyGuideActive
                 ? FIRST_KEY_GUIDE_HARNESS_DELTA
                 : SIGNUP_GUIDE_HARNESS_DELTA,
-              signupGuideVisualChatDelta(platformContext?.visualChat !== false),
-            ].join("\n\n")
-          : harnessProfile.harnessDelta,
+              signupGuideVisualChatDelta(platformContext?.visualChat !== false)
+            );
+          } else if (harnessProfile.harnessDelta) {
+            parts.push(harnessProfile.harnessDelta);
+          }
+        }
+        if (passengerMode) parts.push(getPassengerModeHarnessBlock());
+        return parts.length > 0 ? parts.filter(Boolean).join("\n\n") : undefined;
+      })(),
     });
     const systemPromptBase = `${assembled.systemPrompt}\n\n${formatActiveWorkHostContext(
       activeWorkCardId,

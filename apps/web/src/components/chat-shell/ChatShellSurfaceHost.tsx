@@ -6,6 +6,7 @@ import { NotificationsList } from "@/components/NotificationsList";
 import { BenchmarksPanel } from "@/components/intelligence/BenchmarksPanel";
 import { CalendarBoard } from "@/components/intelligence/calendar/CalendarBoard";
 import { KnowledgePanel } from "@/pages/intelligence-flow/KnowledgePanel";
+import { canvasStageForSurfaceTab } from "@/lib/canvas-stage-surfaces";
 import {
   DASHBOARD_SURFACE_EVENT,
   GRAPH_FLOATING_SURFACES,
@@ -199,7 +200,8 @@ export function ChatShellSurfaceHost() {
         return;
       }
 
-      const writeCanvas = next.tab === "write" && Boolean(canvasApi);
+      const canvasStage =
+        canvasApi != null ? canvasStageForSurfaceTab(next.tab) : null;
       const params = new URLSearchParams(searchParams);
       const mergedDetail: ShellSurfaceDetail = {
         ...next.detail,
@@ -214,7 +216,8 @@ export function ChatShellSurfaceHost() {
 
       // Notifications are a transient drawer overlay. Keeping a tab param
       // would reopen them after the drawer restores the previous surface.
-      if (next.tab !== "notifications" && !writeCanvas) {
+      // Canvas stages also omit tab= so deep links do not reopen the Apps page.
+      if (next.tab !== "notifications" && !canvasStage) {
         params.set("tab", next.tab);
 
         const vault =
@@ -245,8 +248,12 @@ export function ChatShellSurfaceHost() {
         setSearchParams(params, { replace: true });
       }
 
-      if (writeCanvas && canvasApi) {
-        canvasApi.openCanvas({ kind: "write", title: "Write" });
+      if (canvasStage && canvasApi) {
+        canvasApi.openCanvas({
+          kind: canvasStage.kind,
+          title: canvasStage.title,
+          sessionId: mergedDetail.sessionId ?? null,
+        });
         return;
       }
 

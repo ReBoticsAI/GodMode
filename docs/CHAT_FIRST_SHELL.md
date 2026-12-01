@@ -62,8 +62,11 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   kind, so the embedded workspace does not duplicate it. **Canvas
   → Browser** embeds Browser stage (Playwright). **Canvas → Computer** embeds
   Computer Use (agent desktop + noVNC when Docker is up). **Canvas → Terminal**
-  embeds the shared PTY terminal. Legacy `tab=write` and `godmode:open-write`
-  links open the Write kind inside Canvas.
+  embeds the shared PTY terminal. Legacy `tab=write`, `tab=browser`,
+  `godmode:open-write`, `godmode:open-browser`, and `godmode:open-coding`
+  links open those kinds inside Canvas only (no Apps drawer dual-open).
+  Canvas keeps a session tab strip so Write, Browser, Computer, and Terminal
+  can stay open side by side. `godmode:open-terminal-canvas` focuses Terminal.
 - Wiki in the drawer opens articles in-panel (not a full route). Expand opens a
   closable fullscreen modal.
 - Kernel-owned Directory rows open product surfaces in the same drawer via
@@ -101,6 +104,10 @@ stay available as data and chat targets.
 ## Composer
 
 - `+` opens attach / context / Open canvas
+- **Passenger** sits beside tool autonomy: when on, the Agent drives the
+  GodMode shell while the User watches (Directory, drawers, Canvas kinds).
+  Enabling Passenger raises tool autonomy to Auto. Never call this takeover.
+  Human control of a Browser or Computer stage is labeled **Drive**.
 - Tool autonomy sits beside Send
 - Model picker lives in the chat footer for signed-in sessions
   - Visitors do not see it and stay on GodMode Inference - Auto

@@ -197,6 +197,23 @@ export function getHarnessLightLateBlock(
   return parts.join("\n\n");
 }
 
+/**
+ * Passenger: Agent drives the GodMode shell while the User watches.
+ * Product name is always Passenger (never "takeover").
+ */
+export function getPassengerModeHarnessBlock(): string {
+  return [
+    "<passenger_mode>",
+    "Passenger is on. The USER is watching you operate GodMode.",
+    "Drive the product UI yourself: open Directory surfaces, Canvas kinds (Write, Browser, Computer, Terminal), Calendar, Tasks, and other shell drawers with guide/open_surface style tools.",
+    "Prefer doing the work in the UI the USER can see over describing clicks for them to perform.",
+    "Keep Browser and Computer sessions visible in Canvas while you work. The USER may Drive a stage when they choose; do not call that Passenger.",
+    "Never invent credentials. Use ask_user_secure / Vault gates for secrets.",
+    "Name this mode Passenger only.",
+    "</passenger_mode>",
+  ].join("\n");
+}
+
 /** Full late block including optional coding extension and chat-mode overlay. */
 export function getHarnessLateBlockForAgent(
   codeAccess = false,

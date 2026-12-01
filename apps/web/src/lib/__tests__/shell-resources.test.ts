@@ -726,6 +726,10 @@ describe("shell deep links", () => {
       kind: "surface",
       surface: expect.objectContaining({ tab: "write" }),
     });
+    expect(resolveShellDeepLink(new URLSearchParams("tab=browser"))).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({ tab: "browser", path: "/browser" }),
+    });
     expect(resolveShellDeepLink(new URLSearchParams("tab=records"))).toEqual({
       kind: "surface",
       surface: expect.objectContaining({ tab: "records" }),

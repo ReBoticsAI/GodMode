@@ -66,6 +66,7 @@ export default defineConfig({
       "apps/bridge/src/services/__tests__/multi-board-tasks-migration.test.ts",
       "apps/bridge/src/services/__tests__/prompt-assembler-order.test.ts",
       "apps/bridge/src/services/__tests__/harness-components.test.ts",
+      "apps/bridge/src/services/__tests__/passenger-mode-harness.test.ts",
       "apps/bridge/src/services/__tests__/cursor-cloud-transcript.test.ts",
       "apps/bridge/src/services/__tests__/cursor-cloud-setting-sources.test.ts",
       "apps/bridge/src/services/__tests__/cursor-sandbox-policy.test.ts",
