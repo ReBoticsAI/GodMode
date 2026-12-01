@@ -33,15 +33,23 @@ revenue product.
 
 Self-hosted family/team hubs use `private_hub` and skip the paywall.
 
-### Two deploy surfaces
+### Two deploy surfaces (chat-first)
 
 | Surface | Typical host | Who builds | Who serves |
 |---------|--------------|------------|------------|
-| Marketing site | Cloudflare Pages (or static host) | Pages / CI | Edge CDN |
-| Authenticated SaaS app | Your VPS (Docker Compose) | CI → container registry | VPS origin (+ optional CDN proxy) |
+| Chat-first public shell (apex / www) | Same SaaS origin as the app (CDN → VPS) | CI → container registry | VPS nginx + Bridge |
+| Authenticated SaaS app | `app.` hostname on that VPS | CI → container registry | VPS origin (+ CDN proxy) |
 
-Marketing does not need a VPS Actions runner. Prefer Pages (or equivalent) for the
-public site so the VPS primarily runs the app. See
+**Live today (ReBotics):** apex `godmode.software` is still on Cloudflare Pages
+project `godmode-www` (static SPA, no Bridge). `app.godmode.software` is the
+Hostinger VPS behind Cloudflare. Chat-first parity requires moving apex onto the
+SaaS origin. Runbook:
+[`deploy/godmode-software-apex.md`](deploy/godmode-software-apex.md). Probe:
+`node deploy/scripts/check-godmode-software-hosts.mjs`.
+
+Pages remains useful for previews and as a rollback host. It cannot serve the
+chat shell with working auth, because `API_BASE` is same-origin `/api` and
+session cookies are host-only. See also
 [`deploy/cloudflare-pages-www.md`](deploy/cloudflare-pages-www.md) and
 [`sites/www/README.md`](sites/www/README.md).
 
@@ -276,19 +284,24 @@ Generic origin hardening (any Ubuntu-class VPS + Docker):
   nightly stamp (`deploy/scripts/pull-platform-backup.sh`), optional `BACKUP_S3_*`
 - Optional: external Postgres later for the Cloud plane at scale (not required for launch)
 
-## Public marketing site (Stripe business website)
+## Public site (Stripe business website)
 
-Deploy the public marketing site from **`apps/web`** (shadcn) before enabling
-**live** Stripe keys. Prefer **Cloudflare Pages** connected to GitHub (`main`) so
-marketing is at `/` on your apex domain
-(see [`deploy/cloudflare-pages-www.md`](deploy/cloudflare-pages-www.md)). On the
-app origin, marketing remains under `/www`. Operator notes:
-[`sites/www/README.md`](sites/www/README.md) (documentation only; not a separate
-deploy tree). Set the live URL in Stripe Dashboard → Business website and document
-it as `BUSINESS_WEBSITE_URL` for operators.
+Public copy ships inside **`apps/web`** (shadcn): Directory → Home resources in
+the chat-first shell after that branch lands. Stripe business website stays the
+apex URL (`https://godmode.software`). Set the same value as
+`BUSINESS_WEBSITE_URL`.
 
-The public site must be viewable without GodMode auth (home, pricing, Terms,
-Privacy, security summary, contact, refund).
+**Target:** serve apex from the SaaS VPS so `/` is `ChatAppShell` with Bridge.
+**Interim:** Cloudflare Pages `godmode-www` may still own apex (static only).
+Do not enable chat-first on Pages without the apex cutover, or visitors get a
+shell with no `/api`. Cutover:
+[`deploy/godmode-software-apex.md`](deploy/godmode-software-apex.md). Legacy
+Pages notes: [`deploy/cloudflare-pages-www.md`](deploy/cloudflare-pages-www.md).
+Operator map: [`sites/www/README.md`](sites/www/README.md).
+
+Visitors must reach Overview, Features, Pricing, Terms, Privacy, Security,
+Contact, Refunds, Downloads, and Marketplace without a paid account (shell
+public resources or legacy marketing routes until cutover).
 
 ## Public DNS launch gate
 

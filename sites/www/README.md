@@ -1,9 +1,26 @@
-# GodMode marketing site (public)
+# GodMode public site (apex)
 
-The public marketing / Stripe business website is built with **shadcn/ui** inside
-`apps/web`, not as a separate CSS theme.
+The public brand site is built with **shadcn/ui** inside `apps/web`, not as a
+separate CSS theme. Feature copy lives in `docs/features/*.md` (also seeded into
+tenant platform wiki).
 
-Feature copy lives in `docs/features/*.md` (also seeded into tenant platform wiki).
+## Chat-first target
+
+After the chat-first shell lands, `https://godmode.software` should open
+`ChatAppShell` with public Directory → Home resources (Overview, Features,
+Marketplace, Pricing, Downloads, Security, Contact, Terms, Refunds, Privacy,
+GitHub). That requires apex on the **SaaS origin** (Bridge + static), not
+Pages alone. Cutover: [`deploy/godmode-software-apex.md`](../../deploy/godmode-software-apex.md).
+
+## Live hosting (2026-12-01)
+
+| Host | Serves today |
+|------|----------------|
+| `godmode.software` / `www` | Cloudflare Pages project `godmode-www` (static SPA) |
+| `godmode-www.pages.dev` | Same Pages project |
+| `app.godmode.software` | Hostinger VPS behind Cloudflare (hub SaaS + Bridge) |
+
+Probe: `node deploy/scripts/check-godmode-software-hosts.mjs`.
 
 ## Local
 
@@ -11,34 +28,35 @@ Feature copy lives in `docs/features/*.md` (also seeded into tenant platform wik
 npm run dev -w @godmode/web
 ```
 
-Open [http://127.0.0.1:5173/www](http://127.0.0.1:5173/www) (port may vary).
-Local and the app origin keep marketing under `/www` so `/` stays the authenticated
-app.
+Open [http://127.0.0.1:5173/](http://127.0.0.1:5173/) for the chat shell.
+Legacy marketing paths under `/www` redirect into shell public resources on the
+chat-first branch. Older docs may still say `/www` is the marketing tree.
 
-| Path | Page |
-|------|------|
-| `/www` | Home |
-| `/www/features` | Features index |
-| `/www/features/:slug` | Feature detail (from `docs/features`) |
+| Legacy path | Shell resource |
+|-------------|----------------|
+| `/` or `/www` | Home / Overview |
+| `/www/features` | Features |
+| `/www/features/:slug` | Feature detail |
 | `/www/pricing` | Pricing |
-| `/www/downloads` | Downloads (Stable, Nightly, Docker) |
-| `/www/marketplace` | Marketplace browse |
+| `/www/downloads` | Downloads |
+| `/www/marketplace` | Marketplace |
 | `/www/terms` | Terms |
 | `/www/privacy` | Privacy |
 | `/www/security` | Security |
 | `/www/contact` | Contact |
-| `/www/refund` | Refund policy |
+| `/www/refund` | Refunds |
 
-**Open Cloud** links to your app origin (override with `VITE_CLOUD_APP_ORIGIN`;
-defaults to `https://app.godmode.software` in this monorepo's web build).
+**Open Cloud** / signup still may deep-link the app origin
+(`VITE_CLOUD_APP_ORIGIN`, default `https://app.godmode.software`) until apex
+and app share one origin and optional shared cookie domain.
 
-## Production (Cloudflare Pages)
+## Production
 
-Connect this repository to Cloudflare Pages and auto-deploy from `main`.
-On marketing hosts, the site is at `/` (`/pricing`, `/terms`, …). Legacy `/www/*`
-URLs 301 to the root paths. Local and the app origin keep `/www`.
+1. Promote the chat-first SaaS image so `app.godmode.software` matches Local.
+2. Cut apex DNS from Pages to the SaaS VPS
+   ([`deploy/godmode-software-apex.md`](../../deploy/godmode-software-apex.md)).
+3. Disconnect apex/www custom domains from Pages `godmode-www`.
+4. Keep Stripe business website on `https://godmode.software`.
 
-Runbook: [`deploy/cloudflare-pages-www.md`](../../deploy/cloudflare-pages-www.md).
-
-Custom domains for apex / `www` attach after DNS cutover. Until then, use the
-Pages preview hostname for Stripe business website and `BUSINESS_WEBSITE_URL`.
+Pages build settings (previews / rollback):
+[`deploy/cloudflare-pages-www.md`](../../deploy/cloudflare-pages-www.md).

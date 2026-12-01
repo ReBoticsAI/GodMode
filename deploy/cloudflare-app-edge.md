@@ -4,25 +4,33 @@ Generic guidance for putting the **authenticated app** hostname behind a CDN
 proxy (Cloudflare Free is enough for many launches): Full (strict) TLS to origin,
 WAF/DDoS at the edge, and a locked origin firewall.
 
-Marketing on a separate apex/`www` host (for example Cloudflare Pages) is covered
-in [`cloudflare-pages-www.md`](cloudflare-pages-www.md). Keep app routes
-(`/login`, `/home`, APIs) on the app hostname only. Do not put them on the apex.
+Chat-first: apex/`www` should use the **same SaaS origin** as the app so the
+shell can call `/api` with host-only session cookies. Pages-only apex is the
+legacy marketing path and blocks shell parity. Cutover:
+[`godmode-software-apex.md`](godmode-software-apex.md). Pages project notes:
+[`cloudflare-pages-www.md`](cloudflare-pages-www.md).
 
 ## Topology (example)
 
 | Hostname | Edge | Origin |
 |----------|------|--------|
 | `app.example.com` | CDN proxied A/AAAA | Your VPS (Docker Compose) |
-| `example.com` / `www` | Static host / Pages | Marketing build |
-| `login.example.com` | Prefer **not** creating | Use `/login` on the app host |
+| `example.com` / `www` | CDN proxied A/AAAA (same VPS) | Same Compose origin (chat shell + API) |
+| `login.example.com` | Prefer **not** creating | Use `/?auth=1` on the product host |
 
-Public URL envs on the origin:
+Interim (before apex cutover): apex may still be Pages while `app` is the VPS.
+Do not ship chat-first to Pages-only apex without Bridge.
+
+Public URL envs on the origin (dual-host during transition):
 
 ```text
 WEB_PUBLIC_URL=https://app.example.com
 AUTH_PUBLIC_URL=https://app.example.com
-WEB_ORIGIN=https://app.example.com
+WEB_ORIGIN=https://example.com,https://www.example.com,https://app.example.com
 ```
+
+After apex is primary, you may set `WEB_PUBLIC_URL` / `AUTH_PUBLIC_URL` to the
+apex URL. Keep every live product hostname in `WEB_ORIGIN`.
 
 ## Prerequisites
 

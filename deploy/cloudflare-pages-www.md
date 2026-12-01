@@ -1,8 +1,19 @@
-# Cloudflare Pages: marketing site
+# Cloudflare Pages: `godmode-www` (transitional)
 
-Connect this monorepo to Cloudflare Pages (or any static host) so marketing ships
-at `/` on your apex / `www` host. Attach custom domains after your DNS zone is
-authoritative at that provider.
+**Status (2026-12-01):** Live apex `godmode.software` / `www` still attach to
+Cloudflare Pages project **`godmode-www`**. That is the current production path
+for the brand hostname. It is **not** the chat-first end state.
+
+Chat-first shell needs Bridge on the same origin. Prefer cutting apex over to
+the SaaS VPS (same origin as `app.godmode.software`). See
+[`godmode-software-apex.md`](godmode-software-apex.md) and
+`node deploy/scripts/check-godmode-software-hosts.mjs`.
+
+Keep this Pages project for:
+
+- Preview deployments (`*.pages.dev` hosts containing `godmode-www`)
+- Rollback if apex DNS must return to static hosting
+- Historical Stripe / marketing checks while dual-running
 
 ## Pages project settings
 
@@ -39,18 +50,20 @@ under `apps/bridge` alone; that leaves a nested `node_modules` copy.
 (`kernel`, `flow-core`, `plugin-api`, `plugin-host`) emit `dist/` before `@godmode/web`
 runs `tsc -b && vite build`.
 
-On marketing hosts, the site mounts at `/`. Optional force:
+On marketing / apex hosts detected by `isMarketingHost`, legacy paths resolve at
+`/` (see `apps/web/src/pages/marketing/marketingBase.ts`). Optional force:
 
 ```text
 VITE_MARKETING_AT_ROOT=true
 ```
 
-Without a marketing host (local / app origin), marketing stays under `/www`.
+Without a marketing host (local / app origin), legacy marketing stays under
+`/www` and redirects into the chat shell.
 
-Optional Pages env (Cloud app CTA target):
+Optional Pages env (Cloud app CTA target while apex is still static):
 
 ```text
-VITE_CLOUD_APP_ORIGIN=https://app.example.com
+VITE_CLOUD_APP_ORIGIN=https://app.godmode.software
 ```
 
 ## Routing
@@ -60,16 +73,19 @@ VITE_CLOUD_APP_ORIGIN=https://app.example.com
 - `/www` and `/www/*` → `/` and `/*` (301) for old bookmarks
 - `/*` → `/index.html` (200) SPA fallback for client routes
 
-Marketing CTAs should open the **authenticated app origin** (not same-origin
-`/`). Keep this Pages project marketing-only.
+While apex remains on Pages, treat the project as **static only**. Do not expect
+`/api/health` JSON. After chat-first merges to `main`, either cut apex to SaaS
+before Pages deploys that build, or accept a broken apex until cutover.
 
 ## Custom domains
 
-After nameservers point at your DNS/CDN provider and mail records are correct:
+After nameservers point at Cloudflare and mail records are correct:
 
-1. Attach apex and `www` as custom domains on the Pages project
-2. Confirm the DNS records Pages (or your static host) creates
-3. Set Stripe business website + `BUSINESS_WEBSITE_URL` to the public marketing URL
+1. Attach apex and `www` as custom domains on the Pages project **only while**
+   Pages remains the apex origin
+2. Confirm the DNS records Pages creates
+3. Set Stripe business website + `BUSINESS_WEBSITE_URL` to `https://godmode.software`
 
-Until DNS cutover, use the provider preview hostname (for example `*.pages.dev`)
-for Stripe business website checks.
+When cutting over to SaaS, **remove** those custom domains from Pages so the
+zone A/AAAA can target the VPS. Until then, `*.pages.dev` previews remain valid
+CORS marketing hosts for public Marketplace browse (#688).

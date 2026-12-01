@@ -7,7 +7,11 @@ function hostLooksLikePagesPreview(hostname: string): boolean {
   return hostname.endsWith(".pages.dev") && hostname.includes("godmode-www");
 }
 
-/** True on the public marketing host (apex, www, or godmode-www Pages preview). */
+/**
+ * True on the public brand host (apex, www, or godmode-www Pages preview).
+ * Live apex may still be Pages today; chat-first cutover serves the same
+ * hostnames from the SaaS origin with Bridge. See deploy/godmode-software-apex.md.
+ */
 export function isMarketingHost(hostname = window.location.hostname): boolean {
   if (import.meta.env.VITE_MARKETING_AT_ROOT === "true") return true;
   if (import.meta.env.VITE_MARKETING_AT_ROOT === "false") return false;
@@ -15,9 +19,9 @@ export function isMarketingHost(hostname = window.location.hostname): boolean {
 }
 
 /**
- * Marketing URL prefix.
- * - `""` on Cloudflare Pages marketing hosts (apex/www / pages.dev previews)
- * - `/www` on the app origin and local so `/` stays the authenticated app
+ * Legacy marketing URL prefix (redirects into chat-shell public resources).
+ * - `""` on brand hosts (apex/www / godmode-www pages.dev previews)
+ * - `/www` on the app origin and local
  *
  * Override: `VITE_MARKETING_AT_ROOT=true|false`, or `VITE_MARKETING_BASE`.
  */
