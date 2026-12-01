@@ -33,6 +33,21 @@ describe("cli-harness-catalog", () => {
     expect(getCliHarnessByAgentId("missing")).toBeNull();
   });
 
+  it("labels Grok Build and Antigravity with stable ids", () => {
+    const cursor = getCliHarness("cursor");
+    expect(cursor?.label).toBe("Grok Build");
+    expect(cursor?.agentName).toBe("Grok Build");
+    expect(cursor?.command).toBe("cursor-agent");
+    expect(cursor?.agentId).toBe("cli-cursor");
+
+    const agy = getCliHarness("gemini_cli");
+    expect(agy?.label).toBe("Antigravity");
+    expect(agy?.agentName).toBe("Antigravity");
+    expect(agy?.command).toBe("agy");
+    expect(agy?.commandAliases).toEqual(["gemini"]);
+    expect(agy?.agentId).toBe("cli-gemini");
+  });
+
   it("interpolates prompt model and session", () => {
     const args = interpolateHarnessArgs(
       ["run", "-s", "{{session}}", "-m", "{{model}}", "{{prompt}}"],

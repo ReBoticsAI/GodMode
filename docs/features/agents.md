@@ -19,7 +19,7 @@ summary: "Org chart: Intelligence (nervous system), Digital You (twin) and speci
 
 ## CLI harness agents
 
-OpenCode, Claude Code, Cursor, Codex, and Gemini can appear as Directory Agents backed by their CLIs (Local Bridge). Multi-turn chats resume the CLI session. See [[cli-harness-agents]].
+OpenCode, Claude Code, Grok Build, Codex, and Antigravity can appear as Directory Agents backed by their CLIs (Local Bridge). Multi-turn chats resume the CLI session. See [[cli-harness-agents]].
 
 ## Route
 

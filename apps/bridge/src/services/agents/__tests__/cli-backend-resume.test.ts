@@ -26,6 +26,8 @@ vi.mock("../cli-harness-auth.js", () => ({
     harnessId: "opencode",
   }),
   buildHarnessSpawnEnv: () => ({ ...process.env }),
+  resolveCliHarnessCommand: (entry: { command: string }, override?: string) =>
+    override?.trim() || entry.command,
 }));
 
 import { CliBackend } from "../cli-backend.js";

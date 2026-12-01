@@ -78,12 +78,24 @@ function whichOnPath(command: string): string | null {
   return null;
 }
 
-function resolveHarnessBinary(entry: CliHarnessEntry, commandOverride?: string): string {
+/**
+ * Prefer an explicit override when it exists on PATH, else primary command,
+ * else the first command alias that resolves. Cursor stays on cursor-agent.
+ */
+export function resolveCliHarnessCommand(
+  entry: CliHarnessEntry,
+  commandOverride?: string
+): string {
   if (entry.id === "cursor") {
     return resolveCursorAgentCommand(commandOverride);
   }
-  if (commandOverride?.trim()) return commandOverride.trim();
-  return entry.command;
+  const override = commandOverride?.trim();
+  if (override && whichOnPath(override)) return override;
+  if (whichOnPath(entry.command)) return entry.command;
+  for (const alias of entry.commandAliases ?? []) {
+    if (whichOnPath(alias)) return alias;
+  }
+  return override || entry.command;
 }
 
 function spawnProbe(
@@ -213,20 +225,21 @@ async function probeHarnessOnce(
     };
   }
 
-  const binary = resolveHarnessBinary(entry);
+  const binary = resolveCliHarnessCommand(entry);
   const onPath =
     entry.command === "npx"
       ? whichOnPath("npx") || whichOnPath("npm")
-      : whichOnPath(binary);
+      : Boolean(whichOnPath(binary));
 
   if (!onPath && entry.command !== "npx") {
+    const tried = [entry.command, ...(entry.commandAliases ?? [])].join(" / ");
     return {
       harnessId: entry.id,
       status: "not_installed",
       ok: false,
       installed: false,
       loggedIn: false,
-      detail: `${entry.command} not found on PATH`,
+      detail: `${tried} not found on PATH`,
     };
   }
 

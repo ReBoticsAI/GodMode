@@ -25,6 +25,12 @@ describe("contributes.agents manifest", () => {
     expect(oc?.backend).toBe("cli");
     expect(oc?.config?.cliHarnessId).toBe("opencode");
     expect(oc?.config?.model).toBe("opencode/big-pickle");
+    const cursor = parsed.contributes?.agents?.find((a) => a.id === "cli-cursor");
+    expect(cursor?.name).toBe("Grok Build");
+    expect(cursor?.config?.command).toBe("cursor-agent");
+    const antigravity = parsed.contributes?.agents?.find((a) => a.id === "cli-gemini");
+    expect(antigravity?.name).toBe("Antigravity");
+    expect(antigravity?.config?.command).toBe("agy");
   });
 
   it("rejects invalid contributes.agents", () => {
