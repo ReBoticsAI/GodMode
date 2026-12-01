@@ -60,6 +60,13 @@ type CollaborationCanvasContextValue = {
   setCanvasBody: (body: string) => void;
 };
 
+/** Tabs + focus must update together. Split setState caused dogfood P1. */
+export type CollaborationCanvasStore = {
+  tabs: CollaborationCanvasTab[];
+  activeTabId: string | null;
+  drawerOpen: boolean;
+};
+
 const DEFAULT_CANVAS: CollaborationCanvasState = {
   open: false,
   kind: "image",
@@ -68,7 +75,13 @@ const DEFAULT_CANVAS: CollaborationCanvasState = {
   sessionId: null,
 };
 
-function newTabId(): string {
+export const EMPTY_CANVAS_STORE: CollaborationCanvasStore = {
+  tabs: [],
+  activeTabId: null,
+  drawerOpen: false,
+};
+
+export function newTabId(): string {
   return `canvas-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
@@ -85,6 +98,131 @@ function tabToState(
   };
 }
 
+export function canvasStateFromStore(
+  store: CollaborationCanvasStore
+): CollaborationCanvasState {
+  if (!store.drawerOpen) return { ...DEFAULT_CANVAS, open: false };
+  const tab =
+    store.tabs.find((t) => t.id === store.activeTabId) ?? store.tabs[0];
+  if (!tab) return { ...DEFAULT_CANVAS, open: true };
+  return tabToState(tab, true);
+}
+
+/** Pure open reducer: never nest setActiveTabId inside setTabs. */
+export function reduceOpenCanvas(
+  prev: CollaborationCanvasStore,
+  opts?: OpenCanvasOpts,
+  createId: () => string = newTabId
+): CollaborationCanvasStore {
+  if (opts?.tabId) {
+    const existing = prev.tabs.find((t) => t.id === opts.tabId);
+    if (existing) {
+      return {
+        drawerOpen: true,
+        activeTabId: existing.id,
+        tabs: prev.tabs.map((t) =>
+          t.id === existing.id
+            ? {
+                ...t,
+                kind: opts.kind ?? t.kind,
+                title: opts.title ?? t.title,
+                body: opts.body ?? t.body,
+                sessionId:
+                  opts.sessionId !== undefined ? opts.sessionId : t.sessionId,
+              }
+            : t
+        ),
+      };
+    }
+  }
+
+  if (opts?.kind && isCanvasStageKind(opts.kind)) {
+    const match = prev.tabs.find(
+      (t) =>
+        t.kind === opts.kind &&
+        (opts.sessionId ? t.sessionId === opts.sessionId : true)
+    );
+    if (match) {
+      return {
+        drawerOpen: true,
+        activeTabId: match.id,
+        tabs: prev.tabs.map((t) =>
+          t.id === match.id
+            ? {
+                ...t,
+                title: opts.title ?? t.title,
+                sessionId:
+                  opts.sessionId !== undefined ? opts.sessionId : t.sessionId,
+              }
+            : t
+        ),
+      };
+    }
+  }
+
+  const id = opts?.tabId ?? createId();
+  const kind = opts?.kind ?? "image";
+  const next: CollaborationCanvasTab = {
+    id,
+    kind,
+    title: opts?.title ?? defaultTitleForCanvasKind(kind),
+    body: opts?.body ?? "",
+    sessionId: opts?.sessionId ?? null,
+  };
+  return {
+    drawerOpen: true,
+    activeTabId: id,
+    tabs: [...prev.tabs, next],
+  };
+}
+
+export function reduceCloseTab(
+  prev: CollaborationCanvasStore,
+  tabId: string
+): CollaborationCanvasStore {
+  const tabs = prev.tabs.filter((t) => t.id !== tabId);
+  const activeTabId =
+    prev.activeTabId === tabId
+      ? (tabs[tabs.length - 1]?.id ?? null)
+      : prev.activeTabId;
+  return {
+    tabs,
+    activeTabId,
+    drawerOpen: tabs.length === 0 ? false : prev.drawerOpen,
+  };
+}
+
+export function reducePatchActive(
+  prev: CollaborationCanvasStore,
+  patch: Partial<CollaborationCanvasTab>
+): CollaborationCanvasStore {
+  if (!prev.activeTabId) return prev;
+  return {
+    ...prev,
+    tabs: prev.tabs.map((t) =>
+      t.id === prev.activeTabId ? { ...t, ...patch } : t
+    ),
+  };
+}
+
+export function reduceSetCanvasKind(
+  prev: CollaborationCanvasStore,
+  kind: CollaborationCanvasKind,
+  createId: () => string = newTabId
+): CollaborationCanvasStore {
+  if (isCanvasStageKind(kind)) {
+    return reduceOpenCanvas(
+      prev,
+      { kind, title: defaultTitleForCanvasKind(kind) },
+      createId
+    );
+  }
+  if (!prev.activeTabId || !prev.drawerOpen) {
+    return reduceOpenCanvas(prev, { kind }, createId);
+  }
+  return reducePatchActive(prev, { kind });
+}
+
 const CollaborationCanvasContext =
   createContext<CollaborationCanvasContextValue | null>(null);
 
@@ -94,86 +232,20 @@ export function CollaborationCanvasProvider({
   children: ReactNode;
 }) {
   const chrome = useOptionalChatShellChrome();
-  const [tabs, setTabs] = useState<CollaborationCanvasTab[]>([]);
-  const [activeTabId, setActiveTabId] = useState<string | null>(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [store, setStore] = useState<CollaborationCanvasStore>(EMPTY_CANVAS_STORE);
 
-  const canvas = useMemo((): CollaborationCanvasState => {
-    if (!drawerOpen) return { ...DEFAULT_CANVAS, open: false };
-    const tab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
-    if (!tab) return { ...DEFAULT_CANVAS, open: true };
-    return tabToState(tab, true);
-  }, [tabs, activeTabId, drawerOpen]);
+  const canvas = useMemo(() => canvasStateFromStore(store), [store]);
 
   const openCanvas = useCallback(
     (opts?: OpenCanvasOpts) => {
-      setTabs((prev) => {
-        if (opts?.tabId) {
-          const existing = prev.find((t) => t.id === opts.tabId);
-          if (existing) {
-            setActiveTabId(existing.id);
-            return prev.map((t) =>
-              t.id === existing.id
-                ? {
-                    ...t,
-                    kind: opts.kind ?? t.kind,
-                    title: opts.title ?? t.title,
-                    body: opts.body ?? t.body,
-                    sessionId:
-                      opts.sessionId !== undefined
-                        ? opts.sessionId
-                        : t.sessionId,
-                  }
-                : t
-            );
-          }
-        }
-
-        if (opts?.kind && isCanvasStageKind(opts.kind)) {
-          const match = prev.find(
-            (t) =>
-              t.kind === opts.kind &&
-              (opts.sessionId
-                ? t.sessionId === opts.sessionId
-                : true)
-          );
-          if (match) {
-            setActiveTabId(match.id);
-            return prev.map((t) =>
-              t.id === match.id
-                ? {
-                    ...t,
-                    title: opts.title ?? t.title,
-                    sessionId:
-                      opts.sessionId !== undefined
-                        ? opts.sessionId
-                        : t.sessionId,
-                  }
-                : t
-            );
-          }
-        }
-
-        const id = opts?.tabId ?? newTabId();
-        const kind = opts?.kind ?? "image";
-        const next: CollaborationCanvasTab = {
-          id,
-          kind,
-          title: opts?.title ?? defaultTitleForCanvasKind(kind),
-          body: opts?.body ?? "",
-          sessionId: opts?.sessionId ?? null,
-        };
-        setActiveTabId(id);
-        return [...prev, next];
-      });
-      setDrawerOpen(true);
+      setStore((prev) => reduceOpenCanvas(prev, opts));
       chrome?.openCanvasDrawer();
     },
     [chrome]
   );
 
   const closeCanvas = useCallback(() => {
-    setDrawerOpen(false);
+    setStore((prev) => ({ ...prev, drawerOpen: false }));
     if (chrome?.drawer?.kind === "canvas") {
       chrome.closeDrawer();
     }
@@ -181,17 +253,10 @@ export function CollaborationCanvasProvider({
 
   const closeTab = useCallback(
     (tabId: string) => {
-      setTabs((prev) => {
-        const next = prev.filter((t) => t.id !== tabId);
-        setActiveTabId((cur) => {
-          if (cur !== tabId) return cur;
-          return next[next.length - 1]?.id ?? null;
-        });
-        if (next.length === 0) {
-          setDrawerOpen(false);
-          if (chrome?.drawer?.kind === "canvas") {
-            chrome.closeDrawer();
-          }
+      setStore((prev) => {
+        const next = reduceCloseTab(prev, tabId);
+        if (next.tabs.length === 0 && chrome?.drawer?.kind === "canvas") {
+          chrome.closeDrawer();
         }
         return next;
       });
@@ -201,62 +266,37 @@ export function CollaborationCanvasProvider({
 
   const focusTab = useCallback(
     (tabId: string) => {
-      setActiveTabId(tabId);
-      setDrawerOpen(true);
+      setStore((prev) => ({
+        ...prev,
+        activeTabId: tabId,
+        drawerOpen: true,
+      }));
       chrome?.openCanvasDrawer();
     },
     [chrome]
   );
 
-  const patchActive = useCallback(
-    (patch: Partial<CollaborationCanvasTab>) => {
-      setTabs((prev) =>
-        prev.map((t) =>
-          t.id === activeTabId ? { ...t, ...patch } : t
-        )
-      );
-    },
-    [activeTabId]
-  );
-
   const setCanvasKind = useCallback(
     (kind: CollaborationCanvasKind) => {
-      // Stage kinds keep one durable tab each so switching Write ↔ Browser
-      // does not destroy the other session. Media kinds still retarget the
-      // active tab (or open a blank one). Always openCanvas when the drawer
-      // showed Canvas without seeding a tab (chrome-only openCanvasDrawer).
-      if (isCanvasStageKind(kind)) {
-        openCanvas({ kind, title: defaultTitleForCanvasKind(kind) });
-        return;
-      }
-      if (!activeTabId || !drawerOpen) {
-        openCanvas({ kind });
-        return;
-      }
-      patchActive({ kind });
+      setStore((prev) => reduceSetCanvasKind(prev, kind));
+      chrome?.openCanvasDrawer();
     },
-    [activeTabId, drawerOpen, openCanvas, patchActive]
+    [chrome]
   );
 
-  const setCanvasTitle = useCallback(
-    (title: string) => {
-      patchActive({ title });
-    },
-    [patchActive]
-  );
+  const setCanvasTitle = useCallback((title: string) => {
+    setStore((prev) => reducePatchActive(prev, { title }));
+  }, []);
 
-  const setCanvasBody = useCallback(
-    (body: string) => {
-      patchActive({ body });
-    },
-    [patchActive]
-  );
+  const setCanvasBody = useCallback((body: string) => {
+    setStore((prev) => reducePatchActive(prev, { body }));
+  }, []);
 
   const value = useMemo(
     () => ({
       canvas,
-      tabs,
-      activeTabId,
+      tabs: store.tabs,
+      activeTabId: store.activeTabId,
       openCanvas,
       closeCanvas,
       closeTab,
@@ -267,8 +307,8 @@ export function CollaborationCanvasProvider({
     }),
     [
       canvas,
-      tabs,
-      activeTabId,
+      store.tabs,
+      store.activeTabId,
       openCanvas,
       closeCanvas,
       closeTab,
