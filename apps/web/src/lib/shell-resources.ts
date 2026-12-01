@@ -241,7 +241,7 @@ export function buildPluginContributionSections(
 
 /**
  * Pick the plugin's primary structure landing page: prefer a contributed owner
- * node that carries an agentId (trading-polymarket, trading-sierra), otherwise
+ * node that carries an agentId (plugin division roots), otherwise
  * the shallowest owned path.
  */
 export function primaryPluginStructureNode(

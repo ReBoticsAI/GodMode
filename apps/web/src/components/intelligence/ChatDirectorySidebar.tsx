@@ -508,28 +508,31 @@ export function ChatDirectorySidebar({
 
   const openStructureNodePath = (node: StructureNode) => {
     const path = node.path?.trim();
-    if (!path || path === "/") return false;
-    if (node.agentId?.trim()) {
+    const ownAgentId = node.agentId?.trim();
+    if (ownAgentId) {
+      // Chat-first: plugin roots with an agent stay in the chat shell.
+      // Navigating away then selecting the agent races openAgentDrawer → HOME.
       const label =
-        otherAgents.find((a) => a.agentId === node.agentId)?.label ?? node.label;
-      onSelectAgent(node.agentId.trim(), label);
-    } else {
-      const ancestorAgent = flatShellNodes
-        .filter((candidate) => {
-          const base = candidate.path?.replace(/\/$/, "") || "/";
-          return (
-            Boolean(candidate.agentId?.trim()) &&
-            base !== "/" &&
-            (path === base || path.startsWith(`${base}/`))
-          );
-        })
-        .sort((a, b) => b.path.length - a.path.length)[0];
-      if (ancestorAgent?.agentId) {
-        const label =
-          otherAgents.find((a) => a.agentId === ancestorAgent.agentId)?.label ??
-          ancestorAgent.label;
-        onSelectAgent(ancestorAgent.agentId, label);
-      }
+        otherAgents.find((a) => a.agentId === ownAgentId)?.label ?? node.label;
+      onSelectAgent(ownAgentId, label);
+      return true;
+    }
+    if (!path || path === "/") return false;
+    const ancestorAgent = flatShellNodes
+      .filter((candidate) => {
+        const base = candidate.path?.replace(/\/$/, "") || "/";
+        return (
+          Boolean(candidate.agentId?.trim()) &&
+          base !== "/" &&
+          (path === base || path.startsWith(`${base}/`))
+        );
+      })
+      .sort((a, b) => b.path.length - a.path.length)[0];
+    if (ancestorAgent?.agentId) {
+      const label =
+        otherAgents.find((a) => a.agentId === ancestorAgent.agentId)?.label ??
+        ancestorAgent.label;
+      onSelectAgent(ancestorAgent.agentId, label);
     }
     navigate(path);
     return true;
@@ -830,8 +833,8 @@ export function ChatDirectorySidebar({
                 : false) ||
               isPathUnderPluginNodes(pathname, flatShellNodes, ownerNodeIds);
             // Always list contributed agents under the plugin (even when a
-            // structure node also carries the same agentId) so specialists like
-            // Polymarket stay visible as an Agent row.
+            // structure node also carries the same agentId) so plugin agents
+            // stay visible as an Agent row.
             const pluginAgentRows = (agentIds
               ? otherAgents.filter((a) => agentIds.has(a.agentId))
               : []
@@ -849,10 +852,7 @@ export function ChatDirectorySidebar({
             const rowKey = `marketplace-plugin-${plugin.id}`;
             const expanded = childCount > 0 && expandedResources.has(rowKey);
             const openPlugin = () => {
-              if (primaryNode) {
-                openStructureNodePath(primaryNode);
-                return;
-              }
+              if (primaryNode && openStructureNodePath(primaryNode)) return;
               if (primaryAgentId) {
                 const label =
                   otherAgents.find((a) => a.agentId === primaryAgentId)

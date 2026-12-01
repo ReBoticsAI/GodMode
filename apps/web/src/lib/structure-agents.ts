@@ -29,8 +29,8 @@ export function agentIdForPagePath(
 /**
  * Page agents that should auto-bind the Intelligence chat target on navigation.
  * Prefer an agent attached to the exact path, otherwise the nearest ancestor
- * with an agentId (so /trading/polymarket/playbooks still binds Polymarket).
- * Any plugin division with a right sidebar (price, polymarket, …) qualifies.
+ * with an agentId (so nested plugin pages still bind the parent agent).
+ * Any plugin division with a right sidebar qualifies.
  */
 export function autoChatAgentIdForPagePath(
   pathname: string,
