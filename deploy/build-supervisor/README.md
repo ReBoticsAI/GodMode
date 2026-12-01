@@ -1,8 +1,10 @@
-# GodMode Layer 4 build supervisor (#164 / #167 / #170 / #112)
+# GodMode Layer 4 build supervisor + #780 job throwaways
+# (#164 / #167 / #170 / #112 / #780)
 #
 # Privileged host helper that runs ephemeral `docker run --rm` builds with a
-# single RW bind to `tenant-workspaces/<tenantId>`. Bridge never mounts
-# docker.sock; it calls this service over localhost bearer auth.
+# single RW bind to `tenant-workspaces/<tenantId>`, and disposable job
+# throwaways (`POST /v1/job`) with CPU/memory/pids caps plus artifact handoff.
+# Bridge never mounts docker.sock; it calls this service over localhost bearer auth.
 #
 # Network modes (CODING_BUILD_NET):
 #   none (default) - docker --network none
@@ -33,3 +35,10 @@
 #   # CODING_BUILD_NET=allowlist
 #   # CODING_BUILD_EGRESS_HOSTS=registry.npmjs.org,github.com
 #   # CODING_BUILD_EGRESS_NETWORK=godmode-build-egress
+#   # JOB_THROWAWAY_MODE=supervisor   # #780 disposable jobs via POST /v1/job
+#   # USER_BOX_MODE=registry          # #781 in-process per-user box registry
+#
+# Job throwaway (POST /v1/job):
+#   Body: { userId, tenantId?, kind: "noop"|"shell", argv?, network?, limits? }
+#   Caps: JOB_THROWAWAY_MEMORY / _CPUS / _PIDS (defaults 1024m / 1 / 256)
+#   One open job per user (JOB_THROWAWAY_USER_CONCURRENCY=1)

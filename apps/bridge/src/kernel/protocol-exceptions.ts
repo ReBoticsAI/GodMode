@@ -374,6 +374,30 @@ export const PROTOCOL_EXCEPTIONS: readonly ProtocolException[] = [
     authenticatedDomainMutations: "none",
   },
   {
+    id: "admin-authority-isolation-status",
+    methods: ["GET"],
+    pathPattern: "/api/admin/authority/isolation-status",
+    rationale:
+      "Platform-admin Cloud isolation status (#780 / #781): user-box and job-throwaway flags, open boxes/jobs; ops snapshot, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "admin-authority-isolation-boxes",
+    methods: ["GET"],
+    pathPattern: "/api/admin/authority/isolation-boxes",
+    rationale:
+      "Platform-admin list of in-process per-user box registry records (#781); ops read, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "admin-authority-isolation-jobs",
+    methods: ["GET"],
+    pathPattern: "/api/admin/authority/isolation-jobs",
+    rationale:
+      "Platform-admin list of open disposable job throwaways (#780); ops read, not ObjectType Record CRUD.",
+    authenticatedDomainMutations: "none",
+  },
+  {
     id: "admin-authority-coding-status",
     methods: ["GET"],
     pathPattern: "/api/admin/authority/coding-status",

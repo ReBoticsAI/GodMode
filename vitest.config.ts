@@ -120,6 +120,7 @@ export default defineConfig({
       "apps/bridge/src/services/__tests__/terminal-session-manager.test.ts",
       "apps/bridge/src/services/__tests__/ws-upgrade-router.test.ts",
       "apps/bridge/src/services/__tests__/ephemeral-build.test.ts",
+      "apps/bridge/src/services/__tests__/cloud-isolation-780-781.test.ts",
       "apps/bridge/src/services/__tests__/exa-web.test.ts",
       "apps/bridge/src/services/__tests__/vault-agent-scope.test.ts",
       "apps/bridge/src/services/__tests__/user-vault-scope.test.ts",

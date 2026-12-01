@@ -206,6 +206,16 @@ Honest ceiling: still one physical VPS under everyone until Phase 5.
 | **4** | **Per-user runtime box as Cloud default** | Customer instance home on shared VPS; agents inherit the box | #781 (related: #736) |
 | **5** | Dedicated whole-VPS SKU | Billing product; not shared Cloud claim | #782 |
 
+### Phase 3–4 scaffold status (#780 / #781)
+
+First Cloud-facing slice (flagged, default off):
+
+- Bridge `services/isolation/`: in-process per-user box registry (`USER_BOX_MODE=registry`) and job throwaway client (`JOB_THROWAWAY_MODE=stub|supervisor`)
+- Host build supervisor `POST /v1/job`: disposable strong-container interim with CPU/memory/pids caps and artifact handoff (one open job per user)
+- Platform-admin reads: `GET /api/admin/authority/isolation-status` (and boxes/jobs lists)
+
+Not fleet default. Not wired into Local coding terminal/PTY. Firecracker/Kata and durable box reclaim remain later slices. Dedicated VPS remains #782.
+
 ### Phase 1 status (#778)
 
 Chat Session and Chat Message **reads** (HTTP Record API and agent `list_records` / `get_record`) go through the Data Router when `DATA_ROUTER_CHAT_READS` is on (default). The Router runs an in-process query step (`listRecordsDirect` / `getRecordDirect`) then a report step that JSON-clones digests so consumers never receive an `AppDatabase`. Writes, SSE/`/ws/chat`, and other ObjectTypes are unchanged. Set `DATA_ROUTER_CHAT_READS=0` for the legacy direct path.

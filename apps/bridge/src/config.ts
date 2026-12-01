@@ -488,6 +488,26 @@ export const config = {
     const raw = (process.env.CODING_BUILD_NET ?? "").trim().toLowerCase();
     return raw === "allowlist" ? "allowlist" : "none";
   })(),
+  /**
+   * Per-user runtime box registry (#781). Cloud default isolation unit once enabled.
+   * - off: shared Bridge process (today's Local / Cloud baseline)
+   * - registry: in-process provision/heartbeat/reclaim prototype (not fleet default)
+   */
+  userBoxMode: ((): "off" | "registry" => {
+    const raw = (process.env.USER_BOX_MODE ?? "").trim().toLowerCase();
+    return raw === "registry" ? "registry" : "off";
+  })(),
+  /**
+   * Disposable job throwaways (#780). One throwaway per toolful burst.
+   * - off: untrusted bursts stay on shared Bridge Layers 1–4
+   * - stub: lifecycle only (tests / Windows without Docker)
+   * - supervisor: strong containers via host build supervisor POST /v1/job
+   */
+  jobThrowawayMode: ((): "off" | "stub" | "supervisor" => {
+    const raw = (process.env.JOB_THROWAWAY_MODE ?? "").trim().toLowerCase();
+    if (raw === "stub" || raw === "supervisor") return raw;
+    return "off";
+  })(),
   federation: {
     /** Shared secret peers present to this Bridge's federation API (empty = derive from share grants only). */
     token: process.env.FEDERATION_TOKEN ?? "",

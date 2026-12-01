@@ -44,6 +44,8 @@ Sign-in OAuth (Google / GitHub App) is documented below. **LLM subscription OAut
 | `CODING_BUILD_MODE` | `off` | Layer 4 (#164): `off` or `ephemeral` (delegate allowlisted npm builds to host supervisor) |
 | `CODING_BUILD_SUPERVISOR_URL` | empty | Localhost HTTP base for build supervisor (`127.0.0.1`, `localhost`, or `host.docker.internal`) |
 | `CODING_BUILD_SUPERVISOR_TOKEN` | empty | Bearer token shared only with the build supervisor |
+| `USER_BOX_MODE` | `off` | Per-user runtime box registry (#781): `off` or `registry` (in-process prototype; not Cloud fleet default) |
+| `JOB_THROWAWAY_MODE` | `off` | Disposable job throwaways (#780): `off`, `stub` (lifecycle only), or `supervisor` (`POST /v1/job` on the host build supervisor) |
 | `CODING_BUILD_NET` | `none` | Layer 4 build-container network (#167 / #170): `none` or `allowlist` (`shared` unsupported). `allowlist` uses a Docker `--internal` network plus host CONNECT proxy |
 | `CODING_BUILD_EGRESS_HOSTS` | empty | Optional comma-separated CONNECT hosts for `allowlist` (falls back to `CODING_TERMINAL_EGRESS_HOSTS`, then npm/GitHub defaults) |
 | `CODING_BUILD_EGRESS_NETWORK` | `godmode-build-egress` | Docker network name for `allowlist` builds (created with `--internal` if missing; fails closed if a non-internal network already uses the name) |
