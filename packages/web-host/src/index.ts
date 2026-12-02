@@ -7,6 +7,9 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export { StructureTabGroupPage } from "../../../apps/web/src/components/StructureTabGroupPage.js";
+export { Page, PageHeader } from "../../../apps/web/src/components/PageHeader.js";
+export { FlowCanvas } from "../../../apps/web/src/components/flow/FlowCanvas.js";
+export { FlowWorkspace } from "../../../apps/web/src/components/flow/FlowWorkspace.js";
 
 /** Curated host shadcn presentational UI (same components as apps/web). */
 export { Button, buttonVariants } from "../../../apps/web/src/components/ui/button.js";
@@ -42,3 +45,47 @@ export {
   TabsTrigger,
   TabsContent,
 } from "../../../apps/web/src/components/ui/tabs.js";
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogPortal,
+  DialogTitle,
+  DialogTrigger,
+} from "../../../apps/web/src/components/ui/dialog.js";
+export { Input } from "../../../apps/web/src/components/ui/input.js";
+export { Label } from "../../../apps/web/src/components/ui/label.js";
+export { Switch } from "../../../apps/web/src/components/ui/switch.js";
+export { ScrollArea, ScrollBar } from "../../../apps/web/src/components/ui/scroll-area.js";
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectScrollDownButton,
+  SelectScrollUpButton,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "../../../apps/web/src/components/ui/select.js";
+export {
+  Table,
+  TableHeader,
+  TableBody,
+  TableFooter,
+  TableHead,
+  TableRow,
+  TableCell,
+  TableCaption,
+} from "../../../apps/web/src/components/ui/table.js";
+export {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+  TooltipProvider,
+} from "../../../apps/web/src/components/ui/tooltip.js";

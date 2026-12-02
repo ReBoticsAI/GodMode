@@ -1,6 +1,10 @@
 import type { DepartmentNode, StructureNode } from "./navigation";
 import { divisionFromPath } from "./navigation";
-import { flattenStructureNodes } from "./structure-adapters";
+import {
+  flattenStructureNodes,
+  nodeFromPath,
+  resolveRightSidebar,
+} from "./structure-adapters";
 
 function normalizePath(pathname: string): string {
   if (!pathname || pathname === "/") return "/";
@@ -51,8 +55,12 @@ export function autoChatAgentIdForPagePath(
     .sort((a, b) => b.path.length - a.path.length)[0];
   const agentId = exact?.agentId?.trim() || ancestor?.agentId?.trim() || null;
   if (!agentId) return null;
+  const structureSidebar = resolveRightSidebar(
+    nodeFromPath(pathname, nodes),
+    flat
+  );
   const division = divisionFromPath(pathname, departments);
-  if (!division?.rightSidebar) return null;
+  if (!structureSidebar && !division?.rightSidebar) return null;
   return agentId;
 }
 

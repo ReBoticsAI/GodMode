@@ -113,6 +113,11 @@ import { webPluginRuntime } from "@/plugins/runtime";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useEffect, useMemo, useState, useRef, createElement, type ComponentType } from "react";
 import { autoChatAgentIdForPagePath } from "@/lib/structure-agents";
+import {
+  flattenStructureNodes,
+  nodeFromPath,
+  resolveRightSidebar,
+} from "@/lib/structure-adapters";
 import { toast } from "sonner";
 import { connectWebSocket, fetchBridgeHealth, ensureTrialInference } from "@/api";
 import { useChatUnlock } from "@/lib/chat-unlock-context";
@@ -260,14 +265,23 @@ function AppShell() {
   const division = chromeless
     ? undefined
     : divisionFromPath(pathname, departments);
+  // Prefer StructureNode / ancestor rightSidebar so plugin roots nested under
+  // You → Trading still mount their shell (legacy division.rightSidebar is null).
+  const structureRightSidebar = chromeless
+    ? null
+    : resolveRightSidebar(
+        nodeFromPath(pathname, nodes),
+        flattenStructureNodes(nodes)
+      );
+  const rightSidebarKind = structureRightSidebar ?? division?.rightSidebar ?? null;
   const hasRightPanel = Boolean(
     !chromeless &&
-      division?.rightSidebar &&
-      webPluginRuntime.shellForSidebar(division.rightSidebar)
+      rightSidebarKind &&
+      webPluginRuntime.shellForSidebar(rightSidebarKind)
   );
   const RightSidebarComp =
-    division?.rightSidebar != null
-      ? webPluginRuntime.shellForSidebar(division.rightSidebar)
+    rightSidebarKind != null
+      ? webPluginRuntime.shellForSidebar(rightSidebarKind)
       : null;
 
   // Chat-first home: ChatAppShell. Deep routes paint in main (no Graph).
@@ -300,7 +314,7 @@ function AppShell() {
                 hasRightPanel ? () => setRightOpen(true) : undefined
               }
               rightPanelKind={
-                hasRightPanel ? division?.rightSidebar ?? undefined : undefined
+                hasRightPanel ? rightSidebarKind ?? undefined : undefined
               }
             />
             <main
