@@ -56,6 +56,7 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 - [Marketplace](features/marketplace.md) - Official, Local, Community, Installed, and Sell tabs with real checkout.
 - [Intelligence plugin pipeline](features/plugin-pipeline.md) - scaffold_plugin → build_plugin → install_plugin for local and hub authoring.
 - [Git and GitHub plugins](features/git-github-plugins.md) - Core local git cycle plus optional Official host and review-request tools.
+- [Train studio](features/train-studio.md) - Directory Plugins LoRA/QLoRA + Autoresearch studio (`godmode-plugin-train`).
 - [Connector](features/connector.md) - Optional local process for hardware-bound marketplace plugins.
 - [Desktop](features/desktop.md) - Electron shell and installers that embed Bridge and web for local use.
 - [ObjectType Records](features/objecttype-records.md) - Metadata-driven list/form pages and declared actions for core and plugins.
