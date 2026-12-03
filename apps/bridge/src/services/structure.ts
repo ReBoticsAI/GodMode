@@ -905,15 +905,16 @@ export function seedShellResources(db: AppDatabase): void {
     },
     {
       id: "you-notebooks",
-      parentId: "you",
+      parentId: "platform",
       label: "Notebooks",
       icon: "notebook-pen",
       segment: "notebooks",
       kind: "notebooks",
-      ownerKind: "person",
-      ownerId: "self",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 5,
+      sortOrder: 1,
     },
     {
       id: "you-canvas",
@@ -925,7 +926,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 6,
+      sortOrder: 5,
     },
     {
       id: "you-contacts",
@@ -937,7 +938,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 7,
+      sortOrder: 6,
     },
     {
       id: "platform-intelligence",
@@ -963,7 +964,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 1,
+      sortOrder: 2,
     },
     {
       id: "platform-records",
@@ -976,7 +977,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 2,
+      sortOrder: 3,
     },
     {
       id: "platform-shared",
@@ -989,7 +990,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 3,
+      sortOrder: 4,
     },
     {
       id: "platform-settings",
@@ -1002,7 +1003,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 4,
+      sortOrder: 5,
     },
   ];
 
@@ -1279,34 +1280,49 @@ export function migrateCanvasWriteKindV51(db: AppDatabase): void {
 }
 
 /**
- * Personal Directory Notebooks peer of Vault / Canvas. Idempotent upsert for
- * already-seeded trees (v55).
+ * Directory Notebooks in Platform, above Wiki. Idempotent upsert for
+ * already-seeded trees (v55) and later reorders.
  */
 export function migrateNotebooksDirectoryV55(db: AppDatabase): void {
   seedShellResources(db);
   upsertNode(db, {
     id: "you-notebooks",
-    parentId: "you",
+    parentId: "platform",
     label: "Notebooks",
     icon: "notebook-pen",
     segment: "notebooks",
     kind: "notebooks",
     rightSidebar: null,
-    sortOrder: 5,
-    ownerKind: "person",
-    ownerId: "self",
+    sortOrder: 1,
+    agentId: "intelligence",
+    ownerKind: "agent",
+    ownerId: "intelligence",
   });
   db.prepare(
     `UPDATE structure_nodes
         SET sort_order=CASE id
           WHEN 'you-personal-vault' THEN 4
-          WHEN 'you-notebooks' THEN 5
-          WHEN 'you-canvas' THEN 6
-          WHEN 'you-contacts' THEN 7
+          WHEN 'you-canvas' THEN 5
+          WHEN 'you-contacts' THEN 6
           ELSE sort_order
         END
       WHERE built_in=1 AND id IN (
-        'you-personal-vault','you-notebooks','you-canvas','you-contacts'
+        'you-personal-vault','you-canvas','you-contacts'
+      )`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes
+        SET sort_order=CASE id
+          WHEN 'platform-intelligence' THEN 0
+          WHEN 'you-notebooks' THEN 1
+          WHEN 'platform-wiki' THEN 2
+          WHEN 'platform-records' THEN 3
+          WHEN 'platform-shared' THEN 4
+          WHEN 'platform-settings' THEN 5
+          ELSE sort_order
+        END
+      WHERE built_in=1 AND id IN (
+        'platform-intelligence','you-notebooks','platform-wiki','platform-records','platform-shared','platform-settings'
       )`
   ).run();
   reorderShellResources(db);

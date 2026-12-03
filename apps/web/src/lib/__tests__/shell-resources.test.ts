@@ -121,19 +121,13 @@ const OWNED_TREE: StructureNode[] = [
         ["you-tasks", "Tasks", "tasks", 2],
         ["you-calendar", "Calendar", "calendar", 3],
         ["you-personal-vault", "Vault", "personal-vault", 4],
-        ["you-notebooks", "Notebooks", "notebooks", 5],
       ].map(([id, label, kind, sortOrder]) =>
         node({
           id: id as string,
           label: label as string,
           kind: kind as string,
           parentId: "you",
-          icon:
-            id === "you-personal-vault"
-              ? "vault"
-              : id === "you-notebooks"
-                ? "notebook-pen"
-                : "folder",
+          icon: id === "you-personal-vault" ? "vault" : "folder",
           ownerKind: "person",
           ownerId: "self",
           sortOrder: sortOrder as number,
@@ -147,7 +141,7 @@ const OWNED_TREE: StructureNode[] = [
         parentId: "you",
         ownerKind: "person",
         ownerId: "self",
-        sortOrder: 6,
+        sortOrder: 5,
       }),
       node({
         id: "you-contacts",
@@ -156,7 +150,7 @@ const OWNED_TREE: StructureNode[] = [
         parentId: "you",
         ownerKind: "person",
         ownerId: "self",
-        sortOrder: 7,
+        sortOrder: 6,
       }),
     ],
   }),
@@ -190,6 +184,17 @@ const OWNED_TREE: StructureNode[] = [
         sortOrder: 0,
       }),
       node({
+        id: "you-notebooks",
+        label: "Notebooks",
+        kind: "notebooks",
+        parentId: "platform",
+        icon: "notebook-pen",
+        agentId: "intelligence",
+        ownerKind: "agent",
+        ownerId: "intelligence",
+        sortOrder: 1,
+      }),
+      node({
         id: "platform-wiki",
         label: "Wiki",
         kind: "wiki",
@@ -197,12 +202,12 @@ const OWNED_TREE: StructureNode[] = [
         agentId: "intelligence",
         ownerKind: "agent",
         ownerId: "intelligence",
-        sortOrder: 1,
+        sortOrder: 2,
       }),
       ...[
-        ["platform-records", "Records", "records", 2],
-        ["platform-shared", "Shared", "shared", 3],
-        ["platform-settings", "Settings", "settings", 4],
+        ["platform-records", "Records", "records", 3],
+        ["platform-shared", "Shared", "shared", 4],
+        ["platform-settings", "Settings", "settings", 5],
       ].map(([id, label, kind, sortOrder]) =>
         node({
           id: id as string,
@@ -298,16 +303,16 @@ describe("owner-derived shell resources", () => {
       "Tasks",
       "Contacts",
       "Vault",
-      "Notebooks",
       "Canvas",
       "Digital You",
     ]);
     expect(groups[1].nodes.map((n) => n.label)).toEqual([
       "Intelligence",
+      "Notebooks",
       "Wiki",
       "Settings",
     ]);
-    expect(groups[1].nodes[2]?.children.map((n) => n.label)).toEqual([
+    expect(groups[1].nodes[3]?.children.map((n) => n.label)).toEqual([
       "Records",
       "Shared",
     ]);

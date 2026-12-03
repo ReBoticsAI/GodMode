@@ -403,7 +403,6 @@ export function buildShellResourceGroups(
         if (node.kind === "tasks") return 20;
         if (node.kind === "contacts") return 30;
         if (node.kind === "personal-vault" || node.kind === "vault") return 40;
-        if (node.kind === "notebooks" || node.kind === "notebook") return 45;
         if (node.kind === "canvas") return 50;
         if (node.kind === "persona") return 1000;
         return 500 + node.sortOrder;
