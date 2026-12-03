@@ -195,7 +195,7 @@ export function ComputerStagePanel({ sessionId }: Props) {
       </div>
       <div
         className={cn(
-          "relative min-h-[280px] flex-1 overflow-hidden rounded-lg border bg-muted/30",
+          "relative min-h-[280px] flex-1 overflow-hidden rounded-2xl border border-border/70 bg-card/30",
           active?.mode === "human" && "ring-2 ring-primary"
         )}
       >

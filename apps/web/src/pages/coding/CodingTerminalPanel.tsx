@@ -226,7 +226,7 @@ export function CodingTerminalPanel({ embedded = false }: { embedded?: boolean }
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 rounded-xl border bg-card p-3",
+        "flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/40 p-3",
         embedded ? "h-full min-h-0" : "min-h-[28rem]"
       )}
     >

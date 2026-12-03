@@ -386,7 +386,7 @@ export default function CodingWorkspacePage({
 
         <TabsContent value="files" className="mt-0 min-h-0 flex-1">
           <div className="flex min-h-[28rem] flex-col gap-4 md:flex-row md:items-stretch">
-            <aside className="flex w-full shrink-0 flex-col gap-2 rounded-xl border bg-card md:w-64">
+            <aside className="flex w-full shrink-0 flex-col gap-2 rounded-2xl border border-border/70 bg-card/40 md:w-64">
               <div className="flex items-center gap-1 border-b p-2">
                 <Button
                   type="button"
@@ -448,7 +448,7 @@ export default function CodingWorkspacePage({
               ) : null}
             </aside>
 
-            <section className="flex min-w-0 flex-1 flex-col gap-2 rounded-xl border bg-card p-3">
+            <section className="flex min-w-0 flex-1 flex-col gap-2 rounded-2xl border border-border/70 bg-card/40 p-3">
               {!selectedPath ? (
                 <Empty className="flex-1 border-0">
                   <EmptyHeader>
@@ -519,7 +519,7 @@ export default function CodingWorkspacePage({
         </TabsContent>
 
         <TabsContent value="git" className="mt-0">
-          <section className="flex flex-col gap-3 rounded-xl border bg-card p-3">
+          <section className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/40 p-3">
             <div className="flex flex-wrap items-center gap-2">
               <GitBranchIcon className="size-4 text-muted-foreground" />
               <span className="text-sm font-medium">
