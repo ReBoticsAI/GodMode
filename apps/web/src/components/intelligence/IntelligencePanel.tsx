@@ -2865,34 +2865,23 @@ export function IntelligencePanel({
                   </Button>
                 </EmptyContent>
               ) : (
-                <>
-                  <EmptyHeader className="max-w-xl">
-                    <EmptyMedia className="!mb-0 size-[28rem] max-w-full">
-                      <img
-                        src="/marketing/godmode-mark.png"
-                        alt="ReBoticsAI"
-                        className="size-full object-contain dark:invert"
-                      />
-                    </EmptyMedia>
-                  </EmptyHeader>
-                  <EmptyContent className="max-w-2xl">
-                    <div className="flex w-full justify-center">
-                      {INTELLIGENCE_ENTRY_ACTIONS.map((item) => (
-                        <Button
-                          key={item.id}
-                          type="button"
-                          variant="outline"
-                          size="lg"
-                          className="h-14 px-8 text-base"
-                          disabled={busy}
-                          onClick={() => handleEntryAction(item.id)}
-                        >
-                          {item.label}
-                        </Button>
-                      ))}
-                    </div>
-                  </EmptyContent>
-                </>
+                <EmptyContent className="max-w-2xl">
+                  <div className="flex w-full justify-center">
+                    {INTELLIGENCE_ENTRY_ACTIONS.map((item) => (
+                      <Button
+                        key={item.id}
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        className="h-14 px-8 text-base"
+                        disabled={busy}
+                        onClick={() => handleEntryAction(item.id)}
+                      >
+                        {item.label}
+                      </Button>
+                    ))}
+                  </div>
+                </EmptyContent>
               )}
             </Empty>
           )}
