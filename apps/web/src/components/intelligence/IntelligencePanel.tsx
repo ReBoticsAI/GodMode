@@ -57,6 +57,12 @@ import {
   MessageFooter,
   MessageHeader,
 } from "@/components/ui/message";
+import {
+  MessageScroller,
+  MessageScrollerContent,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
 import { cn } from "@/lib/utils";
 import { GRAPH_CHAT_WINDOW_Z } from "@/lib/graph-chrome-layout";
 import { getMaximizedFocusBounds } from "@/lib/floating-window-bounds";
@@ -2843,10 +2849,10 @@ export function IntelligencePanel({
           />
         )}
         {effectiveTab === "chat" && (
-        <div
-          ref={scrollRef}
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3"
-        >
+        <MessageScrollerProvider autoScroll={false}>
+          <MessageScroller className="min-h-0 flex-1">
+            <MessageScrollerViewport ref={scrollRef} className="px-3 py-3">
+              <MessageScrollerContent className="gap-3">
           {messages.length === 0 &&
             !isDmMode &&
             activeAgentId === "intelligence" &&
@@ -3206,7 +3212,10 @@ export function IntelligencePanel({
               }}
             />
           )}
-        </div>
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+          </MessageScroller>
+        </MessageScrollerProvider>
         )}
           </div>
         )}
