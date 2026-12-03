@@ -229,8 +229,36 @@ function readLastAgentChatHint(agentId: string): string | null {
 function writeLastAgentChatHint(agentId: string, chatId: string | null): void {
   try {
     const key = lastAgentChatStorageKey(agentId);
-    if (!chatId) localStorage.removeItem(key);
-    else localStorage.setItem(key, chatId);
+    if (!chatId) {
+      localStorage.removeItem(key);
+      return;
+    }
+    localStorage.setItem(key, chatId);
+    // Resuming or opening a real chat ends an explicit fresh start.
+    localStorage.removeItem(lastAgentFreshStorageKey(agentId));
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
+/** Persist an explicit New chat so a reload does not resume the old thread. */
+function lastAgentFreshStorageKey(agentId: string): string {
+  return `godmode:lastAgentChatFresh:${agentId}`;
+}
+
+function readLastAgentFreshStart(agentId: string): boolean {
+  try {
+    return localStorage.getItem(lastAgentFreshStorageKey(agentId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeLastAgentFreshStart(agentId: string, fresh: boolean): void {
+  try {
+    const key = lastAgentFreshStorageKey(agentId);
+    if (fresh) localStorage.setItem(key, "1");
+    else localStorage.removeItem(key);
   } catch {
     // ignore quota / private mode
   }
@@ -364,6 +392,7 @@ function ChatHistoryMenu({
   onOpenChat,
   onDeleteChat,
   onOpenConversation,
+  onNewChat,
 }: {
   chats: AiChat[];
   conversations: Array<{
@@ -374,6 +403,7 @@ function ChatHistoryMenu({
   onOpenChat: (id: string) => void;
   onDeleteChat: (id: string) => void;
   onOpenConversation: (id: string) => void;
+  onNewChat: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -390,6 +420,10 @@ function ChatHistoryMenu({
         }
       />
       <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuItem onClick={onNewChat}>
+          <PlusIcon className="size-3.5" />
+          New chat
+        </DropdownMenuItem>
         <DropdownMenuLabel>Agent chats</DropdownMenuLabel>
         {chats.length === 0 && (
           <DropdownMenuItem disabled>No saved chats</DropdownMenuItem>
@@ -1287,6 +1321,7 @@ export function IntelligencePanel({
     async (agentId: string) => {
       if (!agentId || isDmMode) return;
       if (forceNewChatRef.current) return;
+      if (readLastAgentFreshStart(agentId)) return;
       if (resumeInFlightRef.current === agentId) return;
       resumeInFlightRef.current = agentId;
       try {
@@ -1818,9 +1853,14 @@ export function IntelligencePanel({
     setEmptyOnboardingStep("entry");
     allowanceOutNudgedRef.current = false;
     forceNewChatRef.current = true;
-    if (activeAgentId) writeLastAgentChatHint(activeAgentId, null);
+    const newChatAgentId =
+      chatTarget.kind === "agent" ? chatTarget.agentId : activeAgentId;
+    if (newChatAgentId) {
+      writeLastAgentChatHint(newChatAgentId, null);
+      writeLastAgentFreshStart(newChatAgentId, true);
+    }
     if (isDmMode) {
-      setChatTarget({ kind: "agent", agentId: activeAgentId });
+      setChatTarget({ kind: "agent", agentId: newChatAgentId });
     } else {
       setActiveChatId(null);
     }
@@ -3446,6 +3486,7 @@ export function IntelligencePanel({
                 <ChatHistoryMenu
                   chats={chats}
                   conversations={dmConversations}
+                  onNewChat={newChat}
                   onOpenChat={(id) => {
                     setChatTarget({ kind: "agent", agentId: activeAgentId });
                     void loadChat(id);
@@ -3608,6 +3649,7 @@ export function IntelligencePanel({
                 <ChatHistoryMenu
                   chats={chats}
                   conversations={dmConversations}
+                  onNewChat={newChat}
                   onOpenChat={(id) => {
                     setChatTarget({ kind: "agent", agentId: activeAgentId });
                     void loadChat(id);

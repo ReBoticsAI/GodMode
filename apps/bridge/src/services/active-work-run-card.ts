@@ -48,10 +48,15 @@ export function shouldBeginActiveWorkRunCard(opts: {
     .trim();
   if (!raw) return false;
 
+  const actionRequest =
+    /\b(fix|build|create|implement|debug|error|bug|plugin|code|file|deploy|run|open|write|edit|make)\b/i;
+
   if (
-    /^(hi|hello|hey|yo|sup|thanks|thank you|thx|ok|okay|bye|good (morning|afternoon|evening))[.!?]*$/i.test(
+    raw.length <= 40 &&
+    /^(?:(?:hi|hello|hey|yo|sup|thanks|thank you|thx|ok|okay|cool|nice|great|awesome|perfect|got it|sounds good|sure|yes|no|yep|nope|haha|lol|good|good (morning|afternoon|evening)|how are you|how's it going|what's up|bye)[,!.?\s]*)+$/i.test(
       raw
-    )
+    ) &&
+    !actionRequest.test(raw)
   ) {
     return false;
   }
