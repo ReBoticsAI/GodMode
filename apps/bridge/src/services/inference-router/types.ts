@@ -116,6 +116,8 @@ export type AutoRouteRequest = {
    * intelligence keeps the shared Intelligence Auto prior.
    */
   agentId?: string | null;
+  /** Restrict the roster to zero-cost entries (visitor welcome tours). */
+  freeOnly?: boolean;
 };
 
 export type AutoRouteResult = {

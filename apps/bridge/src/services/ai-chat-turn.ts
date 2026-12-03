@@ -71,7 +71,7 @@ export type AiChatTurnBody = {
 };
 
 export type AiChatAuthContext = {
-  user: { id: string; isAdmin: boolean };
+  user: { id: string; isAdmin: boolean; temporary?: boolean };
   tenantId: string;
   tenantRole: string;
   tenantDb: AppDatabase;

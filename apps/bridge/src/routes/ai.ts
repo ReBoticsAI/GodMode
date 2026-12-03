@@ -2465,18 +2465,25 @@ export function createAiRouter(
           ? false
           : false;
       const userMessageText = typeof message === "string" ? message : "";
+      // The visitor welcome guide must keep tool access even when the text is
+      // not obviously tool-ish; otherwise Auto hides play_graph_tour.
+      const visitorGuideTurn =
+        agent.id === "intelligence" &&
+        (auth.user.temporary === true ||
+          !userHasInferenceSupply(auth.user.id));
       // Chat-first defaults chatMode to agent; do not treat that as tool intent.
       // Message text (and planLlmKnobs) decide toolPolicy none/light/full.
       const route = await resolveAutoRoute({
         userMessage: userMessageText,
         chatMode,
-        hasTools: isToolishUserText(userMessageText),
+        hasTools: isToolishUserText(userMessageText) || visitorGuideTurn,
         hasImages,
         historyChars,
         preference: "auto",
         userId: auth.user.id,
         plane: autoPlane,
         agentId: agent.id,
+        freeOnly: auth.user.temporary === true,
       });
       if (!route) {
         send("error", {
@@ -2637,9 +2644,14 @@ export function createAiRouter(
       : null;
     // Platform Admin: unlimited GodMode Inference (Admin supply keys, no grant).
     const adminUnlimitedInference = Boolean(auth.user.isAdmin);
+    const freeAutoRoute =
+      autoRoute != null &&
+      Number(autoRoute.costPer1kIn) === 0 &&
+      Number(autoRoute.costPer1kOut) === 0;
     if (
       usingManagedSupply &&
       !adminUnlimitedInference &&
+      !freeAutoRoute &&
       !isGrantSpendable(activeInferenceGrant)
     ) {
       send("error", {
@@ -2680,9 +2692,22 @@ export function createAiRouter(
     // on first-key / Inference fill guidance (platform supply may power turns).
     const firstKeyGuideActive =
       agent.id === "intelligence" &&
-      !userHasInferenceSupply(auth.user.id) &&
+      (auth.user.temporary === true ||
+        !userHasInferenceSupply(auth.user.id)) &&
       !supportBypassSignupGuide;
     const signupGuideActive = trialSignupGuideActive || firstKeyGuideActive;
+    // Welcome-guide turns should spend tokens on the answer and tool calls, not
+    // a long private reasoning trace that can exhaust a small free-model budget.
+    if (signupGuideActive) {
+      runAgent = {
+        ...runAgent,
+        thinking: { ...runAgent.thinking, enableThinking: false },
+        sampling: {
+          ...runAgent.sampling,
+          maxTokens: Math.max(runAgent.sampling.maxTokens, 1024),
+        },
+      };
+    }
     // Semantic (RAG) memory READS come from the engine DB (the agent owner's
     // accumulated knowledge powers the engine). Falls back to recency inside the
     // helper when the embedder is down, so chat never blocks on embeddings.
@@ -2821,18 +2846,16 @@ export function createAiRouter(
       // Passenger still injects so the Agent knows to drive the shell.
       harnessDelta: (() => {
         const parts: string[] = [];
-        if (!compactAuto) {
-          if (signupGuideActive) {
-            parts.push(
-              harnessProfile.harnessDelta,
-              firstKeyGuideActive
-                ? FIRST_KEY_GUIDE_HARNESS_DELTA
-                : SIGNUP_GUIDE_HARNESS_DELTA,
-              signupGuideVisualChatDelta(platformContext?.visualChat !== false)
-            );
-          } else if (harnessProfile.harnessDelta) {
-            parts.push(harnessProfile.harnessDelta);
-          }
+        if (signupGuideActive) {
+          parts.push(
+            harnessProfile.harnessDelta,
+            firstKeyGuideActive
+              ? FIRST_KEY_GUIDE_HARNESS_DELTA
+              : SIGNUP_GUIDE_HARNESS_DELTA,
+            signupGuideVisualChatDelta(platformContext?.visualChat !== false)
+          );
+        } else if (!compactAuto && harnessProfile.harnessDelta) {
+          parts.push(harnessProfile.harnessDelta);
         }
         if (passengerMode) parts.push(getPassengerModeHarnessBlock());
         return parts.length > 0 ? parts.filter(Boolean).join("\n\n") : undefined;
@@ -3161,9 +3184,13 @@ export function createAiRouter(
         // Ceiling = agent-visible schemas (profile + signup). Pack is the start set.
         const ceilingSchemas = guideSchemas;
         const ceilingNames = ceilingSchemas.map((s) => s.function.name);
-        const initialPack = autoRoute
-          ? initialAdvertisedToolNames(toolSet)
-          : null;
+        // Signup-guide turns must expose the guide tools regardless of the Auto
+        // pack, otherwise a compact/free-model route hides play_graph_tour.
+        const guidePackBypass = signupGuideActive;
+        const initialPack =
+          autoRoute && !guidePackBypass
+            ? initialAdvertisedToolNames(toolSet)
+            : null;
         let expandedNameSet = new Set(
           initialPack == null
             ? ceilingNames
@@ -3174,9 +3201,10 @@ export function createAiRouter(
               )
         );
         let expansionsUsed = 0;
-        let toolSchemas = autoRoute
-          ? ceilingSchemas.filter((s) => expandedNameSet.has(s.function.name))
-          : guideSchemas;
+        let toolSchemas =
+          autoRoute && !guidePackBypass
+            ? ceilingSchemas.filter((s) => expandedNameSet.has(s.function.name))
+            : guideSchemas;
         if (
           autoRoute &&
           !intelligenceOnly &&
@@ -3266,9 +3294,11 @@ export function createAiRouter(
           toolSchemas = guided.filter((s) => expandedNameSet.has(s.function.name));
           return toolSchemas;
         };
-        const thinkingFromAuto = autoRoute
-          ? autoRoute.enableThinking
-          : harnessProfile.enableThinkingDefault;
+        const thinkingFromAuto = signupGuideActive
+          ? false
+          : autoRoute
+            ? autoRoute.enableThinking
+            : harnessProfile.enableThinkingDefault;
         const answer = await backend.run({
           agent: runAgent,
           messages: agentMessages,
@@ -3666,7 +3696,11 @@ export function createAiRouter(
       return;
     }
     const auth: import("../services/ai-chat-turn.js").AiChatAuthContext = {
-      user: { id: req.user.id, isAdmin: Boolean(req.user.isAdmin) },
+      user: {
+        id: req.user.id,
+        isAdmin: Boolean(req.user.isAdmin),
+        temporary: Boolean(req.user.temporary),
+      },
       tenantId: req.tenantId,
       tenantRole: req.tenantRole ?? "editor",
       tenantDb: tdb(req),

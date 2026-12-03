@@ -10,6 +10,7 @@ import {
 } from "./bench-skills.js";
 import {
   getInferenceRoster,
+  listAvailableFreeRosterEntries,
   listAvailableRosterEntries,
   resetInferenceRoster,
   setInferenceRoster,
@@ -185,10 +186,15 @@ export async function resolveAutoRoute(
           plane,
         });
 
-  const available = listAvailableRosterEntries(undefined, {
-    userId: req.userId,
-    plane,
-  });
+  const available = req.freeOnly
+    ? listAvailableFreeRosterEntries(undefined, {
+        userId: req.userId,
+        plane,
+      })
+    : listAvailableRosterEntries(undefined, {
+        userId: req.userId,
+        plane,
+      });
 
   const systemOne = await scoreSystemOneDecisions({
     userText: req.userMessage ?? "",
