@@ -30,13 +30,23 @@ export type ShellDrawerAgentOccupant = {
   section?: AgentDrawerSection;
 };
 
+/** Plugin Structure page mounted in the chat-shell page drawer (stay on home). */
+export type ShellDrawerPluginPageOccupant = {
+  kind: "plugin-page";
+  nodeId: string;
+  label: string;
+  pageKind: string;
+  rightSidebar: string | null;
+};
+
 export type ShellDrawerOccupant =
   | { kind: "conversation-members"; conversationId: string; label?: string }
   | { kind: "canvas" }
   | ShellDrawerAgentOccupant
   | { kind: "dashboard" }
   | { kind: "app"; app: ShellDrawerApp }
-  | { kind: "public-resource"; resourceId: string };
+  | { kind: "public-resource"; resourceId: string }
+  | ShellDrawerPluginPageOccupant;
 
 export function isShellDrawerPage(
   occupant: ShellDrawerOccupant | null

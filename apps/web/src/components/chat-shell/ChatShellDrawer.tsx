@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo } from "react";
+import { createElement, lazy, Suspense, useMemo, type ComponentType } from "react";
 import { Columns2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -9,6 +9,7 @@ import { homeLabelFromUser } from "@/components/intelligence/ChatDirectorySideba
 import type { AgentDrawerSwitchOption } from "@/lib/agent-drawer-switcher";
 import { displayNameForAgent } from "@/lib/focus-chrome";
 import { useIntelligence } from "@/lib/intelligence-context";
+import { pageElementFor } from "@/lib/page-registry";
 import { resourceLabelForId } from "@/lib/public-resources";
 import {
   personalAgentDrawerSection,
@@ -21,6 +22,7 @@ import { useStructure } from "@/lib/structure-context";
 import { useTenant } from "@/lib/tenant-context";
 import { cn } from "@/lib/utils";
 import { isVisitorUser } from "@/lib/visitor-capabilities";
+import { webPluginRuntime } from "@/plugins/runtime";
 import {
   isShellDrawerPage,
   useChatShellChrome,
@@ -59,6 +61,8 @@ function occupantTitle(occupant: ShellDrawerOccupant | null): string {
       return occupant.app.surface.authLabel;
     case "public-resource":
       return resourceLabelForId(occupant.resourceId);
+    case "plugin-page":
+      return occupant.label?.trim() || "Plugin";
   }
 }
 
@@ -284,6 +288,27 @@ export function ChatShellDrawer({ className }: { className?: string }) {
                 resourceId={pageOccupant.resourceId}
                 onOpenResource={openPublicResourceDrawer}
               />
+            </div>
+          ) : null}
+          {pageOccupant.kind === "plugin-page" ? (
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+                {pageElementFor(pageOccupant.pageKind)}
+              </div>
+              {(() => {
+                const RightSidebar = webPluginRuntime.shellForSidebar(
+                  pageOccupant.rightSidebar
+                );
+                if (!RightSidebar) return null;
+                return (
+                  <div className="max-h-[40%] min-h-0 shrink-0 overflow-hidden border-t">
+                    {createElement(
+                      RightSidebar as ComponentType<{ variant?: "panel" }>,
+                      { variant: "panel" }
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           ) : null}
         </TabsContent>

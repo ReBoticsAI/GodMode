@@ -68,11 +68,13 @@ import {
   type PublicResourceNode,
 } from "@/lib/public-resources";
 import {
+  agentIdForStructureNode,
   buildPluginContributionSections,
   buildShellResourceGroups,
   findDashboardNode,
   groupShellNodesByAgentOwner,
   isPathUnderPluginNodes,
+  isPluginPageDrawerUnderOwners,
   personalAgentDrawerSection,
   primaryPluginStructureNode,
   shellResourceLabel,
@@ -80,7 +82,10 @@ import {
   type ShellResourceGroup,
 } from "@/lib/shell-resources";
 import { useStructure } from "@/lib/structure-context";
-import { flattenStructureNodes } from "@/lib/structure-adapters";
+import {
+  flattenStructureNodes,
+  resolveRightSidebar,
+} from "@/lib/structure-adapters";
 import { useTenant } from "@/lib/tenant-context";
 import { cn } from "@/lib/utils";
 
@@ -469,6 +474,7 @@ export function ChatDirectorySidebar({
   const selectedShellNodeId = useMemo(() => {
     const occupant: ShellDrawerOccupant | null = shellChrome?.drawer ?? null;
     if (!occupant) return null;
+    if (occupant.kind === "plugin-page") return occupant.nodeId;
     if (occupant.kind === "dashboard") return dashboardId;
     if (occupant.kind === "canvas") {
       return flatShellNodes.find((node) => node.kind === "canvas")?.id ?? null;
@@ -506,11 +512,35 @@ export function ChatDirectorySidebar({
     return null;
   }, [dashboardId, flatShellNodes, homeAgentId, shellChrome?.drawer]);
 
+  /**
+   * Chat-first: keep `/home`, bind Ask <plugin agent>, mount page kinds in the
+   * shell page drawer (Marketplace / Person / Canvas chrome). Legacy Structure
+   * navigate remains when shell chrome is unavailable.
+   */
+  const openPluginStructureInShell = (node: StructureNode) => {
+    if (!shellChrome) return false;
+    const pageKind = node.kind?.trim();
+    if (!pageKind) return false;
+    const agentId = agentIdForStructureNode(node, flatShellNodes);
+    if (agentId) {
+      const label =
+        otherAgents.find((a) => a.agentId === agentId)?.label ?? node.label;
+      onSelectAgent(agentId, label);
+    }
+    shellChrome.openPageDrawer({
+      kind: "plugin-page",
+      nodeId: node.id,
+      label: node.label,
+      pageKind,
+      rightSidebar: resolveRightSidebar(node, flatShellNodes),
+    });
+    return true;
+  };
+
   const openStructureNodePath = (node: StructureNode) => {
+    if (openPluginStructureInShell(node)) return true;
     const path = node.path?.trim();
-    // Prefer Structure navigate so plugin page kinds + rightSidebar mount.
-    // Agent chat binds via autoChatAgentIdForPagePath on the structure route.
-    // Do not call onSelectAgent here: openAgentDrawer races navigate → HOME.
+    // Outside chat-shell: Structure navigate mounts page kinds + rightSidebar.
     if (path && path !== "/") {
       navigate(path);
       return true;
@@ -818,7 +848,11 @@ export function ChatDirectorySidebar({
               (primaryAgentId
                 ? isAgentRowSelected(primaryAgentId)
                 : false) ||
-              isPathUnderPluginNodes(pathname, flatShellNodes, ownerNodeIds);
+              isPathUnderPluginNodes(pathname, flatShellNodes, ownerNodeIds) ||
+              isPluginPageDrawerUnderOwners(
+                shellChrome?.pageDrawer,
+                ownerNodeIds
+              );
             // Always list contributed agents under the plugin (even when a
             // structure node also carries the same agentId) so plugin agents
             // stay visible as an Agent row.

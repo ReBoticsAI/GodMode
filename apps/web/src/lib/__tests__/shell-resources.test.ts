@@ -9,12 +9,14 @@ import {
 } from "@/lib/navigation";
 import { flattenStructureNodes } from "@/lib/structure-adapters";
 import {
+  agentIdForStructureNode,
   buildPluginContributionSections,
   buildShellResourceGroups,
   collectShellNodeAgentIds,
   findDashboardNode,
   groupShellNodesByAgentOwner,
   isPathUnderPluginNodes,
+  isPluginPageDrawerUnderOwners,
   isPublicSiteOwner,
   personalAgentDrawerSection,
   primaryPluginStructureNode,
@@ -603,6 +605,52 @@ describe("owner-derived shell resources", () => {
       true
     );
     expect(isPathUnderPluginNodes("/trading/sierra", flat, ownerOnly)).toBe(false);
+  });
+
+  it("resolves agentId from ancestors and matches plugin-page drawer owners", () => {
+    const flat = [
+      node({
+        id: "trading-polymarket",
+        label: "Polymarket",
+        kind: "pm-dashboard-group",
+        parentId: "trading",
+        agentId: "polymarket",
+        ownerKind: "plugin",
+        ownerId: "polymarket",
+      }),
+      node({
+        id: "trading-polymarket-trading-plan",
+        label: "Trading Plan",
+        kind: "pm-trading-plan-group",
+        parentId: "trading-polymarket",
+        ownerKind: "plugin",
+        ownerId: "polymarket",
+      }),
+    ];
+    const plan = flat.find((n) => n.id === "trading-polymarket-trading-plan")!;
+    expect(agentIdForStructureNode(plan, flat)).toBe("polymarket");
+    const owners = new Set([
+      "trading-polymarket",
+      "trading-polymarket-trading-plan",
+    ]);
+    expect(
+      isPluginPageDrawerUnderOwners(
+        {
+          kind: "plugin-page",
+          nodeId: "trading-polymarket-trading-plan",
+        },
+        owners
+      )
+    ).toBe(true);
+    expect(
+      isPluginPageDrawerUnderOwners(
+        { kind: "plugin-page", nodeId: "trading-sierra" },
+        owners
+      )
+    ).toBe(false);
+    expect(
+      isPluginPageDrawerUnderOwners({ kind: "marketplace" }, owners)
+    ).toBe(false);
   });
 
   it("groups agent-owned pages under their durable agent owner", () => {
