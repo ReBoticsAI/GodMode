@@ -25,6 +25,13 @@ import {
   type TrainingJobConfig,
 } from "../../services/ai-training-manager.js";
 import {
+  createResearchRun,
+  getResearchRun,
+  listResearchRuns,
+  updateResearchRunStatus,
+  type ResearchRunRow,
+} from "../../services/ai-research-runs.js";
+import {
   listModelCatalog,
   selectIntelligenceModel,
 } from "../../services/model-catalog.js";
@@ -3249,6 +3256,158 @@ export const trainingJobRuntimeAdapter: RecordAdapter = {
   },
 };
 
+export const RESEARCH_RUN_ACTIONS: ActionDef[] = [
+  {
+    name: "create",
+    label: "Create research run",
+    description: "Create an Autoresearch ResearchRun scaffold in the Workspace DB.",
+    target: "collection",
+    effect: "write",
+    execution: "sync",
+    roles: ["owner"],
+    confirmation: { required: true, ttlSeconds: 300 },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["name"],
+      properties: {
+        name: { type: "string", minLength: 1, maxLength: 120 },
+        program_skill_id: { type: "string", maxLength: 120 },
+        sandbox_root: { type: "string", maxLength: 500 },
+        budget_seconds: {
+          type: "integer",
+          minimum: 30,
+          maximum: 86_400,
+        },
+        metric_name: { type: "string", minLength: 1, maxLength: 64 },
+        metric_direction: { type: "string", enum: ["lower", "higher"] },
+        notes: { type: "string", maxLength: 2000 },
+      },
+    },
+    idempotency: { required: true, ttlSeconds: 86_400 },
+  },
+  {
+    name: "update_status",
+    label: "Update research run status",
+    description: "Update ResearchRun status and optional linked training jobs / metrics.",
+    target: "record",
+    effect: "write",
+    execution: "sync",
+    roles: ["owner"],
+    confirmation: { required: true, ttlSeconds: 300 },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["status"],
+      properties: {
+        status: {
+          type: "string",
+          minLength: 1,
+          maxLength: 64,
+          description: "draft | active | paused | completed | discarded | failed",
+        },
+        best_metric: { type: ["number", "null"] },
+        linked_job_ids: {
+          type: "array",
+          items: { type: "string", minLength: 1 },
+        },
+        finished: { type: "boolean" },
+      },
+    },
+    idempotency: { required: true, ttlSeconds: 86_400 },
+  },
+];
+
+function researchRunRecord(def: ObjectTypeDef, row: ResearchRunRow): RecordRow {
+  return record(def, row.id, {
+    name: row.name,
+    status: row.status,
+    program_skill_id: row.program_skill_id,
+    sandbox_root: row.sandbox_root,
+    budget_seconds: row.budget_seconds,
+    metric_name: row.metric_name,
+    metric_direction: row.metric_direction,
+    best_metric: row.best_metric,
+    linked_job_ids_json: row.linked_job_ids_json,
+    artifact_paths_json: row.artifact_paths_json,
+    iterations_json: row.iterations_json,
+    notes: row.notes,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    finished_at: row.finished_at,
+  });
+}
+
+export const researchRunRuntimeAdapter: RecordAdapter = {
+  id: "research_run_runtime",
+  policy: {
+    authorize(operation, _def, ctx) {
+      if (operation === "action") ownerOnly(ctx);
+      else requiredUser(ctx);
+    },
+  },
+  list(db, def, query) {
+    const result = page(listResearchRuns(db as AppDatabase, 500), query);
+    return {
+      objectType: def.name,
+      records: result.rows.map((row) => researchRunRecord(def, row)),
+      total: result.total,
+    };
+  },
+  get(db, def, id) {
+    const row = getResearchRun(db as AppDatabase, id);
+    return row ? researchRunRecord(def, row) : null;
+  },
+  actions: {
+    create(db, def, _id, input, ctx) {
+      ownerOnly(ctx);
+      const row = createResearchRun(db as AppDatabase, {
+        name: requiredText(input, "name"),
+        programSkillId:
+          typeof input.program_skill_id === "string"
+            ? input.program_skill_id
+            : undefined,
+        sandboxRoot:
+          typeof input.sandbox_root === "string" ? input.sandbox_root : undefined,
+        budgetSeconds:
+          typeof input.budget_seconds === "number"
+            ? input.budget_seconds
+            : undefined,
+        metricName:
+          typeof input.metric_name === "string" ? input.metric_name : undefined,
+        metricDirection:
+          input.metric_direction === "higher" || input.metric_direction === "lower"
+            ? input.metric_direction
+            : undefined,
+        notes: typeof input.notes === "string" ? input.notes : undefined,
+      });
+      return researchRunRecord(def, row);
+    },
+    update_status(db, def, id, input, ctx) {
+      ownerOnly(ctx);
+      const status = requiredText(input, "status");
+      const linkedJobIds = Array.isArray(input.linked_job_ids)
+        ? input.linked_job_ids.filter(
+            (value): value is string => typeof value === "string"
+          )
+        : undefined;
+      const patch: {
+        bestMetric?: number | null;
+        linkedJobIds?: string[];
+        finished?: boolean;
+      } = {};
+      if (input.best_metric === null || typeof input.best_metric === "number") {
+        patch.bestMetric = input.best_metric as number | null;
+      }
+      if (linkedJobIds) patch.linkedJobIds = linkedJobIds;
+      if (input.finished === true) patch.finished = true;
+      const row = updateResearchRunStatus(db as AppDatabase, id, status, patch);
+      if (!row) throw httpError(404, "Research run not found");
+      return researchRunRecord(def, row);
+    },
+  },
+};
+
 export const INFERENCE_RUNTIME_ACTIONS: ActionDef[] = [
   {
     name: "run_inference",
@@ -3520,6 +3679,7 @@ export const runtimeAdapters = [
   memoryMaintenanceRuntimeAdapter,
   autonomousRuntimeAdapter,
   trainingJobRuntimeAdapter,
+  researchRunRuntimeAdapter,
   inferenceRuntimeAdapter,
   integrationRuntimeAdapter,
   githubIntegrationAdapter,
@@ -3727,6 +3887,31 @@ export const runtimeAdapterRegistrations = [
       "finished_at",
     ],
     actions: TRAINING_JOB_ACTIONS,
+  },
+  {
+    objectType: "ResearchRun",
+    adapterId: "research_run_runtime",
+    database: "tenant",
+    operations: ["list", "get"],
+    fields: [
+      "id",
+      "name",
+      "status",
+      "program_skill_id",
+      "sandbox_root",
+      "budget_seconds",
+      "metric_name",
+      "metric_direction",
+      "best_metric",
+      "linked_job_ids_json",
+      "artifact_paths_json",
+      "iterations_json",
+      "notes",
+      "created_at",
+      "updated_at",
+      "finished_at",
+    ],
+    actions: RESEARCH_RUN_ACTIONS,
   },
   {
     objectType: "InferenceRuntime",

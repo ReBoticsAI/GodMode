@@ -178,14 +178,14 @@ suite together. At the completion baseline, strict audit output must report:
   5 protocol exceptions;
 - 0 legacy routes, 0 legacy callers, 0 unmatched mutation callers;
 - 0 direct SQL/filesystem writes in audited entry points;
-- 74 ObjectTypes, 75 static tools, 346 generated tool candidates, and
+- 75 ObjectTypes, 75 static tools, 346 generated tool candidates, and
   0 static/generated collisions.
 
 Then validate the production deployment manually:
 
 1. Build the production Docker image and confirm `/api/health` returns `ok`.
 2. Sign in and inspect `/api/object-types` and `/api/kernel/capabilities`; the
-   deployed registry should expose the 74 audited core ObjectTypes including
+   deployed registry should expose the 75 audited core ObjectTypes including
    `StructureNode`, plus the ObjectTypes from plugins installed for that tenant.
 3. Create, update, read, list, and delete a disposable Record through a supported
    ObjectType. Confirm unsupported operations are rejected.

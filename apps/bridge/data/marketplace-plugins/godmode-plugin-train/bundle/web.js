@@ -349,16 +349,20 @@ function AutoresearchTab() {
     setError(null);
     setInfo(null);
     try {
-      const run = await apiFetch("/api/ai/research-runs", {
-        method: "POST",
-        body: JSON.stringify({
-          name: name.trim(),
-          budgetSeconds: Number(budgetSeconds) || 120,
-          metricName: metricName.trim() || "val_loss",
-          metricDirection: "lower",
-          notes: "Created from Train studio Autoresearch tab (Phase 1 scaffold)"
-        })
-      });
+      const run = await apiFetch(
+        "/records/ResearchRun/actions/create",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            name: name.trim(),
+            budget_seconds: Number(budgetSeconds) || 120,
+            metric_name: metricName.trim() || "val_loss",
+            metric_direction: "lower",
+            notes: "Created from Train studio Autoresearch tab (Phase 1 scaffold)"
+          })
+        },
+        { idempotencyKey: crypto.randomUUID() }
+      );
       setInfo(
         `ResearchRun ${run.id} created. Iteration enqueue through scratch_budget is scaffolded; promote stays human-gated.`
       );
@@ -374,10 +378,14 @@ function AutoresearchTab() {
     setError(null);
     setInfo(null);
     try {
-      await apiFetch(`/api/ai/research-runs/${run.id}`, {
-        method: "PATCH",
-        body: JSON.stringify({ status: "active" })
-      });
+      await apiFetch(
+        `/records/ResearchRun/${encodeURIComponent(run.id)}/actions/update_status`,
+        {
+          method: "POST",
+          body: JSON.stringify({ status: "active" })
+        },
+        { idempotencyKey: crypto.randomUUID() }
+      );
       const datasets = await apiFetch("/api/ai/datasets");
       const datasetId = datasets.datasets[0]?.id;
       if (!datasetId) {
@@ -403,13 +411,17 @@ function AutoresearchTab() {
         { idempotencyKey: crypto.randomUUID() }
       );
       if (enq.jobId) {
-        await apiFetch(`/api/ai/research-runs/${run.id}`, {
-          method: "PATCH",
-          body: JSON.stringify({
-            status: "active",
-            linkedJobIds: [enq.jobId]
-          })
-        });
+        await apiFetch(
+          `/records/ResearchRun/${encodeURIComponent(run.id)}/actions/update_status`,
+          {
+            method: "POST",
+            body: JSON.stringify({
+              status: "active",
+              linked_job_ids: [enq.jobId]
+            })
+          },
+          { idempotencyKey: crypto.randomUUID() }
+        );
         setInfo(`Enqueued scratch_budget job ${enq.jobId} for this ResearchRun.`);
       }
       await load();

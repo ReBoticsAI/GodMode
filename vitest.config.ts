@@ -80,6 +80,7 @@ export default defineConfig({
       "apps/bridge/src/services/__tests__/plugin-contributes-agents.test.ts",
       "apps/bridge/src/services/__tests__/trainer-backend.test.ts",
       "apps/bridge/src/services/__tests__/ai-research-runs.test.ts",
+      "apps/bridge/src/kernel/__tests__/research-run-runtime.test.ts",
       "apps/bridge/src/services/__tests__/chat-turn-state.test.ts",
       "apps/bridge/src/services/data-router/__tests__/chat-read-router.test.ts",
       "apps/bridge/src/services/__tests__/cursor-subscription-cache.test.ts",
