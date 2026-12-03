@@ -266,6 +266,14 @@ import {
   type WikiScope,
 } from "./wiki-service.js";
 import {
+  createNotebookNote,
+  getNotebookWikiOverride,
+  listNotebookSources,
+  NotebookError,
+  resolveGrantedSource,
+  type NotebookSourceKind,
+} from "./notebook-service.js";
+import {
   getConversationForUser,
   listConversationsForUser,
   listMessages as listDmMessages,
@@ -333,6 +341,8 @@ import { scheduleCapabilityRebuild } from "./capability-index.js";
 export interface ToolExecContext {
   db: AppDatabase;
   chatId?: string;
+  /** Active Directory Notebook id (grant-scoped tool pack). */
+  notebookId?: string;
   bridgePort?: number;
   llm?: LlmManager;
   queue?: AiQueueWorker;
@@ -4533,6 +4543,100 @@ export async function executeTool(
       if (args.id) return getPageById(String(args.id), wikiDb);
       if (args.slug) return getPageBySlug(String(args.slug), wikiScope(ctx));
       throw new Error("id or slug required");
+    }
+
+    case "list_notebook_sources": {
+      if (!ctx.notebookId || !ctx.userId || !ctx.tenantId) {
+        throw new Error("list_notebook_sources requires an active notebook session");
+      }
+      return listNotebookSources(ctx.db, ctx.notebookId, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+      });
+    }
+
+    case "read_granted_source": {
+      if (!ctx.notebookId || !ctx.userId) {
+        throw new Error("read_granted_source requires an active notebook session");
+      }
+      try {
+        return resolveGrantedSource(ctx.db, ctx.notebookId, {
+          sourceKind: String(args.sourceKind ?? "") as NotebookSourceKind,
+          sourceId: String(args.sourceId ?? ""),
+          userId: ctx.userId,
+          wikiScope: wikiScope(ctx),
+        });
+      } catch (err) {
+        if (err instanceof NotebookError) throw new Error(err.message);
+        throw err;
+      }
+    }
+
+    case "search_notebook": {
+      if (!ctx.notebookId) {
+        throw new Error("search_notebook requires an active notebook session");
+      }
+      return {
+        text: getNotebookWikiOverride(
+          ctx.db,
+          ctx.notebookId,
+          String(args.q ?? "")
+        ),
+      };
+    }
+
+    case "cite_sources": {
+      if (!ctx.notebookId || !ctx.userId) {
+        throw new Error("cite_sources requires an active notebook session");
+      }
+      const raw = Array.isArray(args.citations) ? args.citations : [];
+      const sources = listNotebookSources(ctx.db, ctx.notebookId, {
+        tenantId: ctx.tenantId!,
+        userId: ctx.userId,
+      });
+      const granted = new Set(
+        sources.map((s) => `${s.source_kind}:${s.source_id}`)
+      );
+      const citations = [];
+      for (const c of raw) {
+        if (!c || typeof c !== "object") continue;
+        const row = c as Record<string, unknown>;
+        const sourceKind = String(row.sourceKind ?? "") as NotebookSourceKind;
+        const sourceId = String(row.sourceId ?? "");
+        const key = `${sourceKind}:${sourceId}`;
+        if (!granted.has(key)) {
+          throw new Error(`Cannot cite ungranted source ${key}`);
+        }
+        const match = sources.find(
+          (s) => s.source_kind === sourceKind && s.source_id === sourceId
+        );
+        citations.push({
+          sourceKind,
+          sourceId,
+          label: match?.label ?? sourceId,
+          quote: typeof row.quote === "string" ? row.quote : undefined,
+        });
+      }
+      return { citations };
+    }
+
+    case "write_notebook_note": {
+      if (!ctx.notebookId || !ctx.userId || !ctx.tenantId) {
+        throw new Error("write_notebook_note requires an active notebook session");
+      }
+      try {
+        return createNotebookNote(ctx.db, ctx.notebookId, {
+          tenantId: ctx.tenantId,
+          userId: ctx.userId,
+          title: String(args.title ?? ""),
+          bodyMarkdown: args.bodyMarkdown
+            ? String(args.bodyMarkdown)
+            : undefined,
+        });
+      } catch (err) {
+        if (err instanceof NotebookError) throw new Error(err.message);
+        throw err;
+      }
     }
 
     case "create_wiki_page": {

@@ -91,6 +91,8 @@ export function focusChromeForLeftTab(
       return { label: "Admin", accent: "#a78bfa", Icon: ShieldIcon };
     case "wiki":
       return { label: "Wiki", accent: "#34d399", Icon: BookOpenIcon };
+    case "notebooks":
+      return { label: "Notebooks", accent: "#34d399", Icon: BookOpenIcon };
     case "support":
       return { label: "Support", accent: "#818cf8", Icon: LifeBuoyIcon };
     case "settings":

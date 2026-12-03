@@ -39,6 +39,7 @@ import UserTasksPage from "./pages/UserTasks";
 import Notifications from "./pages/Notifications";
 import Wiki from "./pages/Wiki";
 import WikiPage from "./pages/WikiPage";
+import Notebooks from "./pages/Notebooks";
 import CodingWorkspacePage from "./pages/coding/CodingWorkspacePage";
 import BrowserStagePage from "./pages/browser/BrowserStagePage";
 import ReleaseSubmissionsPage from "./pages/ReleaseSubmissionsPage";
@@ -65,6 +66,7 @@ import {
   TASKS_PATH,
   NOTIFICATIONS_PATH,
   WIKI_PATH,
+  NOTEBOOKS_PATH,
   CODING_PATH,
   BROWSER_PATH,
   RELEASES_PATH,
@@ -393,6 +395,7 @@ function AppRoutes({
       <Route path={NOTIFICATIONS_PATH} element={<Notifications />} />
       <Route path={WIKI_PATH} element={<Wiki />} />
       <Route path={`${WIKI_PATH}/:slug`} element={<WikiPage />} />
+      <Route path={NOTEBOOKS_PATH} element={<Notebooks />} />
       <Route path={CODING_PATH} element={<CodingWorkspacePage />} />
       <Route path={BROWSER_PATH} element={<BrowserStagePage />} />
       <Route path={RELEASES_PATH} element={<ReleaseSubmissionsPage />} />

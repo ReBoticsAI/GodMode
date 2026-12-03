@@ -3,7 +3,7 @@ slug: personal-tools
 title: "Personal tools"
 section: "Hubs"
 location: "Directory → <firstName>"
-summary: "Calendar, Tasks, Vault, Canvas, and related personal surfaces are top-level rows under the personal plane. Canvas exposes Write as a kind beside Image, Video, and Audio. Workflows through Knowledge live under Digital <firstName>. Wiki is a top-level Platform row."
+summary: "Calendar, Tasks, Vault, Notebooks, Canvas, and related personal surfaces are top-level rows under the personal plane. Canvas exposes Write as a kind beside Image, Video, and Audio. Workflows through Knowledge live under Digital <firstName>. Wiki is a top-level Platform row."
 ---
 # Personal tools
 
@@ -22,6 +22,7 @@ Top-level rows under **<firstName>** open in the unified drawer:
 - **Tasks**: Kanban boards; tag tasks `auto` for autonomous work ([[tasks]])
 - **Calendar**: events and schedules ([[calendar]])
 - **Vault**: cloud, subscriptions, integrations, wallets, marketplace, and secrets ([[vault]])
+- **Notebooks**: grant-scoped research binders with sources, notes, and grounded chat ([[notebooks]])
 - **Canvas**: opens the drawer kind strip. **Write** embeds the Coding workspace file tree beside Image, Video, Audio, Browser, Computer, and Terminal ([[coding-stage]])
 - **Contacts**: personal contacts, distinct from workspace People
 
