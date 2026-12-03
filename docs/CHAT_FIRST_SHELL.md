@@ -23,17 +23,19 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   Features, Marketplace, Pricing, Downloads, Security, Contact, Terms,
   Refunds, Privacy, GitHub; feature details under Features, seller
   storefronts under Marketplace). Signed-in sections read **Admin** (admins
-  first), **${firstName}** (brain icon), **Platform**, **Marketplace**,
-  **People**, **Agents**, **Cloud Chat**, and **Local Chat**.
+  first), **${firstName}** (brain icon), **Platform**, **Plugins**,
+  **People**, **Agents**, and **Chat**.
   **${firstName}** holds Dashboard, **Digital ${firstName}** (bot icon),
   Tasks, Calendar, Vault, Canvas, and Contacts. Canvas opens the kind strip,
   where **Write** embeds the Coding workspace file tree. The Digital subtree
   holds Workflows, Hooks, Schedules, Events, Benchmarks, and Knowledge. Wiki is a top-level
-  Platform row beside Settings, not a child of Intelligence. Marketplace lists
-  the plugins installed in the active workspace. People comes only from active
+  Platform row beside Settings, not a child of Intelligence. **Plugins** lists
+  the plugins installed in the active workspace (Browse Marketplace lives under
+  Platform). People comes only from active
   tenant memberships; Contacts under the personal plane remain distinct.
-  Cloud Chat and Local Chat hold channels with tree-nested agent children
-  (same slug + robot icon, plus channel-owned Documents). The built-in
+  **Chat** folds Cloud and Local channels into one Directory group with
+  tree-nested agent children (same slug + robot icon, plus channel-owned
+  Documents). The built-in
   `#thegame` channel and its bot are removed. Category titles carry no owner
   descriptors. Directory grows as owned work accumulates. The tree, agent set,
   members, and installed plugins are refetched when the active workspace
@@ -62,11 +64,8 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   kind, so the embedded workspace does not duplicate it. **Canvas
   → Browser** embeds Browser stage (Playwright). **Canvas → Computer** embeds
   Computer Use (agent desktop + noVNC when Docker is up). **Canvas → Terminal**
-  embeds the shared PTY terminal. Legacy `tab=write`, `tab=browser`,
-  `godmode:open-write`, `godmode:open-browser`, and `godmode:open-coding`
-  links open those kinds inside Canvas only (no Apps drawer dual-open).
-  Canvas keeps a session tab strip so Write, Browser, Computer, and Terminal
-  can stay open side by side. `godmode:open-terminal-canvas` focuses Terminal.
+  embeds the shared PTY terminal. Legacy `tab=write` and `godmode:open-write`
+  links open the Write kind inside Canvas.
 - Wiki in the drawer opens articles in-panel (not a full route). Expand opens a
   closable fullscreen modal.
 - Kernel-owned Directory rows open product surfaces in the same drawer via
@@ -104,10 +103,6 @@ stay available as data and chat targets.
 ## Composer
 
 - `+` opens attach / context / Open canvas
-- **Passenger** sits beside tool autonomy: when on, the Agent drives the
-  GodMode shell while the User watches (Directory, drawers, Canvas kinds).
-  Enabling Passenger raises tool autonomy to Auto. Never call this takeover.
-  Human control of a Browser or Computer stage is labeled **Drive**.
 - Tool autonomy sits beside Send
 - Model picker lives in the chat footer for signed-in sessions
   - Visitors do not see it and stay on GodMode Inference - Auto

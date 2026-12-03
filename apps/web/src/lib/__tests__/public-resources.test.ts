@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { FEATURE_DOCS } from "@/lib/feature-docs";
+import { FEATURE_DOCS, FEATURE_SECTION_ORDER } from "@/lib/feature-docs";
 import { MARKETING_BASE } from "@/pages/marketing/marketingBase";
 import {
   DEFAULT_PUBLIC_RESOURCE_ID,
   PUBLIC_HOME_RESOURCES,
+  featureSectionResourceId,
   isPublicResourceId,
   publicResourceAncestorIds,
   publicResourceTree,
@@ -33,23 +34,37 @@ describe("public resource catalog", () => {
     expect(DEFAULT_PUBLIC_RESOURCE_ID).toBe("site:overview");
   });
 
-  it("builds feature children from FEATURE_DOCS without _index", () => {
+  it("groups feature children into collapsible section folders", () => {
     const features = PUBLIC_HOME_RESOURCES.find((node) => node.id === "site:features");
-    expect(features?.children).toEqual(
-      FEATURE_DOCS.filter((doc) => doc.slug !== "_index").map((doc) => ({
-        id: `site:features:${doc.slug}`,
-        label: doc.title,
-        path: legacyPath(`/features/${doc.slug}`),
-      }))
+    expect(features?.children?.every((child) => child.folder === true)).toBe(true);
+    expect(features?.children?.length).toBeGreaterThan(1);
+
+    const knownOrder = FEATURE_SECTION_ORDER.filter((section) =>
+      FEATURE_DOCS.some((doc) => doc.slug !== "_index" && doc.section === section)
     );
-    expect(
-      features?.children?.some((child) => child.id === "site:features:wiki")
-    ).toBe(true);
+    expect(features?.children?.slice(0, knownOrder.length).map((child) => child.label)).toEqual(
+      knownOrder
+    );
+
+    const leafIds =
+      features?.children?.flatMap((section) =>
+        (section.children ?? []).map((leaf) => leaf.id)
+      ) ?? [];
+    expect(leafIds).toContain("site:features:wiki");
+    expect(leafIds).toContain("site:features:digital-you");
+    expect(leafIds).toHaveLength(
+      FEATURE_DOCS.filter((doc) => doc.slug !== "_index").length
+    );
   });
 
-  it("reports ancestors for nested resource selection", () => {
+  it("reports ancestors for nested resource selection including section folders", () => {
     expect(publicResourceAncestorIds("site:features:digital-you")).toEqual([
       "site:features",
+      featureSectionResourceId("Platform and agents"),
+    ]);
+    expect(publicResourceAncestorIds("site:features:godmode-overview")).toEqual([
+      "site:features",
+      featureSectionResourceId("Hubs"),
     ]);
     expect(publicResourceAncestorIds("site:overview")).toEqual([]);
     expect(publicResourceAncestorIds("site:not-real")).toEqual([]);
@@ -87,6 +102,7 @@ describe("public resource catalog", () => {
     );
     expect(resourceLabelForId("site:features:wiki")).toBe("Wiki");
     expect(isPublicResourceId("site:overview")).toBe(true);
+    expect(isPublicResourceId(featureSectionResourceId("Hubs"))).toBe(true);
   });
 
   it("handles unknown ids and paths", () => {

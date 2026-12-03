@@ -9,17 +9,13 @@ import {
 } from "@/lib/navigation";
 import { flattenStructureNodes } from "@/lib/structure-adapters";
 import {
-  agentIdForStructureNode,
   buildPluginContributionSections,
   buildShellResourceGroups,
   collectShellNodeAgentIds,
   findDashboardNode,
   groupShellNodesByAgentOwner,
-  isPathUnderPluginNodes,
-  isPluginPageDrawerUnderOwners,
   isPublicSiteOwner,
   personalAgentDrawerSection,
-  primaryPluginStructureNode,
   resolveShellDeepLink,
   shellResourceLabel,
   shellResourceTarget,
@@ -271,17 +267,16 @@ describe("owner-derived shell resources", () => {
 
   it("groups resources by owner and hides Admin for non-admins", () => {
     const groups = buildShellResourceGroups(OWNED_TREE, {
-      homeLabel: "Alex",
+      homeLabel: "Dane",
       isAdmin: false,
     });
     expect(groups.map((g) => g.title)).toEqual([
-      "Alex",
+      "Dane",
       "Platform",
-      "Marketplace",
+      "Plugins",
       "People",
       "Agents",
-      "Cloud Chat",
-      "Local Chat",
+      "Chat",
     ]);
     expect(groups.map((g) => g.key)).toEqual([
       "person",
@@ -290,26 +285,26 @@ describe("owner-derived shell resources", () => {
       "people",
       "agents",
       "cloud",
-      "install",
     ]);
     expect(groups[0].nodes.map((n) => n.label)).toEqual([
       "Dashboard",
-      "Digital You",
-      "Tasks",
       "Calendar",
+      "Tasks",
+      "Contacts",
       "Vault",
       "Canvas",
-      "Contacts",
+      "Digital You",
     ]);
     expect(groups[1].nodes.map((n) => n.label)).toEqual([
       "Intelligence",
       "Wiki",
-      "Records",
-      "Shared",
       "Settings",
     ]);
-    expect(groups[1].nodes[0]?.children).toEqual([]);
-    expect(groups[2].title).toBe("Marketplace");
+    expect(groups[1].nodes[2]?.children.map((n) => n.label)).toEqual([
+      "Records",
+      "Shared",
+    ]);
+    expect(groups[2].title).toBe("Plugins");
     expect(groups[2].ownerId).toBe("marketplace");
   });
 
@@ -356,12 +351,12 @@ describe("owner-derived shell resources", () => {
     ];
 
     const groups = buildShellResourceGroups(roots, {
-      homeLabel: "Alex",
+      homeLabel: "Dane",
       isAdmin: false,
     });
     const personGroups = groups.filter((group) => group.key === "person");
     expect(personGroups).toHaveLength(1);
-    expect(personGroups[0].title).toBe("Alex");
+    expect(personGroups[0].title).toBe("Dane");
     expect(personGroups[0].icon).toBe("brain");
     expect(personGroups[0].nodes.map((n) => n.id)).toEqual([
       "you-dashboard",
@@ -423,7 +418,7 @@ describe("owner-derived shell resources", () => {
     ];
 
     const groups = buildShellResourceGroups(roots, {
-      homeLabel: "Alex",
+      homeLabel: "Dane",
       isAdmin: false,
       hiddenNodeIds: new Set(["trading", "trading-sierra", "trading-polymarket"]),
     });
@@ -520,139 +515,6 @@ describe("owner-derived shell resources", () => {
     ).toEqual(new Set(["sierra-chart"]));
   });
 
-  it("keeps Polymarket pages unique when only owner ids are allowed", () => {
-    const flat = flattenStructureNodes([
-      node({
-        id: "trading",
-        label: "Trading",
-        kind: "placeholder",
-        children: [
-          node({
-            id: "trading-polymarket",
-            label: "Polymarket",
-            kind: "pm-dashboard-group",
-            parentId: "trading",
-            path: "/trading/polymarket",
-            agentId: "polymarket",
-            children: [
-              node({
-                id: "trading-polymarket-trading-plan",
-                label: "Trading Plan",
-                kind: "pm-trading-plan-group",
-                parentId: "trading-polymarket",
-                path: "/trading/polymarket/trading-plan",
-                sortOrder: 1,
-              }),
-              node({
-                id: "trading-polymarket-playbooks",
-                label: "Playbooks",
-                kind: "pm-playbooks-group",
-                parentId: "trading-polymarket",
-                path: "/trading/polymarket/playbooks",
-                sortOrder: 2,
-              }),
-              node({
-                id: "trading-polymarket-config",
-                label: "Config",
-                kind: "pm-config-group",
-                parentId: "trading-polymarket",
-                path: "/trading/polymarket/config",
-                sortOrder: 3,
-              }),
-            ],
-          }),
-          node({
-            id: "trading-sierra",
-            label: "Sierra Chart",
-            kind: "sierra-dashboard-group",
-            parentId: "trading",
-            path: "/trading/sierra",
-            agentId: "sierra-chart",
-            children: [
-              node({
-                id: "trading-sierra-trading-plan",
-                label: "Trading Plan",
-                kind: "sierra-trading-plan-group",
-                parentId: "trading-sierra",
-                path: "/trading/sierra/trading-plan",
-                sortOrder: 1,
-              }),
-            ],
-          }),
-        ],
-      }),
-    ]);
-    const ownerOnly = new Set([
-      "trading-polymarket",
-      "trading-polymarket-trading-plan",
-      "trading-polymarket-playbooks",
-      "trading-polymarket-config",
-    ]);
-    const contaminated = new Set([
-      ...ownerOnly,
-      "trading",
-      "trading-sierra-trading-plan",
-    ]);
-    expect(
-      buildPluginContributionSections(flat, contaminated).map((n) => n.label)
-    ).toEqual(["Trading Plan", "Playbooks", "Config", "Trading Plan"]);
-    expect(
-      buildPluginContributionSections(flat, ownerOnly).map((n) => n.label)
-    ).toEqual(["Trading Plan", "Playbooks", "Config"]);
-    const primary = primaryPluginStructureNode(flat, ownerOnly);
-    expect(primary?.id).toBe("trading-polymarket");
-    expect(isPathUnderPluginNodes("/trading/polymarket/playbooks", flat, ownerOnly)).toBe(
-      true
-    );
-    expect(isPathUnderPluginNodes("/trading/sierra", flat, ownerOnly)).toBe(false);
-  });
-
-  it("resolves agentId from ancestors and matches plugin-page drawer owners", () => {
-    const flat = [
-      node({
-        id: "trading-polymarket",
-        label: "Polymarket",
-        kind: "pm-dashboard-group",
-        parentId: "trading",
-        agentId: "polymarket",
-        ownerKind: "system",
-        ownerId: "polymarket",
-      }),
-      node({
-        id: "trading-polymarket-trading-plan",
-        label: "Trading Plan",
-        kind: "pm-trading-plan-group",
-        parentId: "trading-polymarket",
-        ownerKind: "system",
-        ownerId: "polymarket",
-      }),
-    ];
-    const plan = flat.find((n) => n.id === "trading-polymarket-trading-plan")!;
-    expect(agentIdForStructureNode(plan, flat)).toBe("polymarket");
-    const owners = new Set([
-      "trading-polymarket",
-      "trading-polymarket-trading-plan",
-    ]);
-    expect(
-      isPluginPageDrawerUnderOwners(
-        {
-          kind: "plugin-page",
-          nodeId: "trading-polymarket-trading-plan",
-        },
-        owners
-      )
-    ).toBe(true);
-    expect(
-      isPluginPageDrawerUnderOwners(
-        { kind: "plugin-page", nodeId: "trading-sierra" },
-        owners
-      )
-    ).toBe(false);
-    expect(
-      isPluginPageDrawerUnderOwners({ kind: "marketplace" }, owners)
-    ).toBe(false);
-  });
-
   it("groups agent-owned pages under their durable agent owner", () => {
     const pages = [
       node({
@@ -696,27 +558,26 @@ describe("owner-derived shell resources", () => {
 
   it("puts Admin above User for admins", () => {
     const groups = buildShellResourceGroups(OWNED_TREE, {
-      homeLabel: "Alex",
+      homeLabel: "Dane",
       isAdmin: true,
     });
     expect(groups.map((g) => g.title)).toEqual([
       "Admin",
-      "Alex",
+      "Dane",
       "Platform",
-      "Marketplace",
+      "Plugins",
       "People",
       "Agents",
-      "Cloud Chat",
-      "Local Chat",
+      "Chat",
     ]);
   });
 
   it("derives the persona row label from the signed-in user", () => {
     expect(
-      shellResourceLabel(findNode(OWNED_TREE, "you-digital")!, "Alex")
-    ).toBe("Digital Alex");
+      shellResourceLabel(findNode(OWNED_TREE, "you-digital")!, "Dane")
+    ).toBe("Digital Dane");
     expect(
-      shellResourceLabel(findNode(OWNED_TREE, "you-tasks")!, "Alex")
+      shellResourceLabel(findNode(OWNED_TREE, "you-tasks")!, "Dane")
     ).toBe("Tasks");
   });
 
@@ -862,10 +723,6 @@ describe("shell deep links", () => {
     expect(resolveShellDeepLink(new URLSearchParams("tab=coding"))).toEqual({
       kind: "surface",
       surface: expect.objectContaining({ tab: "write" }),
-    });
-    expect(resolveShellDeepLink(new URLSearchParams("tab=browser"))).toEqual({
-      kind: "surface",
-      surface: expect.objectContaining({ tab: "browser", path: "/browser" }),
     });
     expect(resolveShellDeepLink(new URLSearchParams("tab=records"))).toEqual({
       kind: "surface",

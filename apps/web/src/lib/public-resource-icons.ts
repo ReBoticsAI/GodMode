@@ -13,6 +13,7 @@ import {
   DownloadIcon,
   ExternalLinkIcon,
   FileTextIcon,
+  FolderIcon,
   GitBranchIcon,
   HomeIcon,
   LayersIcon,
@@ -38,8 +39,18 @@ import {
   WrenchIcon,
   type LucideIcon,
 } from "lucide-react";
+import { FEATURE_SECTION_RESOURCE_PREFIX } from "@/lib/public-resources";
 
 export const FEATURE_RESOURCE_PREFIX = "site:features:";
+
+const FEATURE_SECTION_ICONS: Record<string, LucideIcon> = {
+  hubs: BoxesIcon,
+  "platform-and-agents": BotIcon,
+  "knowledge-and-memory": BrainIcon,
+  productivity: ListTodoIcon,
+  "social-and-extension": Share2Icon,
+  "chat-modes-and-commands": MessageCircleIcon,
+};
 
 const RESOURCE_ICONS: Record<string, LucideIcon> = {
   "site:overview": HomeIcon,
@@ -110,6 +121,10 @@ const FEATURE_ICONS: Record<string, LucideIcon> = {
 export function publicResourceIcon(resourceId: string): LucideIcon {
   const exact = RESOURCE_ICONS[resourceId];
   if (exact) return exact;
+  if (resourceId.startsWith(FEATURE_SECTION_RESOURCE_PREFIX)) {
+    const slug = resourceId.slice(FEATURE_SECTION_RESOURCE_PREFIX.length);
+    return FEATURE_SECTION_ICONS[slug] ?? FolderIcon;
+  }
   if (resourceId.startsWith(FEATURE_RESOURCE_PREFIX)) {
     const slug = resourceId.slice(FEATURE_RESOURCE_PREFIX.length);
     return FEATURE_ICONS[slug] ?? FileTextIcon;

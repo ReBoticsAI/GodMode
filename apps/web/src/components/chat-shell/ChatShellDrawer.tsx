@@ -40,6 +40,7 @@ import {
 import { DashboardPanel } from "./DashboardPanel";
 import { useOptionalCollaborationCanvas } from "./collaboration-canvas-context";
 import { ShellPluginPageProvider } from "./shell-plugin-page-context";
+import { ShellStructurePage } from "./ShellStructurePage";
 
 const AgentDrawerPanel = lazy(() =>
   import("./AgentDrawerPanel").then((m) => ({ default: m.AgentDrawerPanel }))
@@ -64,6 +65,8 @@ function occupantTitle(occupant: ShellDrawerOccupant | null): string {
       return resourceLabelForId(occupant.resourceId);
     case "plugin-page":
       return occupant.label?.trim() || "Plugin";
+    case "structure":
+      return occupant.label?.trim() || "Page";
   }
 }
 
@@ -319,6 +322,9 @@ export function ChatShellDrawer({ className }: { className?: string }) {
                 );
               })()}
             </div>
+          ) : null}
+          {pageOccupant.kind === "structure" ? (
+            <ShellStructurePage nodeId={pageOccupant.nodeId} />
           ) : null}
         </TabsContent>
         {!isVisitor ? (

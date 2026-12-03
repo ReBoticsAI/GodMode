@@ -40,6 +40,13 @@ export type ShellDrawerPluginPageOccupant = {
   rightSidebar: string | null;
 };
 
+/** Kernel Structure page mounted via Directory (OpenCode shell cleanup). */
+export type ShellDrawerStructureOccupant = {
+  kind: "structure";
+  nodeId: string;
+  label?: string;
+};
+
 export type ShellDrawerOccupant =
   | { kind: "conversation-members"; conversationId: string; label?: string }
   | { kind: "canvas" }
@@ -47,7 +54,8 @@ export type ShellDrawerOccupant =
   | { kind: "dashboard" }
   | { kind: "app"; app: ShellDrawerApp }
   | { kind: "public-resource"; resourceId: string }
-  | ShellDrawerPluginPageOccupant;
+  | ShellDrawerPluginPageOccupant
+  | ShellDrawerStructureOccupant;
 
 export function isShellDrawerPage(
   occupant: ShellDrawerOccupant | null
