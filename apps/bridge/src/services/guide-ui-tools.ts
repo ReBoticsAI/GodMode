@@ -48,6 +48,11 @@ export type GuideUiAction =
       sub?: string;
       label: string;
     }
+  | {
+      type: "open_public_resource";
+      resourceId: string;
+      label: string;
+    }
   | { type: "focus_node"; nodeId: string; label: string }
   | { type: "graph_tour"; dwellMs: number; stops: GraphTourStop[] }
   | {
@@ -73,6 +78,7 @@ export const GRAPH_TOUR_MAX_STOPS = 6;
 /** Tools allowed when signup-guide / first-key guide mode is active. */
 export const SIGNUP_GUIDE_TOOL_ALLOW = [
   "open_guide_surface",
+  "open_public_resource",
   "focus_graph_node",
   "play_graph_tour",
   "ask_guide_choice",
@@ -101,6 +107,56 @@ const SIGNUP_GUIDE_TOOL_SET = new Set<string>(SIGNUP_GUIDE_TOOL_ALLOW);
 
 export function isSignupGuideToolName(name: string): boolean {
   return SIGNUP_GUIDE_TOOL_SET.has(name);
+}
+
+/** Public marketing pages Intelligence may show in the right sidebar. */
+export const GUIDE_PUBLIC_RESOURCES = [
+  { id: "site:overview", label: "Overview" },
+  { id: "site:features", label: "Features" },
+  { id: "site:marketplace", label: "Marketplace" },
+  { id: "site:pricing", label: "Pricing" },
+  { id: "site:downloads", label: "Downloads" },
+  { id: "site:security", label: "Security" },
+  { id: "site:contact", label: "Contact" },
+] as const;
+
+export function resolvePublicResource(input: string):
+  | { ok: true; message: string; uiAction: GuideUiAction }
+  | { ok: false; error: string } {
+  const raw = input.trim();
+  if (!raw) {
+    return { ok: false, error: "resourceId is required." };
+  }
+  if (raw.startsWith("site:features:")) {
+    return {
+      ok: true,
+      message: "Opened the feature page in the right sidebar.",
+      uiAction: {
+        type: "open_public_resource",
+        resourceId: raw,
+        label: "Feature",
+      },
+    };
+  }
+  const found = GUIDE_PUBLIC_RESOURCES.find(
+    (item) =>
+      item.id === raw || item.label.toLowerCase() === raw.toLowerCase()
+  );
+  if (!found) {
+    return {
+      ok: false,
+      error: `Unknown public resource "${raw}". Use one of: ${GUIDE_PUBLIC_RESOURCES.map((item) => item.id).join(", ")}.`,
+    };
+  }
+  return {
+    ok: true,
+    message: `Opened ${found.label} in the right sidebar.`,
+    uiAction: {
+      type: "open_public_resource",
+      resourceId: found.id,
+      label: found.label,
+    },
+  };
 }
 
 /** Drop non-guide schemas for a trial welcome-guide turn. */

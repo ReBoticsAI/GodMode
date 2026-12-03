@@ -28,6 +28,7 @@ import {
   resolveGuideChoice,
   resolveGuideGraphNode,
   resolveGuideSurface,
+  resolvePublicResource,
   resolveUserChoice,
   resolveUserSecure,
 } from "./guide-ui-tools.js";
@@ -545,6 +546,21 @@ async function executeStaticKernelAlias(
         };
       }
       const resolved = resolveGuideSurface(surface);
+      if (!resolved.ok) {
+        return { handled: true, result: resolved };
+      }
+      return {
+        handled: true,
+        result: {
+          ok: true,
+          message: resolved.message,
+          uiAction: resolved.uiAction,
+        },
+      };
+    }
+    case "open_public_resource": {
+      const resourceId = String(value(args, "resourceId") ?? "").trim();
+      const resolved = resolvePublicResource(resourceId);
       if (!resolved.ok) {
         return { handled: true, result: resolved };
       }
