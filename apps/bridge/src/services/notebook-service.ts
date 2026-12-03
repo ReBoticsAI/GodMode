@@ -123,6 +123,23 @@ export function updateNotebook(
   return getNotebook(db, id, opts);
 }
 
+/** Stamp ai_chats.notebook_id when binding a chat session (v55+). */
+export function bindNotebookChatSession(
+  db: SqliteDb,
+  notebookId: string,
+  chatSessionId: string
+): void {
+  ensureSchema(db);
+  try {
+    db.prepare(`UPDATE ai_chats SET notebook_id = ? WHERE id = ?`).run(
+      notebookId,
+      chatSessionId
+    );
+  } catch {
+    /* notebook_id column added in v55; ignore on older in-memory fixtures */
+  }
+}
+
 export function deleteNotebook(
   db: SqliteDb,
   id: string,

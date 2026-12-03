@@ -106,6 +106,7 @@ import type { ReflectionService } from "../services/reflection-service.js";
 import type { MemoryMaintenanceService } from "../services/memory-maintenance.js";
 import { getHybridWikiText } from "../services/wiki-rag.js";
 import {
+  bindNotebookChatSession,
   getNotebook,
   getNotebookWikiOverride,
   updateNotebook,
@@ -2169,15 +2170,7 @@ export function createAiRouter(
               userId: auth.user.id,
               chatSessionId: activeChatId,
             });
-            try {
-              workDb
-                .prepare(
-                  `UPDATE ai_chats SET notebook_id = ? WHERE id = ?`
-                )
-                .run(notebookId, activeChatId);
-            } catch {
-              /* notebook_id column added in v55; ignore on older in-memory fixtures */
-            }
+            bindNotebookChatSession(workDb, notebookId, activeChatId);
           } catch (bindErr) {
             console.warn("[ai/chat] notebook bind failed", bindErr);
           }
