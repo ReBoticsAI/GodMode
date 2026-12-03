@@ -15,6 +15,7 @@ import {
 } from "./reflection-tools.js";
 import { isUserAgentId } from "./agents/user-agent-prompt.js";
 import type { EmbeddingClient } from "./embeddings/embedding-client.js";
+import { visitorGuideMissBrief } from "./visitor-guide-attempts.js";
 
 export interface ReflectionRunDeps {
   db: AppDatabase;
@@ -54,6 +55,7 @@ function assembleReflectionBrief(db: AppDatabase, agentId: string, watermark: st
     updated_at: string;
   }>;
 
+  const visitorMisses = visitorGuideMissBrief(db);
   const lines = [
     `Agent: ${agentId}`,
     `Activity since watermark: ${watermark}`,
@@ -69,6 +71,7 @@ function assembleReflectionBrief(db: AppDatabase, agentId: string, watermark: st
           .map((c) => `- ${c.id}: ${c.title} [${c.column_id}] (${c.updated_at})`)
           .join("\n")
       : "(none)",
+    ...(visitorMisses ? ["", visitorMisses] : []),
     "",
     "Use tools to read transcripts, inspect current knowledge, and propose CRUD changes.",
     "Be conservative: avoid duplicates, over-broad rules, and one-off memories.",

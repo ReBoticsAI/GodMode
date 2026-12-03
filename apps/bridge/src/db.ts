@@ -1433,11 +1433,43 @@ export const TENANT_BOOT_MIGRATIONS = [
     name: "notebooks_platform_move_v1",
     up: migrateNotebooksDirectoryV55,
   },
+  {
+    version: 57,
+    name: "visitor_guide_attempts_v1",
+    up: migrateVisitorGuideAttempts,
+  },
 ] as const;
 
 function migrateNotebooksWorkspaceAndDirectory(db: Database.Database): void {
   migrateNotebookWorkspaceSchema(db);
   migrateNotebooksDirectoryV55(db);
+}
+
+/** Visitor guide inferred-intent telemetry for RSI. */
+function migrateVisitorGuideAttempts(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ai_visitor_guide_attempts (
+      id TEXT PRIMARY KEY,
+      chat_id TEXT NOT NULL,
+      message TEXT NOT NULL,
+      intent TEXT,
+      resource TEXT,
+      opened_resource TEXT,
+      tools_json TEXT NOT NULL DEFAULT '[]',
+      asked_choice INTEGER NOT NULL DEFAULT 0,
+      explicit_request INTEGER NOT NULL DEFAULT 0,
+      outcome TEXT NOT NULL,
+      model TEXT,
+      provider TEXT,
+      latency_ms INTEGER NOT NULL DEFAULT 0,
+      error TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS ai_visitor_guide_attempts_created_idx
+      ON ai_visitor_guide_attempts(created_at DESC);
+    CREATE INDEX IF NOT EXISTS ai_visitor_guide_attempts_outcome_idx
+      ON ai_visitor_guide_attempts(outcome, created_at DESC);
+  `);
 }
 
 function migrateAiChatsTurnStateSchema(db: Database.Database): void {
@@ -2015,6 +2047,28 @@ function migrateUnifiedDataSchema(db: Database.Database): void {
     );
     CREATE INDEX IF NOT EXISTS ai_reflection_proposals_agent_idx
       ON ai_reflection_proposals(agent_id, status, created_at DESC);
+
+    CREATE TABLE IF NOT EXISTS ai_visitor_guide_attempts (
+      id TEXT PRIMARY KEY,
+      chat_id TEXT NOT NULL,
+      message TEXT NOT NULL,
+      intent TEXT,
+      resource TEXT,
+      opened_resource TEXT,
+      tools_json TEXT NOT NULL DEFAULT '[]',
+      asked_choice INTEGER NOT NULL DEFAULT 0,
+      explicit_request INTEGER NOT NULL DEFAULT 0,
+      outcome TEXT NOT NULL,
+      model TEXT,
+      provider TEXT,
+      latency_ms INTEGER NOT NULL DEFAULT 0,
+      error TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS ai_visitor_guide_attempts_created_idx
+      ON ai_visitor_guide_attempts(created_at DESC);
+    CREATE INDEX IF NOT EXISTS ai_visitor_guide_attempts_outcome_idx
+      ON ai_visitor_guide_attempts(outcome, created_at DESC);
   `);
 
   // Self-authoring: skills/rules drafted by reflection land in 'pending' and

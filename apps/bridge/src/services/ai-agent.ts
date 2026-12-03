@@ -112,6 +112,12 @@ export interface RunAgentOptions {
     remainingExpansions: number;
     tools: NonNullable<RunAgentOptions["tools"]>;
   };
+  /**
+   * Force the first model step to call this tool, then fall back to auto.
+   * Used for visitor guide turns where a weak free model otherwise answers
+   * a product question without opening the matching public page.
+   */
+  forceFirstTool?: string;
 }
 
 interface CompletionChoice {
@@ -589,6 +595,7 @@ export async function runAgentChat(opts: RunAgentOptions): Promise<string> {
     onTerminalOutput,
     onTerminalMonitor,
     expandAdvertisedTools,
+    forceFirstTool,
   } = opts;
   let messages = [...opts.messages];
   const iterationLimit = Math.max(1, maxIterations);
@@ -671,7 +678,10 @@ export async function runAgentChat(opts: RunAgentOptions): Promise<string> {
         };
       } else {
         body.tools = toolSchemas();
-        body.tool_choice = "auto";
+        body.tool_choice =
+          i === 0 && forceFirstTool
+            ? { type: "function", function: { name: forceFirstTool } }
+            : "auto";
       }
     }
 

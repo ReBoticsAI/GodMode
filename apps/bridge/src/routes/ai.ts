@@ -242,7 +242,17 @@ import {
   resolveProfileForAgent,
 } from "../services/model-profiles/index.js";
 import { getToolSchemasForLlm } from "../services/ai-tools-registry.js";
-import { filterSchemasForSignupGuide } from "../services/guide-ui-tools.js";
+import {
+  filterSchemasForSignupGuide,
+  resolveGuideChoice,
+  resolvePublicResource,
+} from "../services/guide-ui-tools.js";
+import {
+  inferVisitorGuideIntent,
+  listVisitorGuideAttempts,
+  recordVisitorGuideAttempt,
+  visitorIntentHarnessHint,
+} from "../services/visitor-guide-attempts.js";
 import {
   filterSchemasOutsideSignupGuide,
   resolveSupportIntakeGuide,
@@ -2300,6 +2310,9 @@ export function createAiRouter(
       notebookId,
     } = prepared;
 
+    /** Latency baseline for visitor guide telemetry (RSI capture). */
+    const visitorTurnStartedAt = Date.now();
+
     const workTenantId = work.tenantId;
     const engineTenantId = scope.tenantId;
     const intelligenceOnly = getPublicChatEntitlement(auth.user.id).intelligenceOnly;
@@ -2866,9 +2879,19 @@ export function createAiRouter(
       activeWorkCardId,
       { skipped: activeWorkSkipped }
     )}`;
+    // Put the inferred visitor intent at the very end so small guide models
+    // still see the required page tool call after the long harness prompt.
+    const visitorIntent = signupGuideActive
+      ? inferVisitorGuideIntent(message ?? "")
+      : null;
+    const visitorIntentHint = visitorIntent
+      ? visitorIntentHarnessHint(message ?? "")
+      : "";
     const systemPrompt = forceSystemDelta
       ? `${systemPromptBase}\n\n# Bench scaffold\n${forceSystemDelta}`
-      : systemPromptBase;
+      : visitorIntentHint
+        ? `${systemPromptBase}\n\n${visitorIntentHint}`
+        : systemPromptBase;
 
     const historyAgentMessages = historyToAgentMessages(history, {
       stripThinking: harnessProfile.stripThinkingFromHistory,
@@ -3310,6 +3333,10 @@ export function createAiRouter(
             ? expandAdvertisedTools
             : undefined,
           toolExpandCeilingNames: autoRoute ? ceilingNames : undefined,
+          forceFirstTool:
+            signupGuideActive && visitorIntent && autoRoute?.provider !== "local"
+              ? "open_public_resource"
+              : undefined,
           toolMode:
             harnessProfile.toolMode === "grammar" ? "grammar" : "native",
           samplingOverlay: {
@@ -3580,6 +3607,56 @@ export function createAiRouter(
           p.endedAt = 0;
         }
       }
+
+      // Visitor guide telemetry: capture inferred-intent attempts before any
+      // fallback so RSI learns from the model's real miss.
+      if (auth.user.temporary) {
+        try {
+          recordVisitorGuideAttempt(workDb, {
+            chatId: activeChatId,
+            message,
+            model: autoRoute?.modelId ?? String(runAgent.config?.model ?? ""),
+            provider: autoRoute?.provider ?? runAgent.backend,
+            parts,
+            assistantText: answer || fullContent,
+            latencyMs: Date.now() - visitorTurnStartedAt,
+          });
+        } catch {
+          /* telemetry is best-effort */
+        }
+      }
+
+      // Weak free models sometimes answer a product question without opening
+      // the page they inferred. Keep the visitor UX correct without hiding the
+      // miss: the attempt above already recorded it for RSI.
+      if (
+        signupGuideActive &&
+        visitorIntent &&
+        !parts.some((p) => p.kind === "tool" && p.name === "open_public_resource")
+      ) {
+        const resolved = resolvePublicResource(visitorIntent.resourceId);
+        if (resolved.ok) {
+          send("tool_result", {
+            toolCallId: "guide-intent-open",
+            name: "open_public_resource",
+            result: resolved,
+            isError: false,
+          });
+        }
+      }
+      if (
+        signupGuideActive &&
+        visitorIntent &&
+        !parts.some((p) => p.kind === "tool" && p.name === "ask_guide_choice")
+      ) {
+        send("tool_result", {
+          toolCallId: "guide-intent-choice",
+          name: "ask_guide_choice",
+          result: resolveGuideChoice(),
+          isError: false,
+        });
+      }
+
       const assistantMsgId = createRecord(
         workDb,
         "ChatMessage",
@@ -3629,6 +3706,21 @@ export function createAiRouter(
       }
     } catch (err) {
       const aborted = (err as Error).name === "AbortError";
+      if (auth.user.temporary && !aborted) {
+        try {
+          recordVisitorGuideAttempt(workDb, {
+            chatId: activeChatId,
+            message,
+            model: String(agent.config?.model ?? ""),
+            provider: agent.backend,
+            parts: [],
+            latencyMs: Date.now() - visitorTurnStartedAt,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        } catch {
+          /* telemetry is best-effort */
+        }
+      }
       const keepRunning = shouldKeepInterruptedTurnRunning({
         aborted,
         transportClosed: transport.isClosed(),
@@ -3772,6 +3864,40 @@ export function createAiRouter(
   router.get("/adapters", (req, res) => {
     const rows = tdb(req).prepare(`SELECT * FROM ai_adapters ORDER BY name ASC`).all();
     res.json({ adapters: rows });
+  });
+
+  router.get("/visitor-guide-attempts", async (req, res) => {
+    if (req.user?.temporary) {
+      res.status(403).json({ error: "Not available in visitor mode" });
+      return;
+    }
+    const outcomeRaw = String(req.query.outcome ?? "").trim();
+    const allowed = [
+      "guided",
+      "partial",
+      "missed",
+      "wrong_page",
+      "failed",
+      "no_intent",
+      "miss",
+    ];
+    const outcome = allowed.includes(outcomeRaw)
+      ? (outcomeRaw as
+          | "guided"
+          | "partial"
+          | "missed"
+          | "wrong_page"
+          | "failed"
+          | "no_intent"
+          | "miss")
+      : undefined;
+    const limit = Number(req.query.limit ?? 50);
+    res.json({
+      attempts: listVisitorGuideAttempts(tdb(req), {
+        limit: Number.isFinite(limit) ? limit : 50,
+        outcome,
+      }),
+    });
   });
 
   router.get("/queue", (req, res) => {
