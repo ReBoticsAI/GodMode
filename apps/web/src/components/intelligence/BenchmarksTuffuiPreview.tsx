@@ -5,7 +5,7 @@ import { Shell, ShellHeader, Panel } from "@/components/ui/surface";
 import { StatGrid, type Stat } from "@/components/ui/stat-grid";
 import { StatusPill } from "@/components/ui/status-pill";
 
-type ModelRow = {
+export type ModelRow = {
   id: string;
   rank: number;
   model: string;
@@ -15,7 +15,7 @@ type ModelRow = {
   latency: number;
 };
 
-const STATS: Stat[] = [
+export const PREVIEW_STATS: Stat[] = [
   {
     id: "free",
     label: "Free baseline",
@@ -53,7 +53,7 @@ const STATS: Stat[] = [
   },
 ];
 
-const ROWS: ModelRow[] = [
+export const PREVIEW_ROWS: ModelRow[] = [
   { id: "gemma", rank: 1, model: "gemma", provider: "local", avg: 1, pass: 100, latency: 0 },
   { id: "gemma-4-tools", rank: 2, model: "gemma-4", provider: "local", avg: 1, pass: 100, latency: 62.8 },
   { id: "free-router", rank: 3, model: "free", provider: "openrouter", avg: 1, pass: 100, latency: 1.8 },
@@ -124,12 +124,12 @@ export function BenchmarksTuffuiPreview({ onExit }: { onExit: () => void }) {
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="flex flex-col gap-4 p-3">
           <StatGrid
-            data={STATS}
+            data={PREVIEW_STATS}
             title="Intelligence · GodMode Inference benchmarks"
             subtitle="Same data shape as the live panel, rendered with TUFFUI Surface and StatGrid."
           />
           <DataTable
-            data={ROWS}
+            data={PREVIEW_ROWS}
             columns={COLUMNS}
             title="Overall board"
             subtitle="Average score across skills measured for each roster id."
