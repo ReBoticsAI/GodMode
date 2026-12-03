@@ -3,16 +3,15 @@ import type { GodModeWebPluginApi, GodModeWebPluginRegister } from "@godmode/plu
 import { useNavigate } from "react-router-dom";
 import {
   Button,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-  cn,
+  Page,
+  PageHeader,
+  Surface,
+  SurfaceBody,
+  SurfaceHeader,
 } from "@godmode/web-host";
 
 const RECORD_TYPE = "__RECORD_TYPE__";
@@ -82,7 +81,7 @@ function WelcomePage({ api }: { api: GodModeWebPluginApi }) {
           return (
             <li
               key={row.id}
-              className="rounded-md border border-border px-3 py-2 text-sm"
+              className="rounded-xl border border-border/70 bg-card/40 px-3 py-2 text-sm"
             >
               <div className="font-medium">{title}</div>
               {bodyText ? (
@@ -96,23 +95,24 @@ function WelcomePage({ api }: { api: GodModeWebPluginApi }) {
   }
 
   return (
-    <div className={cn("mx-auto flex max-w-lg flex-col gap-6 p-6")}>
-      <Card>
-        <CardHeader>
-          <CardTitle>__PLUGIN_NAME__</CardTitle>
-          <CardDescription>
-            Live rows from plugin SQLite (ObjectType {RECORD_TYPE} via openPluginDb), not
-            workspace Records.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {body}
-          <Button type="button" onClick={() => navigate("/__PLUGIN_ID__")}>
-            Open __PLUGIN_NAME__
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
+    <Page>
+      <PageHeader
+        title="__PLUGIN_NAME__"
+        description={`Live rows from plugin SQLite (ObjectType ${RECORD_TYPE} via openPluginDb), not workspace Records.`}
+      />
+      <Surface>
+        <SurfaceHeader
+          title="Rows"
+          subtitle={`${total} ${RECORD_TYPE} row${total === 1 ? "" : "s"}`}
+          aside={
+            <Button type="button" onClick={() => navigate("/__PLUGIN_ID__")}>
+              Open __PLUGIN_NAME__
+            </Button>
+          }
+        />
+        <SurfaceBody className="flex flex-col gap-4">{body}</SurfaceBody>
+      </Surface>
+    </Page>
   );
 }
 

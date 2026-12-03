@@ -40,6 +40,13 @@ export {
 export { Separator } from "../../../apps/web/src/components/ui/separator.js";
 export { Skeleton } from "../../../apps/web/src/components/ui/skeleton.js";
 export {
+  Surface,
+  SurfaceHeader,
+  SurfaceBody,
+  SurfaceFooter,
+  SurfaceInset,
+} from "../../../apps/web/src/components/ui/surface.js";
+export {
   Tabs,
   TabsList,
   TabsTrigger,
