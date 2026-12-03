@@ -25,7 +25,7 @@ Expect: `{ ok: true, deploymentMode: "local", hub: false }`
 ## 2. Official marketplace catalog
 
 1. Sign in at http://127.0.0.1:5173
-2. Open **Marketplace** (`/marketplace`)
+2. Open **Directory → Platform → Marketplace** (or **Plugins** for installed packs; legacy `/marketplace` redirects)
 3. **Official** tab should list curated entries from [GodMode-Marketplace](https://github.com/ReBoticsAI/GodMode-Marketplace) (and Cloud Official rows on SaaS), including:
    - Research Agent Pack
    - Work Starter Department
@@ -59,6 +59,17 @@ On a fresh **workspace** (or reset tenant onboarding settings), the **FirstRunWi
 Each user/workspace completes this independently on multi-tenant hubs.
 
 See [ONBOARDING.md](./ONBOARDING.md).
+
+---
+
+## 3b. Chat-first shell smoke
+
+After sign-in, confirm the Command Center shell (not graph-first navigation). See [CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md).
+
+1. **Directory** (left rail or sheet): **Platform → Intelligence** opens; personal plane rows (Dashboard, Digital You, Tasks, Calendar, Vault) load; **Wiki**, **Settings**, **Plugins**, and **Chat** rows respond.
+2. **Chat** stays the primary pane while you navigate; send a short message to Intelligence and confirm streaming.
+3. **Drawer** (right): open **Page**, **Context**, and **Canvas** tabs without stacking a second sidebar; Tasks or Calendar from Directory should open in the drawer or linked surface without console errors.
+4. Toggle **Directory** off and on; resize or switch portrait/landscape if practical and confirm the split still shows chat + one drawer.
 
 ---
 
@@ -159,7 +170,7 @@ entries only after the corresponding fix lands. Do not recreate the deleted
 `docs/KERNEL_MIGRATION_MATRIX.md` (OSS ban).
 
 Default product recommendation from the re-audit: **restore dual model**
-(personal `/tasks`/`/calendar` + per-agent Chat workspaces), not collapse.
+(personal **Directory → Tasks** / **Directory → Calendar** plus per-agent chat workspaces), not collapse. Legacy `/tasks` and `/calendar` redirects remain for deep links.
 `npm run test:gate` runs the package build, typecheck, kernel audit, and test
 suite together. At the completion baseline, strict audit output must report:
 
@@ -237,8 +248,8 @@ The Z440 browser pass is manual; Playwright is not part of CI. Mark each item
 only after a human or browser agent verifies the running image:
 
 - sign up/sign in, account-menu workspace switch, and first-run wizard;
-- left Directory rows (User, Digital subtree, Platform with Wiki, Marketplace,
-  People, Agents, Cloud Chat, Local Chat) and drawer surfaces (Tasks, Calendar,
+- left Directory rows (User, Digital subtree, Platform with Wiki, Plugins,
+  People, Agents, Chat) and drawer surfaces (Tasks, Calendar,
   Vault, Bank, Shared, Records, Settings) load without console or
   network errors;
 - the header bell opens Notifications in the drawer, counts unread hub rows and
@@ -285,11 +296,11 @@ With tool autonomy off (or writes requiring confirm):
 
 With a local (non-`cursor_cloud`) Intelligence agent and a coding root that contains `AGENTS.md` and/or `.cursor/rules/*.mdc`:
 
-1. Open Knowledge → Rules / Skills (or `/api/ai/inspect`).
+1. Open **Directory → agent drawer → Context → Rules** or **Skills** (or `/api/ai/inspect`).
 2. Imported workspace rows appear with a **Workspace** source badge (ids like `cursor-ws-agents-md`).
-3. Create or edit a native rule in Knowledge; re-import / chat sync must **not** overwrite that edit (`user_edited`).
+3. Create or edit a native rule in **Context → Rules**; re-import / chat sync must **not** overwrite that edit (`user_edited`).
 4. Use **Import from coding root** for an explicit force refresh of unchanged imports.
-5. Switching the agent to `cursor_cloud` should not re-import those rows for double injection (SDK `settingSources` covers project instructions). Prefer editing Rules in Knowledge for local backends.
+5. Switching the agent to `cursor_cloud` should not re-import those rows for double injection (SDK `settingSources` covers project instructions). Prefer editing Rules in the agent drawer for local backends.
 
 ## MCP settings (#71 / #135 / #449 / #555 / #587 / Cloud dogfood)
 
@@ -320,6 +331,7 @@ Use [CURSOR_PARITY_EVAL.md](./CURSOR_PARITY_EVAL.md) for IDE vs GodMode scoring 
 - [ONBOARDING.md](./ONBOARDING.md)
 - [FEATURES.md](./FEATURES.md)
 - [GETTING_STARTED.md](./GETTING_STARTED.md)
+- [CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md)
 - [LOCAL_LLM.md](./LOCAL_LLM.md)
 - [CURSOR_SUBSCRIPTION.md](./CURSOR_SUBSCRIPTION.md)
 - [CURSOR_PARITY_EVAL.md](./CURSOR_PARITY_EVAL.md)

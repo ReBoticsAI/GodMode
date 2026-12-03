@@ -2,10 +2,12 @@
 slug: inference-model-catalog
 title: "Inference model catalog"
 section: "Platform and agents"
-location: "Admin → GodMode Inference → Models"
+location: "Directory → Admin → GodMode Inference → Models"
 summary: "Probe proves which models Admin keys can see. models.dev enriches context, pricing, and capabilities. Official docs stay linked in Wiki."
 ---
 # Inference model catalog
+
+Architecture: `docs/architecture/inference-router.md`, `docs/architecture/harness-profiles.md`. Naming: `docs/NAMING.md`.
 
 Admin → GodMode Inference → **Models** tracks every model returned by a live Probe, enriched from [models.dev](https://models.dev/).
 

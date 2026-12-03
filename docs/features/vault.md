@@ -2,14 +2,16 @@
 slug: vault
 title: "Vault"
 section: "Productivity"
-location: "/vault"
+location: "Directory → Vault"
 summary: "One vault for cloud seats, subscriptions, connections, wallets, marketplace, and secrets. Agent secrets stay in agent context. Storage lives in Settings → Storage."
 ---
 # Vault
 
 ![vault in GodMode](/features/vault.png)
 
-Vault is the single user-facing home for account and personal connects, wallets and accounts, marketplace payouts, and free-form secrets. Chat → an agent's scoped secret tab opens that agent's private secrets. Cloud seats, LLM subscriptions, API keys, and Exa use the account scope (`owner_kind=platform`) on the account User DB and are shared across that account's workspaces. GitHub Connect and personal free-form secrets use the user scope (`owner_kind=user`). Agent secrets use `owner_kind=agent` in workspace context. Database usage and workspace export live under Settings → Storage.
+Architecture: `docs/architecture/auth-tenancy.md`, `docs/architecture/inference-router.md`. Naming: `docs/NAMING.md`.
+
+Vault is the single user-facing home for account and personal connects, wallets and accounts, marketplace payouts, and free-form secrets. An agent's scoped secret tab in the drawer opens that agent's private secrets. Cloud seats, LLM subscriptions, API keys, and Exa use the account scope (`owner_kind=platform`) on the account User DB and are shared across that account's workspaces. GitHub Connect and personal free-form secrets use the user scope (`owner_kind=user`). Agent secrets use `owner_kind=agent` in workspace context. Database usage and workspace export live under Settings → Storage.
 
 ## Scopes
 
@@ -129,7 +131,7 @@ Prefer named Connect cards when one exists.
 
 ## Agent secrets
 
-Open from the agent group in the sidebar (scoped secret child row) or the Intelligence panel's agent secret tab. Optional deep link: `/vault?agent=<agentId>`.
+Open from the agent group in the Directory tree (scoped secret child row) or the Intelligence panel's agent secret tab. Optional deep link: `/vault?agent=<agentId>`.
 
 Tabs:
 

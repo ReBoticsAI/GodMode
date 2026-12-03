@@ -1,3 +1,5 @@
+> **Nav note:** Chat-first Directory is primary UX. Graph is map/API, not first land ([CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md)).
+
 # Data and compute isolation ladder
 
 Design note for [#777](https://github.com/ReBoticsAI/GodMode/issues/777): the
@@ -28,18 +30,19 @@ Product default: **shared VPS fleet** with a **per-user runtime box** as the
 Cloud isolation unit. A whole dedicated VPS per customer is a later billing SKU
 (Phase 5), not the baseline Cloud claim.
 
-## The Graph is the map
+## Topology map (not primary nav)
 
-**The Graph** is the user-facing architecture of a GodMode instance: **You**,
-**Intelligence**, **Hub** (Bridge), Workspaces, Agents, Vaults, owner surfaces, and Chat.
-It is the control-surface metaphor for what exists and how windows open
-([SQLITE_UNIVERSE.md](SQLITE_UNIVERSE.md), [OBJECTTYPE_KERNEL.md](OBJECTTYPE_KERNEL.md)).
+**Chat-first Directory** is primary UX. When present, **the Graph** is an optional
+architecture map of a GodMode instance: **You**, **Intelligence**, **Hub** (Bridge),
+Workspaces, Agents, Vaults, and Chat
+([SQLITE_UNIVERSE.md](SQLITE_UNIVERSE.md), [OBJECTTYPE_KERNEL.md](OBJECTTYPE_KERNEL.md),
+[CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md)).
 
-Isolation does **not** replace that map. It wraps and feeds it:
+Isolation does **not** replace that map. It wraps and feeds the instance:
 
 | Layer | Role |
 |-------|------|
-| **Graph** | Topology users own and navigate (product architecture) |
+| **Chat-first shell / Graph map** | Product UX + optional topology (not Graph-as-nav) |
 | **SQLite universe + Data Router** | Storage execution: which shard files open; digests to UI/agents |
 | **Per-user runtime box (#781)** | Hard compute boundary around that whole instance |
 | **Disposable job (#780)** | One throwaway burst inside the box |
@@ -205,16 +208,6 @@ Honest ceiling: still one physical VPS under everyone until Phase 5.
 | **3** | One disposable job throwaway per burst | #172 direction; microVM-class preferred; #591 cgroups incremental | #780 (design: #172) |
 | **4** | **Per-user runtime box as Cloud default** | Customer instance home on shared VPS; agents inherit the box | #781 (related: #736) |
 | **5** | Dedicated whole-VPS SKU | Billing product; not shared Cloud claim | #782 |
-
-### Phase 3–4 scaffold status (#780 / #781)
-
-First Cloud-facing slice (flagged, default off):
-
-- Bridge `services/isolation/`: in-process per-user box registry (`USER_BOX_MODE=registry`) and job throwaway client (`JOB_THROWAWAY_MODE=stub|supervisor`)
-- Host build supervisor `POST /v1/job`: disposable strong-container interim with CPU/memory/pids caps and artifact handoff (one open job per user)
-- Platform-admin reads: `GET /api/admin/authority/isolation-status` (and boxes/jobs lists)
-
-Not fleet default. Not wired into Local coding terminal/PTY. Firecracker/Kata and durable box reclaim remain later slices. Dedicated VPS remains #782.
 
 ### Phase 1 status (#778)
 

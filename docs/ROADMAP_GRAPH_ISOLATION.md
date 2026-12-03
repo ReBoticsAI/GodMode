@@ -1,3 +1,5 @@
+> **Nav note:** Chat-first Directory is primary UX. Graph is map/API, not first land ([CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md)).
+
 # Local roadmap: Graph-first isolation
 
 Working order for Graph WIP and the Cloud isolation ladder. Epic

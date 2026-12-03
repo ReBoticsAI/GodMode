@@ -1,13 +1,18 @@
 ---
 slug: godmode-inference
-title: "GodMode Inference and User Inference"
+title: "Inference Router"
 section: "Platform and agents"
-location: "Admin → GodMode Inference · Vault → Inference"
-summary: "Two Auto planes, one router: Admin onboarding supply vs user Vault keys. Live /models probes plus models.dev enrichment for the Admin Models table."
+location: "Directory → Admin → GodMode Inference · Vault → Inference · Benchmarks under Digital You / Intelligence"
+summary: "Inference Router supply across GodMode and User Auto planes, plus Systems‑1 Prompt Router for turn labels and toolSet packs."
 ---
-# GodMode Inference and User Inference
+# Inference Router
 
-Two **identical** free-provider catalogs. **Separate API key stores.** One Auto router engine with `plane=platform` or `plane=user`.
+![godmode-inference in GodMode](/features/godmode-inference.png)
+
+
+Architecture: `docs/architecture/inference-router.md`, `docs/architecture/systems-1-prompt-router.md`. Naming: `docs/NAMING.md`.
+
+Two **identical** free-provider catalogs. **Separate API key stores.** One **Inference Router** engine with `plane=platform` or `plane=user`.
 
 ## Planes
 
@@ -49,9 +54,9 @@ Admin → GodMode Inference → **Models**:
 
 **Sync catalog** refreshes models.dev and re-enriches last Probe snapshots without calling providers. See [Inference model catalog](inference-model-catalog.md).
 
-## Systems‑1 Auto router
+## Systems‑1 Prompt Router
 
-Auto routing is a local **Systems‑1** loop on **EmbeddingGemma 2** (`:8082`), not a chat/completions classifier by default.
+Auto routing uses the **Systems‑1 Prompt Router**: a local **EmbeddingGemma 2** loop on `:8082`, not a chat/completions classifier by default.
 
 1. **Hard facts** (code): tools / images / history length, plane, connected keys, quota ledger (RPM/RPD/TPM), preference pin.
 2. **Systems‑1 scores** (Gemma, parallel, ~250–400ms, fail-open): closed labels for `band`, `thinking`, `toolPolicy`, soft `needCaps`, plus **rosterFit** cosine against each enabled row’s short `blurb`.
@@ -76,12 +81,12 @@ Three layers. Do not confuse them.
 | Layer | Where | Live keys? | What it proves |
 | --- | --- | --- | --- |
 | **Systems‑1 fixtures** | Bridge vitest (`inference-router/__tests__/router-fixtures.test.ts`, frozen prompts + mocked embeds) | No | Band / `toolSet` / soft rosterFit stay correct for trivial, chat, browser, coding, vault shapes. CI fails if a browserish prompt collapses to `toolSet: none`. |
-| **Intelligence dogfood** (primary quality SoR) | Chat **Profile → Benchmarks**, or `POST …/bench/run` with `mode: "dogfood"` (default) | Yes (plane supply) | Clean Intelligence `ChatSession` per roster × skill (`forceRosterId`, no picker rewrite). Full agent/tool loop, then trajectory gates on `ai_messages` parts. Platform scores land in `godmode_inference.bench_skills_v1_json`; user scores land in a per-user meta key and never write the platform prior. Profile → Benchmarks follows the **active agent**: Intelligence keeps core mission builtins plus Intelligence-owned workflows; a specialized agent (for example Social Media) only sees workflows it owns with a `bench` contract. Scores write a per-agent prior (specialized agents never write Intelligence Auto). Free baseline still comes from the keyed Inference catalog (one row per provider+model; **Models** picks a subset or whole providers). Empty selection = all free keyed catalog candidates (cap 100 per run). Chat History titles are `bench:{rosterId}:…` (ground truth for tools/replies). Failures also append to plane-scoped `bench_events` + Bridge `[bench]` stderr (`dogfood_fail` / `tool_gate_fail` / `provider_error`). |
+| **Intelligence dogfood** (primary quality SoR) | Directory → **Digital You / Intelligence → Benchmarks**, or `POST …/bench/run` with `mode: "dogfood"` (default) | Yes (plane supply) | Clean Intelligence `ChatSession` per roster × skill (`forceRosterId`, no picker rewrite). Full agent/tool loop, then trajectory gates on `ai_messages` parts. Platform scores land in `godmode_inference.bench_skills_v1_json`; user scores land in a per-user meta key and never write the platform prior. Benchmarks follow the **active agent**: Intelligence keeps core mission builtins plus Intelligence-owned workflows; a specialized agent only sees workflows it owns with a `bench` contract. Scores write a per-agent prior (specialized agents never write Intelligence Auto). Free baseline still comes from the keyed Inference catalog (one row per provider+model; **Models** picks a subset or whole providers). Empty selection = all free keyed catalog candidates (cap 100 per run). Chat History titles are `bench:{rosterId}:…` (ground truth for tools/replies). Failures also append to plane-scoped `bench_events` + Bridge `[bench]` stderr (`dogfood_fail` / `tool_gate_fail` / `provider_error`). Part of **Recursive Self Improvement** ([[recursive-self-improvement]]). |
 | **Health ping** (cheap check only) | Same Admin panel health suites, or `mode: "health"` / seeded `bench-router-*` workflows / `bench_run_inference` | Yes | One-shot pinned completion (no Intelligence loop, no Browser actuation). Writes legacy `bench_scores_v1_json` for ops visibility. Not the Auto skill prior. |
 
-**Planes:** GodMode Inference dogfood is **Admin-only** (Admin supply keys, shared platform skill prior for Auto). User Inference dogfood is **self-serve** for any signed-in user: Vault keys only, private per-user scores that feed that user’s User Auto prior. Non-Admins never see platform free-baseline counts, Admin scores, or platform run controls. Admins can toggle **GodMode Inference** | **User Inference** on Profile → Benchmarks (user mode self-checks their own Vault).
+**Planes:** GodMode Inference dogfood is **Admin-only** (Admin supply keys, shared platform skill prior for Auto). User Inference dogfood is **self-serve** for any signed-in user: Vault keys only, private per-user scores that feed that user’s User Auto prior. Non-Admins never see platform free-baseline counts, Admin scores, or platform run controls. Admins can toggle **GodMode Inference** | **User Inference** on Benchmarks (user mode self-checks their own Vault).
 
-**Workflow missions:** each mission Workflow may carry `config.bench` (skillId, userMessage, toolSet, invariants, outcomes, path). Profile → Benchmarks lists those Workflows; the quality run is still a fresh Intelligence chat. Score layers: invariants (hard fail) → outcome (pass) → path (strict when set) → efficiency (soft). Experiments: `fresh` (default Auto prior), `harness` (profile hint), `scaffold` (system delta). Only `experiment=fresh` + `mode=pinned` feed Auto skill priors.
+**Workflow missions:** each mission Workflow may carry `config.bench` (skillId, userMessage, toolSet, invariants, outcomes, path). Benchmarks lists those Workflows; the quality run is still a fresh Intelligence chat. Score layers: invariants (hard fail) → outcome (pass) → path (strict when set) → efficiency (soft). Experiments: `fresh` (default Auto prior), `harness` (profile hint), `scaffold` (system delta). Only `experiment=fresh` + `mode=pinned` feed Auto skill priors.
 
 **Auto vs roster:** run `candidate: "compare"` (UI **Compare Auto**) to pin the free baseline then run one live Auto turn (`rosterId: auto`). Snapshot `autoSummary` shows execution score, chosen roster, rank vs pinned, and regret vs best. `GET …/bench/auto-replay?suiteId=` is a cheap routing-only pick without model spend.
 

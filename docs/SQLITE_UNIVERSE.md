@@ -1,3 +1,5 @@
+> **Nav note:** Chat-first Directory is primary UX. Graph is map/API, not first land ([CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md)).
+
 # SQLite universe
 
 Target architecture: every durable actor and surface is its own SQLite file. The Graph is the living map of **You** (objectType `User`) in a GodMode instance. ObjectTypes remain the entity contract; adapters resolve to the correct file. Windows open from node metadata recipes.

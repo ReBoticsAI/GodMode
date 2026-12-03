@@ -7,7 +7,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { BotIcon, StoreIcon, Share2Icon } from "lucide-react";
+import { BotIcon, LayoutPanelLeftIcon, PanelsTopLeftIcon } from "lucide-react";
+import { GODMODE_POSITIONING } from "@/lib/product-copy";
 
 type Props = {
   open: boolean;
@@ -20,32 +21,29 @@ export function NewUserOnboardingDialog({ open, onOpenChange, onStartTour }: Pro
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Welcome to GodMode</DialogTitle>
-          <DialogDescription>
-            You start with Intelligence (GodMode's AI), Calendar, Tasks, Wiki, and Vault: an empty
-            workspace ready to build or extend from the Marketplace.
-          </DialogDescription>
+          <DialogTitle>Welcome to your Command Center</DialogTitle>
+          <DialogDescription>{GODMODE_POSITIONING}</DialogDescription>
         </DialogHeader>
-        <ul className="space-y-3 text-sm text-muted-foreground">
+        <ul className="flex flex-col gap-3 text-sm text-muted-foreground">
           <li className="flex gap-2">
-            <BotIcon className="size-4 shrink-0 mt-0.5" />
+            <LayoutPanelLeftIcon className="mt-0.5 size-4 shrink-0" />
             <span>
-              <strong className="text-foreground">Intelligence</strong> helps you create agents,
-              departments, and automations.
+              <strong className="text-foreground">Directory</strong> holds Digital You,
+              Vault, Marketplace, and the structure you grow.
             </span>
           </li>
           <li className="flex gap-2">
-            <Share2Icon className="size-4 shrink-0 mt-0.5" />
+            <BotIcon className="mt-0.5 size-4 shrink-0" />
             <span>
-              <strong className="text-foreground">Shared</strong> lets teammates access live
-              resources you grant them.
+              <strong className="text-foreground">Intelligence</strong> grows GodMode from
+              chat. Ask it to create departments, agents, and plugins.
             </span>
           </li>
           <li className="flex gap-2">
-            <StoreIcon className="size-4 shrink-0 mt-0.5" />
+            <PanelsTopLeftIcon className="mt-0.5 size-4 shrink-0" />
             <span>
-              <strong className="text-foreground">Marketplace</strong> installs starter packs
-              and plugins into your workspace.
+              <strong className="text-foreground">Drawer</strong> opens Page, Context, and
+              Canvas (Write, Browser, Computer) beside the conversation.
             </span>
           </li>
         </ul>

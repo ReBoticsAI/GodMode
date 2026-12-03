@@ -1,4 +1,13 @@
+---
+slug: release-submission
+title: "Release submissions"
+section: "Social and extension"
+location: "Directory → Releases / Intelligence ship tools"
+summary: "Ship-from-GodMode GitHub Releases loop using Vault GitHub Connect."
+---
 # Release submissions (GitHub Near proof)
+
+Architecture: `docs/architecture/releases.md`. Naming: `docs/NAMING.md`.
 
 Ship-from-GodMode for one release target: **GitHub Releases**, using Vault GitHub Connect.
 

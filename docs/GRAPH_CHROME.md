@@ -47,7 +47,7 @@ Primary Graph chrome             z-[210]  (ticker, notice, rails, composer / rep
 
 ## Social Chat directory
 
-The current chat Directory uses Cloud Chat / Local Chat sections. Cloud lobby channels are `#general`, `#dev`, `#roadmap`, and `#support`. Local Chat has `#local` only. The `#support` channel stays even though the Support page and chat tab are retired. The old `#thegame` channel and its built-in bot are deleted. See [dms-and-channels.md](./features/dms-and-channels.md).
+The current chat Directory uses one **Chat** section that folds Cloud and Local lobbies. Cloud lobby channels are `#general`, `#dev`, `#roadmap`, and `#support`. Local has `#local` only. The `#support` channel stays even though the Support page and chat tab are retired. The old `#thegame` channel and its built-in bot are deleted. Installed plugins list under **Plugins**. See [dms-and-channels.md](./features/dms-and-channels.md).
 
 Desktop default Social width aims for half the playfield, cut off just before the You / Intelligence hub column so those nodes stay visible beside the panel. Phone Social is fullscreen in the playfield band (open or closed only) and ignores this geometry. Manual resize on desktop may still grow larger.
 
