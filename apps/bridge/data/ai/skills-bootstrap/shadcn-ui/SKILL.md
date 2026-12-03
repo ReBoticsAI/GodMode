@@ -52,6 +52,23 @@ import { cn } from "@/lib/utils";
 - Toasts: `toast()` from `sonner` (already used in Intelligence panel).
 - Dialogs need `DialogTitle` (use `className="sr-only"` if visually hidden).
 
+## AI Elements
+
+AI chat UI is built from shadcn AI Elements patterns, source-owned under `@/components/ui`:
+
+- `message`, `bubble`, `marker` for chat rows.
+- `trace` for reasoning, tool calls, plans and todos.
+- `code-block` for tool output and fenced code. Highlighting uses Shiki.
+- `message-scroller` for DM transcripts.
+- `attachment`, `hover-card`, `item`, `questionnaire` as needed.
+
+Rules:
+
+- Use `Message` + `Bubble` for chat rows, `Trace` for agent steps, and `CodeBlock` for output.
+- Keep `cn` from `@/lib/utils`, lucide icons, and semantic tokens.
+- Do not add Radix, Phosphor, or motion for AI Elements.
+- AI message markdown uses `Streamdown` through `components/intelligence/Markdown.tsx`.
+
 ## When editing pages
 
 1. `read_file` the target page and nearby pages for conventions.
