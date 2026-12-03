@@ -71,7 +71,7 @@ export default function MarketingPrivacy() {
         language only. This page is not legal advice.
       </p>
 
-      <Accordion multiple className="mt-2 border-t">
+      <Accordion multiple className="mt-2 border-t border-border/70">
         <AccordionItem value="overview">
           <AccordionTrigger className={privacyAccordionTriggerClass}>
             <SectionTrigger

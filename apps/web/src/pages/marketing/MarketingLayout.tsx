@@ -59,8 +59,8 @@ const NAV_ITEMS = [
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   cn(
-    "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium transition-colors",
-    "hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+    "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+    "hover:bg-sidebar-accent/70 hover:text-sidebar-accent-foreground",
     isActive
       ? "bg-sidebar-accent text-sidebar-accent-foreground"
       : "text-muted-foreground"
@@ -179,7 +179,7 @@ function MarketingHeader({ onOpenNav }: { onOpenNav?: () => void }) {
   const current = crumbs[crumbs.length - 1]?.label ?? "Home";
 
   return (
-    <header className="flex h-9 shrink-0 items-center gap-2 border-b bg-sidebar/60 px-2 text-xs sm:px-3">
+    <header className="flex h-9 shrink-0 items-center gap-2 border-b border-border/70 bg-background/70 px-2 text-xs backdrop-blur sm:px-3">
       {onOpenNav ? (
         <Button
           type="button"
@@ -240,7 +240,7 @@ function MarketingHeader({ onOpenNav }: { onOpenNav?: () => void }) {
 
 function MarketingFooter() {
   return (
-    <footer className="flex h-9 shrink-0 items-center gap-3 border-t bg-sidebar/40 px-3 font-mono text-xs uppercase tracking-wide text-muted-foreground">
+    <footer className="flex h-9 shrink-0 items-center gap-3 border-t border-border/70 bg-background/40 px-3 font-mono text-xs uppercase tracking-wide text-muted-foreground">
       <span className="truncate text-[10px] normal-case tracking-normal">
         {APP_NAME}
       </span>
@@ -267,7 +267,7 @@ export function MarketingLayout() {
 
   return (
     <div className="flex h-dvh overflow-hidden bg-background text-foreground">
-      <aside className="hidden h-dvh w-56 shrink-0 flex-col gap-2 border-r bg-sidebar p-3 text-sidebar-foreground lg:flex">
+      <aside className="hidden h-dvh w-56 shrink-0 flex-col gap-2 border-r border-border/70 bg-sidebar p-3 text-sidebar-foreground lg:flex">
         <MarketingSidebarContent />
       </aside>
 
