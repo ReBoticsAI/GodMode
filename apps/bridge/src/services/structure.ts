@@ -1367,7 +1367,7 @@ export function ensureBuiltInStructure(db: AppDatabase): void {
 }
 
 /**
- * Remove Structure departments seeded by a plugin (no plugin_id column).
+ * Remove Structure departments seeded by a plugin (prefer plugin_id when set).
  * Uses manifest department ids (default `[pluginId]`) and the same subtree
  * prune pattern as built-in cleanup so nested pages go with the root (#658).
  */

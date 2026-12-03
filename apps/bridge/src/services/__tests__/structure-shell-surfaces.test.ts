@@ -6,7 +6,9 @@ import {
   backfillPluginContributions,
   listPluginContributions,
   registerPluginContribution,
+  syncPluginStructureContributions,
 } from "../plugin-contributions.js";
+import { columnExists } from "../db-migrations.js";
 
 const EXPECTED_IDS = [
   "admin-inference",
@@ -60,6 +62,8 @@ describe("chat-first shell resource tree (#875)", () => {
     expect(migrationName(db, 52)).toBe(
       "scrub_plugin_contribution_cross_claims_v1"
     );
+    expect(migrationName(db, 53)).toBe("structure_plugin_id_v1");
+    expect(columnExists(db, "structure_nodes", "plugin_id")).toBe(true);
 
     const rows = db
       .prepare(
@@ -317,6 +321,46 @@ describe("chat-first shell resource tree (#875)", () => {
           c.objectId === "trading-polymarket"
       )
     ).toBe(false);
+  });
+
+  it("stamps plugin_id and registers Workspace Pulse via slug-aware sync", () => {
+    const db = new Database(":memory:");
+    migrateTenantDb(db);
+    expect(migrationName(db, 53)).toBe("structure_plugin_id_v1");
+
+    db.prepare(
+      `INSERT INTO structure_nodes
+         (id, parent_id, label, icon, segment, kind, owner_kind, owner_id, built_in, sort_order)
+       VALUES
+         ('workspace-pulse', 'you', 'Workspace Pulse', 'folder', 'workspace-pulse',
+          'placeholder', 'person', 'self', 0, 0),
+         ('workspace-pulse-overview', 'workspace-pulse', 'Overview', 'sparkles',
+          'overview', 'placeholder', 'person', 'self', 0, 0)`
+    ).run();
+
+    syncPluginStructureContributions(db, "workspace-pulse", [
+      "Workspace Pulse",
+    ]);
+
+    const stamped = db
+      .prepare(
+        `SELECT id, plugin_id FROM structure_nodes
+          WHERE id IN ('workspace-pulse','workspace-pulse-overview')
+          ORDER BY id`
+      )
+      .all() as Array<{ id: string; plugin_id: string | null }>;
+    expect(stamped).toEqual([
+      { id: "workspace-pulse", plugin_id: "workspace-pulse" },
+      { id: "workspace-pulse-overview", plugin_id: "workspace-pulse" },
+    ]);
+
+    const contributions = listPluginContributions(db).filter(
+      (c) => c.pluginId === "workspace-pulse" && c.objectType === "StructureNode"
+    );
+    expect(contributions.map((c) => c.objectId).sort()).toEqual([
+      "workspace-pulse",
+      "workspace-pulse-overview",
+    ]);
   });
 
   it("scrubs cross-plugin StructureNode contribution residue on v52", () => {

@@ -30,8 +30,10 @@ import { unregisterObjectTypesByPlugin } from "../kernel/registry.js";
 import { emitKernelStructureChanged } from "../kernel/adapter-registry.js";
 import { prunePluginStructureNodes } from "./structure.js";
 import {
+  cleanupWrongPluginContributions,
   registerPluginContribution,
   removePluginContributionsForPlugin,
+  syncPluginStructureContributions,
 } from "./plugin-contributions.js";
 import { listInstalledPlugins } from "../plugins/plugin-install.js";
 import { revokeCapabilityGrants } from "./plugin-capabilities.js";
@@ -321,6 +323,15 @@ export async function installPluginForTenant(
       loaded.manifest.contributes?.agents
     );
     syncPluginKnowledgeForTenant(tenantId, pluginId, root);
+    {
+      const tenantDb = getTenantDb(tenantId);
+      cleanupWrongPluginContributions(tenantDb, pluginId, []);
+      syncPluginStructureContributions(
+        tenantDb,
+        pluginId,
+        loaded.manifest.departments
+      );
+    }
     core
       .prepare(
         `UPDATE tenant_plugins SET state='active', last_error=NULL,
@@ -653,6 +664,36 @@ export async function reconcilePluginLifecycle(
     console.log(
       "[plugins] SaaS: skipping operator auto-install of host-wide loaded plugins (control plane)"
     );
+  }
+
+  // Installs created before the contribution registry existed still need their
+  // declared departments attributed to the plugin, or their pages merge into
+  // the owner's personal Directory tree.
+  const activeInstalls = core
+    .prepare(
+      `SELECT tenant_id, plugin_id FROM tenant_plugins WHERE state='active'`
+    )
+    .all() as Array<{ tenant_id: string; plugin_id: string }>;
+  for (const row of activeInstalls) {
+    const loaded = pluginRuntime.getPlugin(row.plugin_id);
+    if (!loaded?.manifest.departments?.length) continue;
+    try {
+      cleanupWrongPluginContributions(
+        getTenantDb(row.tenant_id),
+        row.plugin_id,
+        []
+      );
+      syncPluginStructureContributions(
+        getTenantDb(row.tenant_id),
+        row.plugin_id,
+        loaded.manifest.departments
+      );
+    } catch (error) {
+      console.warn(
+        `[plugins] contribution sync failed for ${row.tenant_id}/${row.plugin_id}:`,
+        error instanceof Error ? error.message : error
+      );
+    }
   }
 
   const interrupted = core
