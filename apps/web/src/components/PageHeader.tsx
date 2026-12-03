@@ -22,7 +22,7 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-wrap gap-3 border-b pb-4",
+        "flex flex-wrap gap-3 border-b border-border/70 pb-4",
         centered
           ? "items-center justify-center"
           : "items-end justify-between"
@@ -35,14 +35,14 @@ export function PageHeader({
         )}
       >
         {typeof title === "string" ? (
-          <h1 className="text-3xl font-bold">{title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
         ) : (
           <h1 className="flex justify-center">{title}</h1>
         )}
         {description && (
           <p
             className={cn(
-              "text-sm text-muted-foreground",
+              "text-sm leading-relaxed text-muted-foreground",
               descriptionClassName
             )}
           >
