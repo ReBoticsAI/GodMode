@@ -615,7 +615,7 @@ describe("owner-derived shell resources", () => {
         kind: "pm-dashboard-group",
         parentId: "trading",
         agentId: "polymarket",
-        ownerKind: "plugin",
+        ownerKind: "system",
         ownerId: "polymarket",
       }),
       node({
@@ -623,7 +623,7 @@ describe("owner-derived shell resources", () => {
         label: "Trading Plan",
         kind: "pm-trading-plan-group",
         parentId: "trading-polymarket",
-        ownerKind: "plugin",
+        ownerKind: "system",
         ownerId: "polymarket",
       }),
     ];
