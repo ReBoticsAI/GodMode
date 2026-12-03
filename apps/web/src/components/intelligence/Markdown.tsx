@@ -1,8 +1,5 @@
 import { memo } from "react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { Streamdown } from "streamdown";
 import { cn } from "@/lib/utils";
 import { useIntelligence } from "@/lib/intelligence-context";
 import { parseArtifactViewerHref } from "./ArtifactViewerDialog";
@@ -29,8 +26,7 @@ function MarkdownCore({
         "[&_table]:my-2 [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-border [&_th]:px-2 [&_th]:py-1 [&_th]:text-left [&_td]:border [&_td]:border-border [&_td]:px-2 [&_td]:py-1"
       )}
     >
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+      <Streamdown
         components={{
           a({ href, children, ...props }) {
             if (onArtifactLink) {
@@ -63,45 +59,10 @@ function MarkdownCore({
               </a>
             );
           },
-          code({ inline, className, children, ...props }: {
-            inline?: boolean;
-            className?: string;
-            children?: React.ReactNode;
-          }) {
-            const match = /language-(\w+)/.exec(className ?? "");
-            if (!inline && match) {
-              return (
-                <SyntaxHighlighter
-                  style={oneDark as Record<string, React.CSSProperties>}
-                  language={match[1]}
-                  PreTag="div"
-                  customStyle={{
-                    margin: "0.5rem 0",
-                    borderRadius: "0.5rem",
-                    fontSize: "0.8rem",
-                    background: "rgba(0,0,0,0.4)",
-                  }}
-                >
-                  {String(children).replace(/\n$/, "")}
-                </SyntaxHighlighter>
-              );
-            }
-            return (
-              <code
-                className={cn(
-                  "rounded bg-muted px-1 py-0.5 font-mono text-[0.8em] text-foreground",
-                  className
-                )}
-                {...props}
-              >
-                {children}
-              </code>
-            );
-          },
         }}
       >
         {content}
-      </ReactMarkdown>
+      </Streamdown>
     </div>
   );
 }
@@ -118,7 +79,7 @@ function MarkdownWithArtifactLinks({ content }: { content: string }) {
 
 /**
  * Renders assistant markdown the way Cursor's chat does: GFM lists/tables,
- * inline code chips, and fenced code blocks with syntax highlighting.
+ * inline code chips, and fenced code blocks with Shiki highlighting.
  */
 function MarkdownImpl({
   content,

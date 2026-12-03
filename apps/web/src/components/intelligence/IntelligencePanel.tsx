@@ -50,6 +50,13 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import {
+  Message,
+  MessageContent,
+  MessageFooter,
+  MessageHeader,
+} from "@/components/ui/message";
 import { cn } from "@/lib/utils";
 import { GRAPH_CHAT_WINDOW_Z } from "@/lib/graph-chrome-layout";
 import { getMaximizedFocusBounds } from "@/lib/floating-window-bounds";
@@ -2933,61 +2940,67 @@ export function IntelligencePanel({
             if (deferTourReply && visibleParts.length === 0) return null;
             if (own) {
               return (
-                <div
+                <Message
                   key={m.id}
+                  align="end"
                   data-chat-msg={m.id}
-                  className="group flex flex-col items-end gap-0.5"
+                  className="group"
                 >
-                  <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-muted px-3 py-2 text-sm">
-                    {m.images && m.images.length > 0 && (
-                      <div className="mb-1.5 flex flex-wrap gap-1.5">
-                        {m.images.map((img, i) => (
-                          <ChatAttachmentImage
-                            key={i}
-                            src={img}
-                            alt="attachment"
-                          />
-                        ))}
-                      </div>
+                  <MessageContent>
+                    <Bubble align="end" variant="muted">
+                      <BubbleContent>
+                        {m.images && m.images.length > 0 && (
+                          <div className="mb-1.5 flex flex-wrap gap-1.5">
+                            {m.images.map((img, i) => (
+                              <ChatAttachmentImage
+                                key={i}
+                                src={img}
+                                alt="attachment"
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <span className="whitespace-pre-wrap">{m.text}</span>
+                      </BubbleContent>
+                    </Bubble>
+                    {!isDmMode && (
+                      <MessageFooter className="gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                        <button
+                          type="button"
+                          className="text-[10px] text-muted-foreground hover:text-foreground"
+                          onClick={() => copyMessage(m.text)}
+                        >
+                          Copy
+                        </button>
+                        <button
+                          type="button"
+                          className="text-[10px] text-muted-foreground hover:text-foreground"
+                          onClick={() => {
+                            setSeedText(m.text);
+                            void handleDeleteMessage(m.id);
+                          }}
+                        >
+                          Edit
+                        </button>
+                      </MessageFooter>
                     )}
-                    <span className="whitespace-pre-wrap">{m.text}</span>
-                  </div>
-                  {!isDmMode && (
-                    <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                      <button
-                        type="button"
-                        className="text-[10px] text-muted-foreground hover:text-foreground"
-                        onClick={() => copyMessage(m.text)}
-                      >
-                        Copy
-                      </button>
-                      <button
-                        type="button"
-                        className="text-[10px] text-muted-foreground hover:text-foreground"
-                        onClick={() => {
-                          setSeedText(m.text);
-                          void handleDeleteMessage(m.id);
-                        }}
-                      >
-                        Edit
-                      </button>
-                    </div>
-                  )}
-                </div>
+                  </MessageContent>
+                </Message>
               );
             }
             return (
-              <div
+              <Message
                 key={m.id}
                 data-chat-msg={m.id}
-                className="group flex max-w-[90%] flex-col gap-0.5"
+                className="group max-w-[90%]"
               >
-                {m.dmSenderName && (
-                  <span className="mb-0.5 text-[10px] font-medium text-muted-foreground">
-                    {m.dmSenderKind === "agent" ? "🤖 " : ""}
-                    {m.dmSenderName}
-                  </span>
-                )}
+                <MessageContent>
+                  {m.dmSenderName && (
+                    <MessageHeader>
+                      {m.dmSenderKind === "agent" ? "🤖 " : ""}
+                      {m.dmSenderName}
+                    </MessageHeader>
+                  )}
                 {m.images && m.images.length > 0 && (
                   <div className="mb-1.5 flex flex-wrap gap-1.5">
                     {m.images.map((img, i) => (
@@ -3043,13 +3056,15 @@ export function IntelligencePanel({
                     return <Markdown content={m.text} artifactLinks />;
                   }
                   return (
-                    <div className="rounded-2xl rounded-bl-sm bg-muted/60 px-3 py-2 text-sm whitespace-pre-wrap">
-                      {m.text}
-                    </div>
+                    <Bubble variant="muted">
+                      <BubbleContent className="whitespace-pre-wrap">
+                        {m.text}
+                      </BubbleContent>
+                    </Bubble>
                   );
                 })()}
-                {!isDmMode && !m.streaming && !deferTourReply && (
-                  <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                  {!isDmMode && !m.streaming && !deferTourReply && (
+                    <MessageFooter className="gap-2 opacity-0 transition-opacity group-hover:opacity-100">
                     <button
                       type="button"
                       className="text-[10px] text-muted-foreground hover:text-foreground"
@@ -3080,9 +3095,10 @@ export function IntelligencePanel({
                     >
                       Delete
                     </button>
-                  </div>
-                )}
-              </div>
+                    </MessageFooter>
+                  )}
+                </MessageContent>
+              </Message>
             );
           })}
           {tourLines.map((line, index) => (
