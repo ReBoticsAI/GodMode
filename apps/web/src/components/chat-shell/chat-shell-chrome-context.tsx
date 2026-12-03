@@ -36,6 +36,7 @@ export type ShellDrawerPluginPageOccupant = {
   nodeId: string;
   label: string;
   pageKind: string;
+  path: string | null;
   rightSidebar: string | null;
 };
 

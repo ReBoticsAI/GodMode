@@ -39,6 +39,7 @@ import {
 } from "./ChatShellSurfaceHost";
 import { DashboardPanel } from "./DashboardPanel";
 import { useOptionalCollaborationCanvas } from "./collaboration-canvas-context";
+import { ShellPluginPageProvider } from "./shell-plugin-page-context";
 
 const AgentDrawerPanel = lazy(() =>
   import("./AgentDrawerPanel").then((m) => ({ default: m.AgentDrawerPanel }))
@@ -293,7 +294,15 @@ export function ChatShellDrawer({ className }: { className?: string }) {
           {pageOccupant.kind === "plugin-page" ? (
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
-                {pageElementFor(pageOccupant.pageKind)}
+                <ShellPluginPageProvider
+                  value={{
+                    nodeId: pageOccupant.nodeId,
+                    pageKind: pageOccupant.pageKind,
+                    path: pageOccupant.path,
+                  }}
+                >
+                  {pageElementFor(pageOccupant.pageKind)}
+                </ShellPluginPageProvider>
               </div>
               {(() => {
                 const RightSidebar = webPluginRuntime.shellForSidebar(

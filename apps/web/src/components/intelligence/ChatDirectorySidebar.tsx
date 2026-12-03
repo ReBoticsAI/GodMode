@@ -532,6 +532,7 @@ export function ChatDirectorySidebar({
       nodeId: node.id,
       label: node.label,
       pageKind,
+      path: node.path?.trim() || null,
       rightSidebar: resolveRightSidebar(node, flatShellNodes),
     });
     return true;
