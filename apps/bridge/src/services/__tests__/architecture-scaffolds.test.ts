@@ -83,6 +83,10 @@ describe("architecture scaffolds (#630)", () => {
       );
       expect(web).toMatch(/listRecords/);
       expect(web).toMatch(/No rows yet/);
+      expect(web).toMatch(/PageHeader/);
+      expect(web).toMatch(/SurfaceHeader/);
+      expect(web).toMatch(/border-border\/70/);
+      expect(web).not.toMatch(/rounded-md border border-border/);
       const manifest = JSON.parse(
         fs.readFileSync(path.join(result.pluginRoot, "godmode.plugin.json"), "utf8")
       ) as { id: string; dataPlane?: string; scaffoldTemplate?: string };
@@ -116,6 +120,13 @@ describe("architecture scaffolds (#630)", () => {
       );
       expect(bridge).not.toMatch(/openPluginDb/);
       expect(bridge).toMatch(/records/);
+      const recordsWeb = fs.readFileSync(
+        path.join(result.pluginRoot, "src", "web.tsx"),
+        "utf8"
+      );
+      expect(recordsWeb).toMatch(/PageHeader/);
+      expect(recordsWeb).toMatch(/Surface/);
+      expect(recordsWeb).not.toMatch(/rounded-md border border-border/);
       const manifest = JSON.parse(
         fs.readFileSync(path.join(result.pluginRoot, "godmode.plugin.json"), "utf8")
       ) as {

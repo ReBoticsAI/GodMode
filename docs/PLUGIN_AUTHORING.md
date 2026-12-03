@@ -320,29 +320,35 @@ Do not bundle these into `dist/web.js` — the host resolves them at runtime.
 
 ### Host UI and singletons (`@godmode/web-host`)
 
-Plugins must share the **same** React and UI instances as the main app. Import host presentational shadcn components and singletons from `@godmode/web-host` (not `@/components/ui` on SaaS, and never bundle a second copy via a `@/` alias):
+Plugins must share the **same** React and UI instances as the main app. Import host presentational components and singletons from `@godmode/web-host` (not `@/components/ui` on SaaS, and never bundle a second copy via a `@/` alias):
 
 ```typescript
 import {
+  Badge,
   Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
   Empty,
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
+  Page,
+  PageHeader,
+  Surface,
+  SurfaceBody,
+  SurfaceFooter,
+  SurfaceHeader,
   cn,
-  StructureTabGroupPage,
 } from "@godmode/web-host";
 ```
 
-Curated v1 exports: `cn`, `Button` / `buttonVariants`, `Card` (+ header/title/description/content/footer/action), `Empty` (+ header/title/description/content/media), `Badge` / `badgeVariants`, `Alert` (+ title/description/action), `Separator`, `Skeleton`, `Tabs` (+ list/trigger/content), plus `StructureTabGroupPage`, `pageElementFor`, `webPluginRuntime`.
+The host UI is the **AI Elements** visual system: `Page` + `PageHeader` for page frames, `Surface` + `SurfaceHeader` / `SurfaceBody` / `SurfaceFooter` / `SurfaceInset` for content panels, and `Card` for compact grouped content. Rows and nested panels use `rounded-xl border border-border/70 bg-card/40`, not `rounded-md border border-border`. Keep semantic tokens; do not add a second radius, border, or color language.
+
+Curated exports include `cn`, `Page` / `PageHeader`, `Surface` family, `Button` / `buttonVariants`, `Card` family, `Empty` family, `Badge` / `badgeVariants`, `Alert` family, `Separator`, `Skeleton`, `Tabs`, `Dialog`, `Input`, `Label`, `Switch`, `ScrollArea`, `Select`, `Table`, `Tooltip`, the AI Elements `Message` / `Bubble` / `Marker` / `Trace` / `CodeBlock` / `Attachment` / `MessageScroller` families, plus `StructureTabGroupPage`, `FlowCanvas`, and `FlowWorkspace`.
+
+Scaffolds already import `Page`, `PageHeader`, and `Surface`, and their list rows use the AI Elements border and background tokens. Keep that composition when you edit the generated `src/web.tsx`; do not replace it with a hand-rolled card shell.
 
 Intelligence `build_plugin` externalizes `@godmode/web-host`, `react`, `react/jsx-runtime`, `react-dom`, `react-router-dom`, `lucide-react`, and `sonner` so the host import map resolves them. For Marketplace `tsup`, add the same modules to your web `external` list.
 
-Call `use_skill('shadcn-ui')` for tokens and composition rules. Do **not** hand-roll Card/Button/Empty shells and call them shadcn. Do **not** adopt third-party UI kits.
+Call `use_skill('shadcn-ui')` for AI Elements tokens and composition rules. Do **not** hand-roll Card/Button/Empty surfaces and call them shadcn. Do **not** adopt third-party UI kits.
 
 **Working UX checklist (ship blockers):**
 - Primary `Button`s must navigate, dismiss, or mutate (`onClick`, router `Link`/`navigate`, or form submit). Decorative Got it / Get started labels are incomplete.
