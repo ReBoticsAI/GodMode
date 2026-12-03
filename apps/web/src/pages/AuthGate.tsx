@@ -536,7 +536,7 @@ export default function AuthGate({
       >
         <CardHeader className={embedded ? "gap-1 px-0 pt-0 text-left" : "text-center"}>
           {!embedded ? (
-            <div className="mb-1 text-3xl font-bold tracking-tight">{APP_NAME}</div>
+            <div className="mb-1 text-2xl font-semibold tracking-tight">{APP_NAME}</div>
           ) : null}
           <CardTitle
             className={embedded ? "font-heading text-base font-medium" : undefined}
@@ -592,10 +592,10 @@ export default function AuthGate({
                       key={plan.id}
                       type="button"
                       onClick={() => setSelectedPlanId(plan.id)}
-                      className={`rounded-md border p-3 text-left transition-colors ${
+                      className={`rounded-xl border p-3 text-left transition-colors ${
                         selected
-                          ? "border-foreground bg-muted/60"
-                          : "border-border bg-background hover:bg-muted/40"
+                          ? "border-primary/60 bg-primary/5"
+                          : "border-border/70 bg-card/40 hover:bg-muted/40"
                       }`}
                     >
                       <div className="flex items-baseline justify-between gap-2">
@@ -628,7 +628,7 @@ export default function AuthGate({
                 };
                 return (
                   <>
-                    <div className="rounded-md border border-border bg-muted/40 p-3">
+                    <div className="rounded-xl border border-border/70 bg-muted/40 p-3">
                       <p className="text-sm font-medium">GodMode Cloud</p>
                       <p className="mt-1 text-sm text-muted-foreground">
                         Hosted convenience: we run the infrastructure. Prefer to
@@ -659,7 +659,7 @@ export default function AuthGate({
                 );
               })()}
 
-              <div className="rounded-md border border-border p-3 text-left">
+              <div className="rounded-xl border border-border/70 bg-card/40 p-3 text-left">
                 <p className="text-sm font-medium">Refund policy</p>
                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   All sales are final. There are no refunds and no liability for

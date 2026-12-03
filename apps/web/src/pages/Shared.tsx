@@ -177,7 +177,7 @@ export function SharedContent({
   ) => (
     <li
       key={String(g.id)}
-      className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/40 px-3 py-2"
     >
       <div className="min-w-0">
         <p className="font-medium">
@@ -276,7 +276,7 @@ export function SharedContent({
               ) : (
                 <p className="text-xs text-muted-foreground">No peer connections yet.</p>
               )}
-              <div className="border-t pt-4 space-y-2">
+              <div className="border-t border-border/70 pt-4 space-y-2">
                 <p className="text-sm font-medium">Accept federated share invite</p>
                 <Input
                   placeholder="Owner bridge URL (http://host:3847)"
@@ -357,7 +357,7 @@ export function SharedContent({
                   {sharedModels.map((m) => (
                     <li
                       key={m.endpointId}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/40 px-3 py-2"
                     >
                       <div className="min-w-0">
                         <p className="font-medium">{m.baseModelName}</p>
@@ -419,7 +419,7 @@ export function SharedContent({
                   {connections.map((c) => (
                     <li
                       key={c.id}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card px-3 py-2"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/40 px-3 py-2"
                     >
                       <div className="min-w-0">
                         <p className="font-medium">{c.label}</p>
@@ -450,7 +450,7 @@ export function SharedContent({
                 </Button>
               )}
 
-              <div className="flex flex-col gap-2 rounded-md border p-3">
+              <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-card/40 p-3">
                 <p className="text-sm font-medium">Add remote bridge</p>
                 <Input
                   placeholder="Label (e.g. My Bridge)"

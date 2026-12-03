@@ -71,7 +71,7 @@ export default function MarketingTerms() {
         heading is plain language only.
       </p>
 
-      <Accordion multiple className="mt-2 border-t">
+      <Accordion multiple className="mt-2 border-t border-border/70">
         <AccordionItem value="overview">
           <AccordionTrigger className={termsAccordionTriggerClass}>
             <SectionTrigger
