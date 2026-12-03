@@ -7,11 +7,9 @@ summary: "Social graph for people, groups, and relationships."
 ---
 # Contacts
 
-![contacts in GodMode](/features/contacts.png)
+![Contacts screen in GodMode](/features/contacts.png)
 
 Architecture: `docs/architecture/directory-structure.md`. Naming: `docs/NAMING.md`.
-
-
 
 Contacts is the social graph for people, groups, and relationship views.
 

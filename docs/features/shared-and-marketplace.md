@@ -7,11 +7,9 @@ summary: "Live grants and the pack marketplace at a glance."
 ---
 # Shared and Marketplace
 
-![shared-and-marketplace in GodMode](/features/shared-and-marketplace.png)
+![Shared and Marketplace screen in GodMode](/features/shared-and-marketplace.png)
 
 Architecture: `docs/architecture/federation.md`, `docs/architecture/marketplace.md`. Naming: `docs/NAMING.md`.
-
-
 
 ## Shared
 

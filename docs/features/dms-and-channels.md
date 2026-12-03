@@ -7,10 +7,9 @@ summary: "Discord-style Directory: the personal plane named for the signed-in us
 ---
 # DMs and channels
 
-![dms-and-channels in GodMode](/features/dms-and-channels.png)
+![DMs and channels screen in GodMode](/features/dms-and-channels.png)
 
 Architecture: `docs/architecture/chat-first-shell.md`, `docs/architecture/chat-turn-loop.md`. Naming: `docs/NAMING.md`.
-
 
 The chat shell uses a Discord-style Directory with these planes:
 

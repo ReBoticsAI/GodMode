@@ -7,11 +7,9 @@ summary: "Personal events and activity feed; shared with Digital You on the same
 ---
 # Calendar
 
-![calendar in GodMode](/features/calendar.png)
+![Calendar screen in GodMode](/features/calendar.png)
 
 Architecture: `docs/architecture/directory-structure.md`, `docs/architecture/automations.md`. Naming: `docs/NAMING.md`.
-
-
 
 Calendar covers personal events and an activity feed. Agents can open Calendar from the Directory / drawer; Digital You shares the same user-owned calendar store.
 

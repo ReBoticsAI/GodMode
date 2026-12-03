@@ -7,8 +7,7 @@ summary: "Inference Router supply across GodMode and User Auto planes, plus Syst
 ---
 # Inference Router
 
-![godmode-inference in GodMode](/features/godmode-inference.png)
-
+![Inference Router screen in GodMode](/features/godmode-inference.png)
 
 Architecture: `docs/architecture/inference-router.md`, `docs/architecture/systems-1-prompt-router.md`. Naming: `docs/NAMING.md`.
 

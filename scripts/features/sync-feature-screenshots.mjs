@@ -39,17 +39,24 @@ for (const file of fs.readdirSync(mdDir).filter((f) => f.endsWith(".md"))) {
   let bodyStart = end + 4;
   while (raw[bodyStart] === "\r" || raw[bodyStart] === "\n") bodyStart += 1;
   const fm = raw.slice(0, bodyStart);
+  const title =
+    fm.match(/^title:\s*"([^"]+)"/m)?.[1] ??
+    fm.match(/^title:\s*(.+)$/m)?.[1]?.trim() ??
+    slug;
   let body = raw
     .slice(bodyStart)
     .replace(IMAGE_BLOCK, "\n")
     .replace(/^[\r\n]+/, "");
-  const imageLine = `![${slug} in GodMode](/features/${pngName})\n\n`;
+  const imageLine = `![${title} screen in GodMode](/features/${pngName})\n`;
   if (/^#\s+/.test(body)) {
-    body = body.replace(/^(#\s+[^\r\n]+\r?\n+)/, `$1\n${imageLine}`);
+    body = body.replace(/^(#\s+[^\r\n]+)\r?\n+/, `$1\n\n${imageLine}\n`);
   } else {
-    body = imageLine + body;
+    body = imageLine + "\n" + body;
   }
-  const out = (fm.replace(/[\r\n]+$/, "\n") + body).replace(/\n{3,}/g, "\n\n");
+  const out = (fm.replace(/[\r\n]+$/, "\n") + body).replace(
+    /(?:\r?\n){3,}/g,
+    "\n\n"
+  );
   fs.writeFileSync(full, out.endsWith("\n") ? out : out + "\n");
 }
 

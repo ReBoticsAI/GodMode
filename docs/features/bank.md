@@ -7,10 +7,9 @@ summary: "Ledger across connected wallets and accounts. Connect holdings under V
 ---
 # Bank
 
-![bank in GodMode](/features/bank.png)
+![Bank screen in GodMode](/features/bank.png)
 
 Architecture: `docs/architecture/index.md`. Naming: `docs/NAMING.md`.
-
 
 Bank shows the **ledger** across connected wallets and accounts. Deeper bookkeeping-style accounting is on the roadmap. Open it from Directory (not a standalone chrome route).
 

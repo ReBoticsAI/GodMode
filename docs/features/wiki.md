@@ -7,11 +7,9 @@ summary: "Markdown knowledge base with spaces, visibility, backlinks, and RAG."
 ---
 # Wiki
 
-![wiki in GodMode](/features/wiki.png)
+![Wiki screen in GodMode](/features/wiki.png)
 
 Architecture: `docs/architecture/memory-rag.md`. Naming: `docs/NAMING.md`.
-
-
 
 Wiki is the markdown knowledge base with spaces, internal/external visibility, and backlinks. Hybrid wiki snippets can inject into chat when RAG is enabled.
 

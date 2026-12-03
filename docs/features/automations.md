@@ -7,9 +7,7 @@ summary: "Workflows, Hooks, Schedules, and the agent kanban board in the drawer.
 ---
 # Automations
 
-![automations in GodMode](/features/automations.png)
-
-
+![Automations screen in GodMode](/features/automations.png)
 
 Architecture: `docs/architecture/automations.md`. Naming: `docs/NAMING.md`.
 

@@ -7,9 +7,7 @@ summary: "Install Official/Community packs; sell from Self-Hosted with a Seller 
 ---
 # Marketplace
 
-![marketplace in GodMode](/features/marketplace.png)
-
-
+![Marketplace screen in GodMode](/features/marketplace.png)
 
 Architecture: `docs/architecture/marketplace.md`. Naming: `docs/NAMING.md`.
 

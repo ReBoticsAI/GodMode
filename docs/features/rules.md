@@ -7,11 +7,9 @@ summary: "Behavior constraints attached to the active agent."
 ---
 # Rules
 
-![rules in GodMode](/features/rules.png)
+![Rules screen in GodMode](/features/rules.png)
 
 Architecture: `docs/architecture/agent-system.md`, `docs/architecture/memory-rag.md`. Naming: `docs/NAMING.md`.
-
-
 
 Rules are behavior constraints attached to the active agent. They shape how the agent responds and which actions it prefers.
 

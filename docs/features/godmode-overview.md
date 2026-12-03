@@ -7,7 +7,7 @@ summary: "GodMode is the Command Center where you Create, Edit, Organize, Connec
 ---
 # GodMode overview
 
-![godmode-overview in GodMode](/features/godmode-overview.png)
+![GodMode overview screen in GodMode](/features/godmode-overview.png)
 
 **GodMode is the Command Center where you Create, Edit, Organize, Connect, Monitor, Execute, Validate and Govern yourself, your people and your agents.**
 

@@ -7,8 +7,7 @@ summary: "The canonical structure tree: durable owner rows in the left Directory
 ---
 # Structure
 
-![structure in GodMode](/features/structure.png)
-
+![Structure screen in GodMode](/features/structure.png)
 
 Architecture: `docs/architecture/directory-structure.md`, `docs/architecture/chat-first-shell.md`. Naming: `docs/NAMING.md`.
 

@@ -7,10 +7,8 @@ summary: "Structured planning; confirms before destructive tool calls."
 ---
 # Plan mode
 
-![plan-mode in GodMode](/features/plan-mode.png)
+![Plan mode screen in GodMode](/features/plan-mode.png)
 
 Architecture: `docs/architecture/chat-turn-loop.md`. Naming: `docs/NAMING.md`.
-
-
 
 Plan mode is structured planning. The agent confirms before destructive tool calls.

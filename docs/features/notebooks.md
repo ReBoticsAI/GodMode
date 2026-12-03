@@ -7,7 +7,7 @@ summary: "Personal research binders with grant-scoped sources, notes, and ground
 ---
 # Notebooks
 
-![notebooks in GodMode](/features/notebooks.png)
+![Notebooks screen in GodMode](/features/notebooks.png)
 
 Architecture: `docs/architecture/memory-rag.md`. Naming: `docs/NAMING.md`.
 

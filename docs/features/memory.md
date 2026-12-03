@@ -7,9 +7,7 @@ summary: "Semantic facts (global or chat-scoped); hybrid RAG when embeddings are
 ---
 # Memory
 
-![memory in GodMode](/features/memory.png)
-
-
+![Memory screen in GodMode](/features/memory.png)
 
 Architecture: `docs/architecture/memory-rag.md`, `docs/architecture/embeddings.md`. Naming: `docs/NAMING.md`.
 

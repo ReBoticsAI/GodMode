@@ -7,10 +7,9 @@ summary: "Calendar, Tasks, Vault, Notebooks, Canvas, and related personal surfac
 ---
 # Personal tools
 
-![personal-tools in GodMode](/features/personal-tools.png)
+![Personal tools screen in GodMode](/features/personal-tools.png)
 
 Architecture: `docs/architecture/directory-structure.md`, `docs/architecture/chat-first-shell.md`. Naming: `docs/NAMING.md`.
-
 
 Personal productivity is one plane for **you** and your twin (Directory → **<firstName>**).
 

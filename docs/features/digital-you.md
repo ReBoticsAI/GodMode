@@ -7,8 +7,7 @@ summary: "Your twin inside GodMode: shown as Digital <firstName>. Chat plus a Di
 ---
 # Digital You
 
-![digital-you in GodMode](/features/digital-you.png)
-
+![Digital You screen in GodMode](/features/digital-you.png)
 
 **Digital You** is your twin inside GodMode. In the Directory it appears under **<firstName>** as **Digital <firstName>** (for example Digital Alex), with a bot icon. That row opens chat with the persona agent (`user-{id}`).
 

@@ -7,8 +7,7 @@ summary: "File tree, git status and diff, terminal, and agent git tools on the c
 ---
 # Coding stage
 
-![coding-stage in GodMode](/features/coding-stage.png)
-
+![Coding stage screen in GodMode](/features/coding-stage.png)
 
 Architecture: `docs/architecture/coding-stage.md`. Naming: `docs/NAMING.md`.
 
