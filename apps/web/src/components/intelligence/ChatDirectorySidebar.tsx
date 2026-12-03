@@ -1258,7 +1258,7 @@ export function ChatDirectorySidebar({
   return (
     <aside
       className={cn(
-        "flex h-full min-h-0 w-72 shrink-0 flex-col border-r bg-sidebar",
+        "flex h-full min-h-0 w-72 shrink-0 flex-col border-r border-border/70 bg-sidebar/80",
         className
       )}
     >
