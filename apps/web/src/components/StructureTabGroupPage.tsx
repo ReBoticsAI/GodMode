@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useLocation } from "react-router-dom";
 import { Page, PageHeader } from "@/components/PageHeader";
+import { useOptionalShellPluginPage } from "@/components/chat-shell/shell-plugin-page-context";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { GROUP_TAB_DEFAULTS, type GroupTabDef } from "@/lib/group-tab-definitions";
 import { useStructure } from "@/lib/structure-context";
@@ -40,8 +41,24 @@ export function StructureTabGroupPage({
 }) {
   const { pathname } = useLocation();
   const { nodes } = useStructure();
+  const shellPluginPage = useOptionalShellPluginPage();
 
-  const node = useMemo(() => nodeForPath(nodes, pathname), [nodes, pathname]);
+  const node = useMemo(() => {
+    const flat = flattenNodes(nodes);
+    // Chat-shell mounts group pages off Structure routes; prefer the drawer node.
+    if (shellPluginPage?.nodeId) {
+      const byId = flat.find((n) => n.id === shellPluginPage.nodeId);
+      if (byId) return byId;
+    }
+    if (shellPluginPage?.path) {
+      const byShellPath = nodeForPath(nodes, shellPluginPage.path);
+      if (byShellPath) return byShellPath;
+    }
+    const byPath = nodeForPath(nodes, pathname);
+    if (byPath) return byPath;
+    // Last resort: unique group kind match (plugin-prefixed kinds).
+    return flat.find((n) => n.kind === groupKind) ?? null;
+  }, [groupKind, nodes, pathname, shellPluginPage]);
 
   const tabDefs: GroupTabDef[] = useMemo(() => {
     if (node?.tabs?.length) return node.tabs;

@@ -293,6 +293,36 @@ export function isPathUnderPluginNodes(
   return false;
 }
 
+/** Walk ancestors for the nearest durable agentId (plugin roots → child pages). */
+export function agentIdForStructureNode(
+  node: StructureNode,
+  flatNodes: StructureNode[]
+): string | null {
+  const own = node.agentId?.trim();
+  if (own) return own;
+  const byId = new Map(flatNodes.map((n) => [n.id, n]));
+  let current: StructureNode | undefined = node.parentId
+    ? byId.get(node.parentId)
+    : undefined;
+  while (current) {
+    const id = current.agentId?.trim();
+    if (id) return id;
+    current = current.parentId ? byId.get(current.parentId) : undefined;
+  }
+  return null;
+}
+
+/** True when the shell page drawer is showing a plugin-owned Structure page. */
+export function isPluginPageDrawerUnderOwners(
+  pageDrawer: { kind: string; nodeId?: string } | null | undefined,
+  ownedIds?: ReadonlySet<string>
+): boolean {
+  if (!ownedIds || ownedIds.size === 0) return false;
+  if (!pageDrawer || pageDrawer.kind !== "plugin-page") return false;
+  const nodeId = pageDrawer.nodeId?.trim();
+  return Boolean(nodeId && ownedIds.has(nodeId));
+}
+
 export function collectShellNodeAgentIds(
   nodes: StructureNode[],
   allowedIds?: ReadonlySet<string>
