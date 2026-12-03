@@ -147,6 +147,20 @@ if (!fs.existsSync(debtPath)) {
 
 const debtPaths = new Set(debtEntries.map((e) => normPath(e.path)));
 
+/**
+ * Local operator docs are gitignored and never ship in OSS core. The audit
+ * scans the working tree, so skip them explicitly instead of failing on a
+ * developer's private reference material.
+ */
+const PRIVATE_LOCAL_PATHS = ["docs/vision.md", "docs/users/", "docs/business/"];
+
+function isPrivateLocalPath(rel) {
+  const n = normPath(rel);
+  return PRIVATE_LOCAL_PATHS.some(
+    (p) => n === p.replace(/\/$/, "") || n.startsWith(p)
+  );
+}
+
 /** Content / symbol residue that must not appear outside debt (and self-scan). */
 const RESIDUE_PATTERNS = [
   { re: /SierraPb1/g, label: "SierraPb1" },
@@ -209,6 +223,7 @@ function isDebtPath(rel) {
 function scanResidue(rel) {
   const n = normPath(rel);
   if (SELF_SCAN_ALLOWLIST.has(n)) return;
+  if (isPrivateLocalPath(n)) return;
   // Do not fail the debt file for listing reasons; paths are validated separately.
   if (n === "scripts/oss-debt.json") return;
 
@@ -328,6 +343,7 @@ for (const rel of scanTextFiles("packages", [".ts", ".tsx", ".md"])) {
 }
 
 for (const rel of scanTextFiles("docs", [".md"])) {
+  if (isPrivateLocalPath(rel)) continue;
   const text = read(rel);
   if (PII_NAMES.test(text)) errors.push(`${rel}: operator personal name reference`);
   if (DANE_PATH.test(text)) errors.push(`${rel}: Windows user path reference`);
