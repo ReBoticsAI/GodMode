@@ -41,6 +41,7 @@ import { useIntelligence } from "@/lib/intelligence-context";
 import { displayNameForAgent } from "@/lib/focus-chrome";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { BenchmarksTuffuiPreview } from "./BenchmarksTuffuiPreview";
 import {
   Card,
   CardContent,
@@ -285,6 +286,7 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
   const [loading, setLoading] = useState(true);
   const [bench, setBench] = useState<AdminAutoRouterBenchSnapshot | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tuffuiPreview, setTuffuiPreview] = useState(false);
   const [acceptProbing, setAcceptProbing] = useState(false);
   const [activeSuiteId, setActiveSuiteId] = useState<string | null>(null);
   const [slots, setSlots] = useState<RunSlot[]>([]);
@@ -1132,6 +1134,12 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
         ? "Zero-cost chat/tool catalog rows with your Vault keys"
         : "Zero-cost chat/tool catalog rows with Admin keys";
 
+  const enterTuffuiPreview = () => setTuffuiPreview(true);
+  const exitTuffuiPreview = () => setTuffuiPreview(false);
+  if (tuffuiPreview) {
+    return <BenchmarksTuffuiPreview onExit={exitTuffuiPreview} />;
+  }
+
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden">
       <ScrollArea className="min-h-0 flex-1">
@@ -1142,6 +1150,14 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
                 <div className="flex items-center gap-2">
                   <FlaskConicalIcon className="size-4 text-primary" />
                   <h2 className="text-sm font-medium">{planeTitle}</h2>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="h-6 px-2 text-[11px]"
+                    onClick={enterTuffuiPreview}
+                  >
+                    TUFFUI preview
+                  </Button>
                 </div>
                 <p className="max-w-xl text-xs text-muted-foreground">
                   {planeBlurb}

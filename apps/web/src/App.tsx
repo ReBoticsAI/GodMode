@@ -40,6 +40,7 @@ import Notifications from "./pages/Notifications";
 import Wiki from "./pages/Wiki";
 import WikiPage from "./pages/WikiPage";
 import Notebooks from "./pages/Notebooks";
+import { ComponentComparisonGallery } from "@/components/intelligence/ComponentComparisonGallery";
 import CodingWorkspacePage from "./pages/coding/CodingWorkspacePage";
 import BrowserStagePage from "./pages/browser/BrowserStagePage";
 import ReleaseSubmissionsPage from "./pages/ReleaseSubmissionsPage";
@@ -381,6 +382,10 @@ function AppRoutes({
       {/* /settings/ai retired — AI config now lives in the Intelligence chat panel. */}
       <Route path={AI_SETTINGS_PATH} element={<Navigate to={fallback} replace />} />
       <Route path={HOME_PATH} element={<Home />} />
+      <Route
+        path="/component-gallery"
+        element={<ComponentComparisonGallery />}
+      />
       <Route path={AGENTS_PATH} element={<AgentsPage />} />
       <Route path={BANK_PATH} element={<Bank />} />
       <Route path={HOLDINGS_PATH} element={<Navigate to={BANK_PATH} replace />} />
