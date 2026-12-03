@@ -23,7 +23,7 @@ import {
   migrateCanvasWriteKindV51,
   migrateChatFirstShellTreeV48,
   migrateMarketplaceCategory,
-  migrateNotebooksDirectoryV54,
+  migrateNotebooksDirectoryV55,
   migrateOwnerBasedShellTreeV50,
   migrateShellResourceCategories,
   migrateShellResourceSurfaces,
@@ -1420,8 +1420,9 @@ export const TENANT_BOOT_MIGRATIONS = [
     up: migrateScrubPluginContributionCrossClaims,
   },
   // v53 is registered via registerStructurePluginIdMigration() (structure_plugin_id_v1).
+  // v54 is reserved for Train Local `ai_research_runs_v1` (do not reuse).
   {
-    version: 54,
+    version: 55,
     name: "notebook_workspace_schema_v1",
     up: migrateNotebooksWorkspaceAndDirectory,
   },
@@ -1429,7 +1430,7 @@ export const TENANT_BOOT_MIGRATIONS = [
 
 function migrateNotebooksWorkspaceAndDirectory(db: Database.Database): void {
   migrateNotebookWorkspaceSchema(db);
-  migrateNotebooksDirectoryV54(db);
+  migrateNotebooksDirectoryV55(db);
 }
 
 function migrateAiChatsTurnStateSchema(db: Database.Database): void {

@@ -1280,9 +1280,9 @@ export function migrateCanvasWriteKindV51(db: AppDatabase): void {
 
 /**
  * Personal Directory Notebooks peer of Vault / Canvas. Idempotent upsert for
- * already-seeded trees (v54).
+ * already-seeded trees (v55).
  */
-export function migrateNotebooksDirectoryV54(db: AppDatabase): void {
+export function migrateNotebooksDirectoryV55(db: AppDatabase): void {
   seedShellResources(db);
   upsertNode(db, {
     id: "you-notebooks",

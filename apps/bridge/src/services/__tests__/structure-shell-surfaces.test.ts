@@ -118,7 +118,7 @@ describe("chat-first shell resource tree (#875)", () => {
     expect(canvas.parent_id).toBe("you");
     expect(canvas.sort_order).toBe(6);
 
-    expect(migrationName(db, 54)).toBe("notebook_workspace_schema_v1");
+    expect(migrationName(db, 55)).toBe("notebook_workspace_schema_v1");
     expect(
       (
         db

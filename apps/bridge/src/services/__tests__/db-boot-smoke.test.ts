@@ -19,7 +19,7 @@ assert.equal(
 );
 assert.equal(
   (
-    firstVersions.find((row) => row.version === 54) as
+    firstVersions.find((row) => row.version === 55) as
       | { name: string }
       | undefined
   )?.name,
@@ -34,14 +34,14 @@ assert.equal(
       .get()
   ),
   true,
-  "notebooks table must exist after v54"
+  "notebooks table must exist after v55"
 );
 assert.equal(
   (
     db.prepare("PRAGMA table_info(ai_chats)").all() as Array<{ name: string }>
   ).some((col) => col.name === "notebook_id"),
   true,
-  "ai_chats.notebook_id must exist after v54"
+  "ai_chats.notebook_id must exist after v55"
 );
 const bootVersions = new Set(
   TENANT_BOOT_MIGRATIONS.map(({ version }) => version)

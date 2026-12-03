@@ -25,7 +25,7 @@ describe("notebook workspace Phase 1", () => {
       (
         db
           .prepare(
-            `SELECT name FROM schema_version WHERE version=54`
+            `SELECT name FROM schema_version WHERE version=55`
           )
           .get() as { name: string }
       ).name

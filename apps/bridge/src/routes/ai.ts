@@ -2176,7 +2176,7 @@ export function createAiRouter(
                 )
                 .run(notebookId, activeChatId);
             } catch {
-              /* notebook_id column added in v54; ignore on older in-memory fixtures */
+              /* notebook_id column added in v55; ignore on older in-memory fixtures */
             }
           } catch (bindErr) {
             console.warn("[ai/chat] notebook bind failed", bindErr);
