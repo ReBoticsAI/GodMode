@@ -44,6 +44,7 @@ const BUILTIN_IDS = [
   "dogfood-browser-light",
   "dogfood-coding-read",
   "dogfood-vault-secure",
+  "dogfood-visitor-guide",
 ] as const;
 
 export type MissionAgentOpts = {

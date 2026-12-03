@@ -100,11 +100,24 @@ import {
 } from "../services/ai-workflows.js";
 import type { AiQueueWorker } from "../services/ai-queue-worker.js";
 import { AUTONOMOUS_RUNNER_ID } from "../services/ai-queue-worker.js";
-import type { AiTrainingManager } from "../services/ai-training-manager.js";
+import {
+  getAiTrainingManager,
+  type AiTrainingManager,
+} from "../services/ai-training-manager.js";
+import {
+  getResearchRun,
+  listResearchRuns,
+} from "../services/ai-research-runs.js";
 import type { EmbeddingManager } from "../services/embeddings/embedding-manager.js";
 import type { ReflectionService } from "../services/reflection-service.js";
 import type { MemoryMaintenanceService } from "../services/memory-maintenance.js";
 import { getHybridWikiText } from "../services/wiki-rag.js";
+import {
+  bindNotebookChatSession,
+  getNotebook,
+  getNotebookWikiOverride,
+  updateNotebook,
+} from "../services/notebook-service.js";
 import {
   getReflectionConfig,
   patchReflectionConfig,
@@ -229,7 +242,17 @@ import {
   resolveProfileForAgent,
 } from "../services/model-profiles/index.js";
 import { getToolSchemasForLlm } from "../services/ai-tools-registry.js";
-import { filterSchemasForSignupGuide } from "../services/guide-ui-tools.js";
+import {
+  filterSchemasForSignupGuide,
+  resolveGuideChoice,
+  resolvePublicResource,
+} from "../services/guide-ui-tools.js";
+import {
+  inferVisitorGuideIntent,
+  listVisitorGuideAttempts,
+  recordVisitorGuideAttempt,
+  visitorIntentHarnessHint,
+} from "../services/visitor-guide-attempts.js";
 import {
   filterSchemasOutsideSignupGuide,
   resolveSupportIntakeGuide,
@@ -1875,6 +1898,7 @@ export function createAiRouter(
       forceHarnessProfileId: rawForceHarnessProfileId,
       forceSystemDelta: rawForceSystemDelta,
       benchRunId: rawBenchRunId,
+      notebookId: rawNotebookId,
     } = body as {
       chatId?: string;
       message: string;
@@ -1897,7 +1921,12 @@ export function createAiRouter(
       forceHarnessProfileId?: string;
       forceSystemDelta?: string;
       benchRunId?: string;
+      notebookId?: string;
     };
+    const notebookId =
+      typeof rawNotebookId === "string" && rawNotebookId.trim()
+        ? rawNotebookId.trim()
+        : undefined;
 
     const forceRosterId =
       typeof rawForceRosterId === "string" && rawForceRosterId.trim()
@@ -1906,7 +1935,9 @@ export function createAiRouter(
     const forceToolSet =
       typeof rawForceToolSet === "string" && rawForceToolSet.trim()
         ? rawForceToolSet.trim()
-        : undefined;
+        : notebookId
+          ? "notebook"
+          : undefined;
     const forceInferencePlane =
       rawForceInferencePlane === "user" ? "user" : "platform";
     const forceAutoRoute = rawForceAutoRoute === true;
@@ -2145,6 +2176,23 @@ export function createAiRouter(
           ).id;
         }
 
+        if (notebookId && auth.tenantId) {
+          try {
+            getNotebook(workDb, notebookId, {
+              tenantId: auth.tenantId,
+              userId: auth.user.id,
+            });
+            updateNotebook(workDb, notebookId, {
+              tenantId: auth.tenantId,
+              userId: auth.user.id,
+              chatSessionId: activeChatId,
+            });
+            bindNotebookChatSession(workDb, notebookId, activeChatId);
+          } catch (bindErr) {
+            console.warn("[ai/chat] notebook bind failed", bindErr);
+          }
+        }
+
         userMsgId = createRecord(
           workDb,
           "ChatMessage",
@@ -2219,6 +2267,7 @@ export function createAiRouter(
         forceHarnessProfileId: effectiveForceHarnessProfileId,
         forceSystemDelta,
         benchRunId,
+        notebookId,
       },
     };
 
@@ -2258,7 +2307,11 @@ export function createAiRouter(
       forceHarnessProfileId,
       forceSystemDelta,
       benchRunId,
+      notebookId,
     } = prepared;
+
+    /** Latency baseline for visitor guide telemetry (RSI capture). */
+    const visitorTurnStartedAt = Date.now();
 
     const workTenantId = work.tenantId;
     const engineTenantId = scope.tenantId;
@@ -2425,18 +2478,25 @@ export function createAiRouter(
           ? false
           : false;
       const userMessageText = typeof message === "string" ? message : "";
+      // The visitor welcome guide must keep tool access even when the text is
+      // not obviously tool-ish; otherwise Auto hides play_graph_tour.
+      const visitorGuideTurn =
+        agent.id === "intelligence" &&
+        (auth.user.temporary === true ||
+          !userHasInferenceSupply(auth.user.id));
       // Chat-first defaults chatMode to agent; do not treat that as tool intent.
       // Message text (and planLlmKnobs) decide toolPolicy none/light/full.
       const route = await resolveAutoRoute({
         userMessage: userMessageText,
         chatMode,
-        hasTools: isToolishUserText(userMessageText),
+        hasTools: isToolishUserText(userMessageText) || visitorGuideTurn,
         hasImages,
         historyChars,
         preference: "auto",
         userId: auth.user.id,
         plane: autoPlane,
         agentId: agent.id,
+        freeOnly: auth.user.temporary === true,
       });
       if (!route) {
         send("error", {
@@ -2497,6 +2557,7 @@ export function createAiRouter(
           ...(agent.config ?? {}),
           provider: "openai_compatible",
           model: route.modelId,
+          ...(auth.user.temporary ? { visitorReadOnly: true } : {}),
           transport: route.transport,
           baseUrl: route.baseUrl,
           apiKeyRef: route.apiKeyRef,
@@ -2597,9 +2658,14 @@ export function createAiRouter(
       : null;
     // Platform Admin: unlimited GodMode Inference (Admin supply keys, no grant).
     const adminUnlimitedInference = Boolean(auth.user.isAdmin);
+    const freeAutoRoute =
+      autoRoute != null &&
+      Number(autoRoute.costPer1kIn) === 0 &&
+      Number(autoRoute.costPer1kOut) === 0;
     if (
       usingManagedSupply &&
       !adminUnlimitedInference &&
+      !freeAutoRoute &&
       !isGrantSpendable(activeInferenceGrant)
     ) {
       send("error", {
@@ -2640,9 +2706,22 @@ export function createAiRouter(
     // on first-key / Inference fill guidance (platform supply may power turns).
     const firstKeyGuideActive =
       agent.id === "intelligence" &&
-      !userHasInferenceSupply(auth.user.id) &&
+      (auth.user.temporary === true ||
+        !userHasInferenceSupply(auth.user.id)) &&
       !supportBypassSignupGuide;
     const signupGuideActive = trialSignupGuideActive || firstKeyGuideActive;
+    // Welcome-guide turns should spend tokens on the answer and tool calls, not
+    // a long private reasoning trace that can exhaust a small free-model budget.
+    if (signupGuideActive) {
+      runAgent = {
+        ...runAgent,
+        thinking: { ...runAgent.thinking, enableThinking: false },
+        sampling: {
+          ...runAgent.sampling,
+          maxTokens: Math.max(runAgent.sampling.maxTokens, 1024),
+        },
+      };
+    }
     // Semantic (RAG) memory READS come from the engine DB (the agent owner's
     // accumulated knowledge powers the engine). Falls back to recency inside the
     // helper when the embedder is down, so chat never blocks on embeddings.
@@ -2679,21 +2758,34 @@ export function createAiRouter(
       ];
       const wikiTenantId =
         auth.tenantId ?? wikiTenantIds[0] ?? scope.tenantId ?? null;
-      wikiOverride = wikiTenantId
-        ? await getHybridWikiText(
-            getTenantDb(wikiTenantId),
-            embeddings?.isEmbedderReady()
-              ? embeddings.getEmbeddingClient()
-              : undefined,
-            message?.trim() ?? "",
-            {
-              tenantIds: wikiTenantIds.length
-                ? wikiTenantIds
-                : [wikiTenantId],
-              topK: config.embeddings.wikiRagTopK,
-            }
-          )
-        : "";
+      if (notebookId && wikiTenantId) {
+        // Hard filter: notebook sessions only inject granted wiki sources.
+        // Global memory and hybrid wiki are skipped to prevent grant leakage.
+        memoryOverride = "";
+        capabilitiesOverride = undefined;
+        wikiOverride = getNotebookWikiOverride(
+          getTenantDb(wikiTenantId),
+          notebookId,
+          message?.trim() ?? "",
+          { topK: config.embeddings.wikiRagTopK }
+        );
+      } else {
+        wikiOverride = wikiTenantId
+          ? await getHybridWikiText(
+              getTenantDb(wikiTenantId),
+              embeddings?.isEmbedderReady()
+                ? embeddings.getEmbeddingClient()
+                : undefined,
+              message?.trim() ?? "",
+              {
+                tenantIds: wikiTenantIds.length
+                  ? wikiTenantIds
+                  : [wikiTenantId],
+                topK: config.embeddings.wikiRagTopK,
+              }
+            )
+          : "";
+      }
     } catch (prepErr) {
       const prepMessage =
         prepErr instanceof Error ? prepErr.message : String(prepErr);
@@ -2768,18 +2860,16 @@ export function createAiRouter(
       // Passenger still injects so the Agent knows to drive the shell.
       harnessDelta: (() => {
         const parts: string[] = [];
-        if (!compactAuto) {
-          if (signupGuideActive) {
-            parts.push(
-              harnessProfile.harnessDelta,
-              firstKeyGuideActive
-                ? FIRST_KEY_GUIDE_HARNESS_DELTA
-                : SIGNUP_GUIDE_HARNESS_DELTA,
-              signupGuideVisualChatDelta(platformContext?.visualChat !== false)
-            );
-          } else if (harnessProfile.harnessDelta) {
-            parts.push(harnessProfile.harnessDelta);
-          }
+        if (signupGuideActive) {
+          parts.push(
+            harnessProfile.harnessDelta,
+            firstKeyGuideActive
+              ? FIRST_KEY_GUIDE_HARNESS_DELTA
+              : SIGNUP_GUIDE_HARNESS_DELTA,
+            signupGuideVisualChatDelta(platformContext?.visualChat !== false)
+          );
+        } else if (!compactAuto && harnessProfile.harnessDelta) {
+          parts.push(harnessProfile.harnessDelta);
         }
         if (passengerMode) parts.push(getPassengerModeHarnessBlock());
         return parts.length > 0 ? parts.filter(Boolean).join("\n\n") : undefined;
@@ -2789,9 +2879,19 @@ export function createAiRouter(
       activeWorkCardId,
       { skipped: activeWorkSkipped }
     )}`;
+    // Put the inferred visitor intent at the very end so small guide models
+    // still see the required page tool call after the long harness prompt.
+    const visitorIntent = signupGuideActive
+      ? inferVisitorGuideIntent(message ?? "")
+      : null;
+    const visitorIntentHint = visitorIntent
+      ? visitorIntentHarnessHint(message ?? "")
+      : "";
     const systemPrompt = forceSystemDelta
       ? `${systemPromptBase}\n\n# Bench scaffold\n${forceSystemDelta}`
-      : systemPromptBase;
+      : visitorIntentHint
+        ? `${systemPromptBase}\n\n${visitorIntentHint}`
+        : systemPromptBase;
 
     const historyAgentMessages = historyToAgentMessages(history, {
       stripThinking: harnessProfile.stripThinkingFromHistory,
@@ -3108,9 +3208,13 @@ export function createAiRouter(
         // Ceiling = agent-visible schemas (profile + signup). Pack is the start set.
         const ceilingSchemas = guideSchemas;
         const ceilingNames = ceilingSchemas.map((s) => s.function.name);
-        const initialPack = autoRoute
-          ? initialAdvertisedToolNames(toolSet)
-          : null;
+        // Signup-guide turns must expose the guide tools regardless of the Auto
+        // pack, otherwise a compact/free-model route hides play_graph_tour.
+        const guidePackBypass = signupGuideActive;
+        const initialPack =
+          autoRoute && !guidePackBypass
+            ? initialAdvertisedToolNames(toolSet)
+            : null;
         let expandedNameSet = new Set(
           initialPack == null
             ? ceilingNames
@@ -3121,9 +3225,10 @@ export function createAiRouter(
               )
         );
         let expansionsUsed = 0;
-        let toolSchemas = autoRoute
-          ? ceilingSchemas.filter((s) => expandedNameSet.has(s.function.name))
-          : guideSchemas;
+        let toolSchemas =
+          autoRoute && !guidePackBypass
+            ? ceilingSchemas.filter((s) => expandedNameSet.has(s.function.name))
+            : guideSchemas;
         if (
           autoRoute &&
           !intelligenceOnly &&
@@ -3213,9 +3318,11 @@ export function createAiRouter(
           toolSchemas = guided.filter((s) => expandedNameSet.has(s.function.name));
           return toolSchemas;
         };
-        const thinkingFromAuto = autoRoute
-          ? autoRoute.enableThinking
-          : harnessProfile.enableThinkingDefault;
+        const thinkingFromAuto = signupGuideActive
+          ? false
+          : autoRoute
+            ? autoRoute.enableThinking
+            : harnessProfile.enableThinkingDefault;
         const answer = await backend.run({
           agent: runAgent,
           messages: agentMessages,
@@ -3226,6 +3333,10 @@ export function createAiRouter(
             ? expandAdvertisedTools
             : undefined,
           toolExpandCeilingNames: autoRoute ? ceilingNames : undefined,
+          forceFirstTool:
+            signupGuideActive && visitorIntent && autoRoute?.provider !== "local"
+              ? "open_public_resource"
+              : undefined,
           toolMode:
             harnessProfile.toolMode === "grammar" ? "grammar" : "native",
           samplingOverlay: {
@@ -3266,6 +3377,7 @@ export function createAiRouter(
                 : undefined;
             },
             chatId: activeChatId,
+            notebookId,
             bridgePort,
             llm,
             queue,
@@ -3278,6 +3390,7 @@ export function createAiRouter(
             activeTaskCardId: activeWorkCardId ?? undefined,
             userId: auth.user.id,
             isAdmin: Boolean(auth.user.isAdmin),
+            temporary: auth.user.temporary === true,
             tenantId: workTenantId,
             sessionAutonomy,
             turnImages: images,
@@ -3494,6 +3607,56 @@ export function createAiRouter(
           p.endedAt = 0;
         }
       }
+
+      // Visitor guide telemetry: capture inferred-intent attempts before any
+      // fallback so RSI learns from the model's real miss.
+      if (auth.user.temporary) {
+        try {
+          recordVisitorGuideAttempt(workDb, {
+            chatId: activeChatId,
+            message,
+            model: autoRoute?.modelId ?? String(runAgent.config?.model ?? ""),
+            provider: autoRoute?.provider ?? runAgent.backend,
+            parts,
+            assistantText: answer || fullContent,
+            latencyMs: Date.now() - visitorTurnStartedAt,
+          });
+        } catch {
+          /* telemetry is best-effort */
+        }
+      }
+
+      // Weak free models sometimes answer a product question without opening
+      // the page they inferred. Keep the visitor UX correct without hiding the
+      // miss: the attempt above already recorded it for RSI.
+      if (
+        signupGuideActive &&
+        visitorIntent &&
+        !parts.some((p) => p.kind === "tool" && p.name === "open_public_resource")
+      ) {
+        const resolved = resolvePublicResource(visitorIntent.resourceId);
+        if (resolved.ok) {
+          send("tool_result", {
+            toolCallId: "guide-intent-open",
+            name: "open_public_resource",
+            result: resolved,
+            isError: false,
+          });
+        }
+      }
+      if (
+        signupGuideActive &&
+        visitorIntent &&
+        !parts.some((p) => p.kind === "tool" && p.name === "ask_guide_choice")
+      ) {
+        send("tool_result", {
+          toolCallId: "guide-intent-choice",
+          name: "ask_guide_choice",
+          result: resolveGuideChoice(),
+          isError: false,
+        });
+      }
+
       const assistantMsgId = createRecord(
         workDb,
         "ChatMessage",
@@ -3543,6 +3706,21 @@ export function createAiRouter(
       }
     } catch (err) {
       const aborted = (err as Error).name === "AbortError";
+      if (auth.user.temporary && !aborted) {
+        try {
+          recordVisitorGuideAttempt(workDb, {
+            chatId: activeChatId,
+            message,
+            model: String(agent.config?.model ?? ""),
+            provider: agent.backend,
+            parts: [],
+            latencyMs: Date.now() - visitorTurnStartedAt,
+            error: err instanceof Error ? err.message : String(err),
+          });
+        } catch {
+          /* telemetry is best-effort */
+        }
+      }
       const keepRunning = shouldKeepInterruptedTurnRunning({
         aborted,
         transportClosed: transport.isClosed(),
@@ -3612,7 +3790,11 @@ export function createAiRouter(
       return;
     }
     const auth: import("../services/ai-chat-turn.js").AiChatAuthContext = {
-      user: { id: req.user.id, isAdmin: Boolean(req.user.isAdmin) },
+      user: {
+        id: req.user.id,
+        isAdmin: Boolean(req.user.isAdmin),
+        temporary: Boolean(req.user.temporary),
+      },
       tenantId: req.tenantId,
       tenantRole: req.tenantRole ?? "editor",
       tenantDb: tdb(req),
@@ -3682,6 +3864,40 @@ export function createAiRouter(
   router.get("/adapters", (req, res) => {
     const rows = tdb(req).prepare(`SELECT * FROM ai_adapters ORDER BY name ASC`).all();
     res.json({ adapters: rows });
+  });
+
+  router.get("/visitor-guide-attempts", async (req, res) => {
+    if (req.user?.temporary) {
+      res.status(403).json({ error: "Not available in visitor mode" });
+      return;
+    }
+    const outcomeRaw = String(req.query.outcome ?? "").trim();
+    const allowed = [
+      "guided",
+      "partial",
+      "missed",
+      "wrong_page",
+      "failed",
+      "no_intent",
+      "miss",
+    ];
+    const outcome = allowed.includes(outcomeRaw)
+      ? (outcomeRaw as
+          | "guided"
+          | "partial"
+          | "missed"
+          | "wrong_page"
+          | "failed"
+          | "no_intent"
+          | "miss")
+      : undefined;
+    const limit = Number(req.query.limit ?? 50);
+    res.json({
+      attempts: listVisitorGuideAttempts(tdb(req), {
+        limit: Number.isFinite(limit) ? limit : 50,
+        outcome,
+      }),
+    });
   });
 
   router.get("/queue", (req, res) => {
@@ -3820,7 +4036,11 @@ export function createAiRouter(
   });
 
   router.get("/training/jobs", (req, res) => {
-    res.json({ jobs: training.listJobs() });
+    res.json({ jobs: getAiTrainingManager(tdb(req)).listJobs() });
+  });
+
+  router.get("/training/backends", (_req, res) => {
+    res.json({ backends: training.listBackends() });
   });
 
   router.get("/training/config", (req, res) => {
@@ -3828,16 +4048,32 @@ export function createAiRouter(
       trainBaseModel: config.ai.trainBaseModel,
       llamaCppDir: config.ai.llamaCppDir,
       adaptersDir: config.ai.adaptersDir,
+      backends: training.listBackends(),
+      studioPluginId: "godmode-plugin-train",
     });
   });
 
   router.get("/training/jobs/:id", (req, res) => {
-    const job = training.getJob(req.params.id);
+    const job = getAiTrainingManager(tdb(req)).getJob(req.params.id);
     if (!job) {
       res.status(404).json({ error: "Not found" });
       return;
     }
     res.json(job);
+  });
+
+  /** Autoresearch ResearchRun reads (mutations go through ResearchRun ObjectType actions). */
+  router.get("/research-runs", (req, res) => {
+    res.json({ runs: listResearchRuns(tdb(req)) });
+  });
+
+  router.get("/research-runs/:id", (req, res) => {
+    const run = getResearchRun(tdb(req), req.params.id);
+    if (!run) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    res.json(run);
   });
 
   router.get("/datasets", (req, res) => {

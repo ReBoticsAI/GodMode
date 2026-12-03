@@ -320,6 +320,26 @@ export function dogfoodBuiltinContract(
         },
         defaults: { experiment: "fresh", maxCandidates: 4 },
       };
+    case "dogfood-visitor-guide":
+      return {
+        skillId: "guide.intent",
+        label: "Visitor guide intent (Intelligence)",
+        // No page name and no "open" verb: the model must infer both pages.
+        userMessage:
+          "How much does GodMode cost, and can I sell what I build? Answer briefly.",
+        toolSet: "full",
+        autoAcceptTools: true,
+        invariants: [{ kind: "no_turn_error" }],
+        outcomes: [
+          { kind: "require_tools", anyOf: ["open_public_resource"] },
+          { kind: "require_tools", anyOf: ["ask_guide_choice"] },
+        ],
+        path: {
+          strictPath: true,
+          requireTools: ["open_public_resource", "ask_guide_choice"],
+        },
+        defaults: { experiment: "fresh", maxCandidates: 12 },
+      };
     default:
       return null;
   }

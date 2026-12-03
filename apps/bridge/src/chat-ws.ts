@@ -64,6 +64,7 @@ function resolveChatAuth(
 
   let userId = meta.userId;
   let isAdmin = false;
+  let temporary = false;
 
   if (sessionId) {
     const resolved = resolveSession(core, sessionId);
@@ -77,6 +78,7 @@ function resolveChatAuth(
       });
       userId = authUser.id;
       isAdmin = authUser.isAdmin;
+      temporary = Boolean(authUser.temporary);
     }
   }
 
@@ -96,7 +98,7 @@ function resolveChatAuth(
   }
 
   return {
-    user: { id: userId, isAdmin },
+    user: { id: userId, isAdmin, temporary },
     tenantId,
     tenantRole: membership.role,
     tenantDb: getTenantDb(tenantId),

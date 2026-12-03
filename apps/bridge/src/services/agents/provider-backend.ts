@@ -818,6 +818,8 @@ export class ProviderBackend implements AgentBackend {
             extras,
             tools,
             includeTools,
+            forceToolName:
+              i === 0 && req.forceFirstTool ? req.forceFirstTool : undefined,
           });
           const streamed = body.stream === true;
           // OpenCode Go / Console / Zen: stable session for routing + cache

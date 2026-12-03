@@ -101,13 +101,33 @@ describe("chat-first shell resource tree (#875)", () => {
       .prepare(`SELECT parent_id, sort_order FROM structure_nodes WHERE id='platform-wiki'`)
       .get() as { parent_id: string; sort_order: number };
     expect(wiki.parent_id).toBe("platform");
-    expect(wiki.sort_order).toBe(1);
+    expect(wiki.sort_order).toBe(2);
+
+    const notebooks = db
+      .prepare(
+        `SELECT parent_id, kind, sort_order FROM structure_nodes WHERE id='you-notebooks'`
+      )
+      .get() as { parent_id: string; kind: string; sort_order: number };
+    expect(notebooks.parent_id).toBe("platform");
+    expect(notebooks.kind).toBe("notebooks");
+    expect(notebooks.sort_order).toBe(1);
 
     const canvas = db
       .prepare(`SELECT parent_id, sort_order FROM structure_nodes WHERE id='you-canvas'`)
       .get() as { parent_id: string; sort_order: number };
     expect(canvas.parent_id).toBe("you");
     expect(canvas.sort_order).toBe(5);
+
+    expect(migrationName(db, 55)).toBe("notebook_workspace_schema_v1");
+    expect(
+      (
+        db
+          .prepare(
+            `SELECT name FROM sqlite_master WHERE type='table' AND name='notebooks'`
+          )
+          .get() as { name: string } | undefined
+      )?.name
+    ).toBe("notebooks");
 
     const retired = db
       .prepare(
@@ -418,6 +438,73 @@ describe("chat-first shell resource tree (#875)", () => {
         (c) =>
           c.pluginId === "polymarket" &&
           c.objectId === "trading-polymarket-trading-plan" &&
+          c.role === "owner"
+      )
+    ).toBe(true);
+  });
+
+  it("sync under shared trading scope does not cross-claim sibling plugin leaves", () => {
+    const db = new Database(":memory:");
+    migrateTenantDb(db);
+
+    const insertNode = (
+      id: string,
+      parentId: string | null,
+      agentId: string | null
+    ) =>
+      db
+        .prepare(
+          `INSERT INTO structure_nodes
+             (id, parent_id, label, icon, segment, kind, agent_id, owner_kind, owner_id, built_in, sort_order)
+           VALUES (?, ?, ?, 'folder', ?, 'placeholder', ?, 'person', 'self', 0, 0)`
+        )
+        .run(id, parentId, id, id, agentId);
+
+    insertNode("trading", "you", null);
+    insertNode("trading-sierra", "trading", "sierra-chart");
+    insertNode("trading-sierra-trading-plan", "trading-sierra", null);
+    insertNode("trading-polymarket", "trading", "polymarket");
+    insertNode("trading-polymarket-trading-plan", "trading-polymarket", null);
+
+    syncPluginStructureContributions(db, "polymarket", ["trading"]);
+    syncPluginStructureContributions(db, "sierra-chart", ["trading"]);
+
+    const contributions = listPluginContributions(db);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "polymarket" &&
+          c.objectId === "trading-sierra-trading-plan"
+      )
+    ).toBe(false);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "sierra-chart" &&
+          c.objectId === "trading-polymarket-trading-plan"
+      )
+    ).toBe(false);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "polymarket" &&
+          c.objectId === "trading" &&
+          c.role === "shared"
+      )
+    ).toBe(true);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "polymarket" &&
+          c.objectId === "trading-polymarket-trading-plan" &&
+          c.role === "owner"
+      )
+    ).toBe(true);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "sierra-chart" &&
+          c.objectId === "trading-sierra-trading-plan" &&
           c.role === "owner"
       )
     ).toBe(true);

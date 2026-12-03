@@ -62,6 +62,18 @@ assert.equal(body.temperature, 1);
 assert.equal(body.top_p, 0.95);
 assert.equal(body.tool_choice, "auto");
 
+const forced = buildProviderChatBody({
+  messages: [{ role: "user", content: "hello" }],
+  temperature: 1,
+  tools,
+  includeTools: true,
+  forceToolName: "open_public_resource",
+});
+assert.deepEqual(forced.tool_choice, {
+  type: "function",
+  function: { name: "open_public_resource" },
+});
+
 const messages = body.messages as Array<Record<string, unknown>>;
 assert.equal(
   messages[0].reasoning_content,

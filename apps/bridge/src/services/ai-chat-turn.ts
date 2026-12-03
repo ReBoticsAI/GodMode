@@ -66,10 +66,12 @@ export type AiChatTurnBody = {
   forceSystemDelta?: string;
   /** Correlation id for bench logs (optional). */
   benchRunId?: string;
+  /** Directory Notebook id for grant-scoped chat. */
+  notebookId?: string;
 };
 
 export type AiChatAuthContext = {
-  user: { id: string; isAdmin: boolean };
+  user: { id: string; isAdmin: boolean; temporary?: boolean };
   tenantId: string;
   tenantRole: string;
   tenantDb: AppDatabase;
@@ -121,6 +123,7 @@ export type PreparedAiChatTurn = {
   forceHarnessProfileId?: string;
   forceSystemDelta?: string;
   benchRunId?: string;
+  notebookId?: string;
 };
 
 export type PrepareAiChatTurnResult =

@@ -67,6 +67,24 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     },
   },
   {
+    name: "open_public_resource",
+    description:
+      "Open a public GodMode page in the right sidebar while you explain it. Use site:overview, site:features, site:marketplace, site:pricing, site:downloads, site:security, or site:contact. Use this for visitor questions about what GodMode does, Marketplace, pricing, downloads, security, or the product story. Do not only name the page in prose.",
+    mode: "auto",
+    category: "guide",
+    parameters: {
+      type: "object",
+      properties: {
+        resourceId: {
+          type: "string",
+          description:
+            "Public resource id: site:overview, site:features, site:marketplace, site:pricing, site:downloads, site:security, or site:contact.",
+        },
+      },
+      required: ["resourceId"],
+    },
+  },
+  {
     name: "play_graph_tour",
     description:
       "Walk the connection from You to each area. Pass 4 to 6 stops. Each stop is a node alias (you, hub, intelligence, platform_vault, personal_vault, bank, wiki, workspaces, marketplace) and one sentence in say. For 10 seconds the Graph zooms out beside the chat and highlights the path from You to that node, then moves to the next. For Earn, include marketplace and say they can keep the instance local with a GodMode Seller account. Use this instead of focus_graph_node when explaining an interest. Do not also write the tour in the message.",
@@ -2384,6 +2402,85 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
         id: { type: "string" },
         slug: { type: "string" },
       },
+    },
+  },
+  // --- Notebook (grant-scoped research session) ---
+  {
+    name: "list_notebook_sources",
+    description:
+      "List sources granted to the active notebook. Only these sources may be read or cited.",
+    mode: "auto",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "read_granted_source",
+    description:
+      "Read one granted notebook source (wiki page text, or vault item metadata). Ungranted sources are rejected.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        sourceKind: {
+          type: "string",
+          enum: ["wiki_page", "vault_secret", "record", "plugin"],
+        },
+        sourceId: { type: "string" },
+      },
+      required: ["sourceKind", "sourceId"],
+    },
+  },
+  {
+    name: "search_notebook",
+    description:
+      "Search granted notebook wiki sources only. Does not search the global wiki.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        q: { type: "string", description: "Search query" },
+      },
+      required: ["q"],
+    },
+  },
+  {
+    name: "cite_sources",
+    description:
+      "Return citation objects for granted sources used in the answer. Pass source ids that were granted.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        citations: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              sourceKind: {
+                type: "string",
+                enum: ["wiki_page", "vault_secret", "record", "plugin"],
+              },
+              sourceId: { type: "string" },
+              quote: { type: "string" },
+            },
+            required: ["sourceKind", "sourceId"],
+          },
+        },
+      },
+      required: ["citations"],
+    },
+  },
+  {
+    name: "write_notebook_note",
+    description: "Create a notebook-local note (not a Wiki page).",
+    mode: "auto",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        bodyMarkdown: { type: "string" },
+      },
+      required: ["title"],
     },
   },
   {

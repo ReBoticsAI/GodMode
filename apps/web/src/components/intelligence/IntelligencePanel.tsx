@@ -50,6 +50,19 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import {
+  Message,
+  MessageContent,
+  MessageFooter,
+  MessageHeader,
+} from "@/components/ui/message";
+import {
+  MessageScroller,
+  MessageScrollerContent,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
 import { cn } from "@/lib/utils";
 import { GRAPH_CHAT_WINDOW_Z } from "@/lib/graph-chrome-layout";
 import { getMaximizedFocusBounds } from "@/lib/floating-window-bounds";
@@ -221,6 +234,40 @@ function writeLastAgentChatHint(agentId: string, chatId: string | null): void {
   } catch {
     // ignore quota / private mode
   }
+}
+
+const VISITOR_PAGE_INTENTS = [
+  {
+    resourceId: "site:features",
+    label: "Features",
+    test: /\b(features?|what (can|does) godmode|capabilities|what is godmode)\b/i,
+  },
+  {
+    resourceId: "site:marketplace",
+    label: "Marketplace",
+    test: /\b(marketplace|plugins?|sell|seller|earn)\b/i,
+  },
+  {
+    resourceId: "site:pricing",
+    label: "Pricing",
+    test: /\b(pricing|price|cost|how much|plans?|subscriptions?)\b/i,
+  },
+  {
+    resourceId: "site:downloads",
+    label: "Downloads",
+    test: /\b(download|install|desktop|windows|macos|linux)\b/i,
+  },
+  {
+    resourceId: "site:security",
+    label: "Security",
+    test: /\b(security|secure|privacy)\b/i,
+  },
+] as const;
+
+function visitorPageIntent(text: string) {
+  const value = text.trim();
+  if (!value) return null;
+  return VISITOR_PAGE_INTENTS.find((item) => item.test.test(value)) ?? null;
 }
 
 interface UiMessage {
@@ -701,6 +748,7 @@ export function IntelligencePanel({
   const [secureCapture, setSecureCapture] = useState<SecureCaptureCard | null>(
     null
   );
+  const [inlineAuth, setInlineAuth] = useState(false);
   const allowanceOutNudgedRef = useRef(false);
   const tourReplyId = useMemo(() => {
     if (tourLines.length === 0) return null;
@@ -1075,14 +1123,10 @@ export function IntelligencePanel({
   };
 
   const refreshChats = useCallback(() => {
-    if (isVisitor) {
-      setChats([]);
-      return;
-    }
     fetchAiChats()
       .then(setChats)
       .catch(() => setChats([]));
-  }, [isVisitor]);
+  }, []);
 
   useEffect(() => {
     refreshChats();
@@ -1170,8 +1214,7 @@ export function IntelligencePanel({
     async (chatId: string, opts?: { agentId?: string }): Promise<boolean> => {
       try {
         const stored = await fetchAiMessages(chatId);
-        setMessages(
-          stored.map((m) => {
+        const loadedMessages = stored.map((m) => {
             const answer =
               m.role === "user"
                 ? m.content.text ?? ""
@@ -1208,8 +1251,24 @@ export function IntelligencePanel({
               thinking: m.content.thinking ?? null,
               parts,
             };
-          })
-        );
+          });
+        setMessages(loadedMessages);
+        const lastGuideAction = [...loadedMessages]
+          .reverse()
+          .flatMap((m) => (m.role === "assistant" ? m.parts ?? [] : []))
+          .map((part) =>
+            part.kind === "tool" && part.result
+              ? guideUiActionFromToolResult(part.result)
+              : null
+          )
+          .find((action) => action?.type === "guide_choice");
+        if (lastGuideAction && lastGuideAction.type === "guide_choice") {
+          setGuideChoice({
+            question: lastGuideAction.question,
+            why: lastGuideAction.why ?? "",
+            options: lastGuideAction.options,
+          });
+        }
         setActiveChatId(chatId);
         forceNewChatRef.current = false;
         const agentForHint = opts?.agentId ?? activeAgentId;
@@ -1226,7 +1285,7 @@ export function IntelligencePanel({
 
   const resumeLatestAgentChat = useCallback(
     async (agentId: string) => {
-      if (!agentId || isDmMode || isVisitor) return;
+      if (!agentId || isDmMode) return;
       if (forceNewChatRef.current) return;
       if (resumeInFlightRef.current === agentId) return;
       resumeInFlightRef.current = agentId;
@@ -1250,7 +1309,7 @@ export function IntelligencePanel({
         }
       }
     },
-    [isDmMode, isVisitor, loadChat]
+    [isDmMode, loadChat]
   );
 
   const onDirectorySelectAgent = useCallback(
@@ -1519,6 +1578,11 @@ export function IntelligencePanel({
     };
     const onCloudDone = () => setHoldTourReply(false);
     const onOfferDone = () => setHoldTourReply(false);
+    const onInlineAuth = () => {
+      setInlineAuth(true);
+      setGuideChoice(null);
+      setSecureCapture(null);
+    };
     window.addEventListener(GRAPH_TOUR_LINE_EVENT, onLine);
     window.addEventListener(GRAPH_TOUR_RESET_EVENT, onReset);
     window.addEventListener(GRAPH_TOUR_DONE_EVENT, onDone);
@@ -1526,6 +1590,7 @@ export function IntelligencePanel({
     window.addEventListener(INFERENCE_OFFER_DONE_EVENT, onOfferDone);
     window.addEventListener(GUIDE_CHOICE_EVENT, onChoice);
     window.addEventListener(SECURE_CAPTURE_EVENT, onSecureCapture);
+    window.addEventListener("godmode:open-inline-auth", onInlineAuth);
     return () => {
       window.removeEventListener(GRAPH_TOUR_LINE_EVENT, onLine);
       window.removeEventListener(GRAPH_TOUR_RESET_EVENT, onReset);
@@ -1534,10 +1599,15 @@ export function IntelligencePanel({
       window.removeEventListener(INFERENCE_OFFER_DONE_EVENT, onOfferDone);
       window.removeEventListener(GUIDE_CHOICE_EVENT, onChoice);
       window.removeEventListener(SECURE_CAPTURE_EVENT, onSecureCapture);
+      window.removeEventListener("godmode:open-inline-auth", onInlineAuth);
       // Do not cancelGraphTour() here: on phone the tour dismisses Social so
       // the Graph stays visible, which unmounts this panel mid-tour.
     };
   }, []);
+
+  useEffect(() => {
+    if (!isVisitor) setInlineAuth(false);
+  }, [isVisitor]);
 
   useEffect(() => {
     activeChatIdRef.current = activeChatId;
@@ -1875,6 +1945,8 @@ export function IntelligencePanel({
       setChatTarget({ kind: "agent", agentId: VISITOR_AGENT_ID });
       return;
     }
+    const visitorPage =
+      isVisitor && !isDmMode ? visitorPageIntent(text) : null;
     const turnAgentId = isVisitor ? VISITOR_AGENT_ID : activeAgentId;
 
     if (isDmMode && activeConversationId) {
@@ -2114,7 +2186,19 @@ export function IntelligencePanel({
           }
           if (!isError) {
             const uiAction = guideUiActionFromToolResult(result);
-            if (uiAction) applyGuideUiAction(uiAction);
+            if (uiAction) {
+              if (uiAction.type === "open_public_resource") {
+                onOpenPublicResource(uiAction.resourceId);
+              } else {
+                // An explicit ask_guide_choice result from this turn must render
+                // even after a freeform send; the guard only suppresses old
+                // Explore-card reinjection.
+                if (uiAction.type === "guide_choice") {
+                  blockCanonicalPlansRef.current = false;
+                }
+                applyGuideUiAction(uiAction);
+              }
+            }
           }
           sync();
         },
@@ -2157,11 +2241,22 @@ export function IntelligencePanel({
             String(error ?? "").trim() ||
             "Chat connection dropped. Try sending again.";
           const staleFromMsg = raw.includes("CURSOR_SESSION_STALE");
-          const errorText = raw.replace(/^CURSOR_SESSION_STALE:\s*/i, "");
+          const toolUseFailure =
+            /tool_use_failed|Tool choice is none|model called a tool/i.test(raw);
+          const errorText = toolUseFailure
+            ? visitorPage
+              ? `I opened the ${visitorPage.label} page in the right sidebar. Ask me anything about it.`
+              : "I hit a tool error while preparing that answer. Try asking again in a shorter sentence."
+            : raw.replace(/^CURSOR_SESSION_STALE:\s*/i, "");
           const convertLine = meta?.convertHint
             ? `\n\n${meta.convertHint}`
             : "";
-          const display = `⚠️ ${errorText}${convertLine}`;
+          const display = toolUseFailure
+            ? errorText
+            : `⚠️ ${errorText}${convertLine}`;
+          if (toolUseFailure && visitorPage) {
+            onOpenPublicResource(visitorPage.resourceId);
+          }
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
@@ -2178,7 +2273,7 @@ export function IntelligencePanel({
                 : m
             )
           );
-          setErrorMsg(errorText);
+          setErrorMsg(toolUseFailure ? null : errorText);
           setErrorCode(
             code === "CURSOR_SESSION_STALE" || staleFromMsg
               ? "CURSOR_SESSION_STALE"
@@ -2836,10 +2931,10 @@ export function IntelligencePanel({
           />
         )}
         {effectiveTab === "chat" && (
-        <div
-          ref={scrollRef}
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3"
-        >
+        <MessageScrollerProvider autoScroll={false}>
+          <MessageScroller className="min-h-0 flex-1">
+            <MessageScrollerViewport ref={scrollRef} className="px-3 py-3">
+              <MessageScrollerContent className="gap-3">
           {messages.length === 0 &&
             !isDmMode &&
             activeAgentId === "intelligence" &&
@@ -2933,61 +3028,67 @@ export function IntelligencePanel({
             if (deferTourReply && visibleParts.length === 0) return null;
             if (own) {
               return (
-                <div
+                <Message
                   key={m.id}
+                  align="end"
                   data-chat-msg={m.id}
-                  className="group flex flex-col items-end gap-0.5"
+                  className="group"
                 >
-                  <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-muted px-3 py-2 text-sm">
-                    {m.images && m.images.length > 0 && (
-                      <div className="mb-1.5 flex flex-wrap gap-1.5">
-                        {m.images.map((img, i) => (
-                          <ChatAttachmentImage
-                            key={i}
-                            src={img}
-                            alt="attachment"
-                          />
-                        ))}
-                      </div>
+                  <MessageContent>
+                    <Bubble align="end" variant="muted">
+                      <BubbleContent>
+                        {m.images && m.images.length > 0 && (
+                          <div className="mb-1.5 flex flex-wrap gap-1.5">
+                            {m.images.map((img, i) => (
+                              <ChatAttachmentImage
+                                key={i}
+                                src={img}
+                                alt="attachment"
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <span className="whitespace-pre-wrap">{m.text}</span>
+                      </BubbleContent>
+                    </Bubble>
+                    {!isDmMode && (
+                      <MessageFooter className="gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                        <button
+                          type="button"
+                          className="text-[10px] text-muted-foreground hover:text-foreground"
+                          onClick={() => copyMessage(m.text)}
+                        >
+                          Copy
+                        </button>
+                        <button
+                          type="button"
+                          className="text-[10px] text-muted-foreground hover:text-foreground"
+                          onClick={() => {
+                            setSeedText(m.text);
+                            void handleDeleteMessage(m.id);
+                          }}
+                        >
+                          Edit
+                        </button>
+                      </MessageFooter>
                     )}
-                    <span className="whitespace-pre-wrap">{m.text}</span>
-                  </div>
-                  {!isDmMode && (
-                    <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                      <button
-                        type="button"
-                        className="text-[10px] text-muted-foreground hover:text-foreground"
-                        onClick={() => copyMessage(m.text)}
-                      >
-                        Copy
-                      </button>
-                      <button
-                        type="button"
-                        className="text-[10px] text-muted-foreground hover:text-foreground"
-                        onClick={() => {
-                          setSeedText(m.text);
-                          void handleDeleteMessage(m.id);
-                        }}
-                      >
-                        Edit
-                      </button>
-                    </div>
-                  )}
-                </div>
+                  </MessageContent>
+                </Message>
               );
             }
             return (
-              <div
+              <Message
                 key={m.id}
                 data-chat-msg={m.id}
-                className="group flex max-w-[90%] flex-col gap-0.5"
+                className="group max-w-[90%]"
               >
-                {m.dmSenderName && (
-                  <span className="mb-0.5 text-[10px] font-medium text-muted-foreground">
-                    {m.dmSenderKind === "agent" ? "🤖 " : ""}
-                    {m.dmSenderName}
-                  </span>
-                )}
+                <MessageContent>
+                  {m.dmSenderName && (
+                    <MessageHeader>
+                      {m.dmSenderKind === "agent" ? "🤖 " : ""}
+                      {m.dmSenderName}
+                    </MessageHeader>
+                  )}
                 {m.images && m.images.length > 0 && (
                   <div className="mb-1.5 flex flex-wrap gap-1.5">
                     {m.images.map((img, i) => (
@@ -3043,13 +3144,15 @@ export function IntelligencePanel({
                     return <Markdown content={m.text} artifactLinks />;
                   }
                   return (
-                    <div className="rounded-2xl rounded-bl-sm bg-muted/60 px-3 py-2 text-sm whitespace-pre-wrap">
-                      {m.text}
-                    </div>
+                    <Bubble variant="muted">
+                      <BubbleContent className="whitespace-pre-wrap">
+                        {m.text}
+                      </BubbleContent>
+                    </Bubble>
                   );
                 })()}
-                {!isDmMode && !m.streaming && !deferTourReply && (
-                  <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                  {!isDmMode && !m.streaming && !deferTourReply && (
+                    <MessageFooter className="gap-2 opacity-0 transition-opacity group-hover:opacity-100">
                     <button
                       type="button"
                       className="text-[10px] text-muted-foreground hover:text-foreground"
@@ -3080,11 +3183,31 @@ export function IntelligencePanel({
                     >
                       Delete
                     </button>
-                  </div>
-                )}
-              </div>
+                    </MessageFooter>
+                  )}
+                </MessageContent>
+              </Message>
             );
           })}
+          {inlineAuth && (
+            <div className="w-full max-w-lg rounded-xl border bg-card p-4">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">
+                  Sign in or create your account
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Close sign in"
+                  onClick={() => setInlineAuth(false)}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+              <AuthGate embedded onVisitorSignup={handleVisitorSignup} />
+            </div>
+          )}
           {tourLines.map((line, index) => (
             <div
               key={`${line.label}-${index}`}
@@ -3190,7 +3313,10 @@ export function IntelligencePanel({
               }}
             />
           )}
-        </div>
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+          </MessageScroller>
+        </MessageScrollerProvider>
         )}
           </div>
         )}

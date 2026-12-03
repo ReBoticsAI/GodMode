@@ -423,6 +423,17 @@ export function syncPluginStructureContributions(
     ? db.prepare(`UPDATE structure_nodes SET plugin_id = ? WHERE id = ?`)
     : null;
 
+  // Shared contributions are only for declared shared roots (e.g. `trading`).
+  // Prefix children with unresolved ownership must not become shared, or
+  // sibling plugin leaves (Trading Plan / Playbooks / Config) cross-claim and
+  // duplicate under each Marketplace / Plugins row.
+  const sharedRoots = new Set(
+    (
+      NODE_BACKFILL_RULES.find((rule) => rule.pluginId === pluginId)?.shared ??
+      []
+    ).map((id) => id.toLowerCase())
+  );
+
   for (const row of rows) {
     const owned = scopes.some(
       (scope) =>
@@ -432,18 +443,29 @@ export function syncPluginStructureContributions(
     if (!owned) continue;
     const owner = nodeOwner.get(row.id);
     if (owner === "__skip__") continue;
-    if (owner === pluginId || owner === null) {
-      if (hasPluginIdCol && owner === pluginId) {
+    if (owner === pluginId) {
+      if (hasPluginIdCol) {
         tagStmt!.run(pluginId, row.id);
       }
       registerPluginContribution(db, {
         pluginId,
         objectType: "StructureNode",
         objectId: row.id,
-        role: owner === null ? "shared" : "owner",
+        role: "owner",
+      });
+      continue;
+    }
+    if (owner === null && sharedRoots.has(row.id.toLowerCase())) {
+      registerPluginContribution(db, {
+        pluginId,
+        objectType: "StructureNode",
+        objectId: row.id,
+        role: "shared",
       });
     }
   }
+
+  scrubInvalidPluginNodeContributions(db);
 }
 
 /** True when any other plugin still contributes this object. */

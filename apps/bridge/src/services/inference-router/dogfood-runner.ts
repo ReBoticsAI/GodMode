@@ -35,7 +35,8 @@ export type DogfoodSuiteId =
   | "dogfood-trivial-faq"
   | "dogfood-browser-light"
   | "dogfood-coding-read"
-  | "dogfood-vault-secure";
+  | "dogfood-vault-secure"
+  | "dogfood-visitor-guide";
 
 export type DogfoodSuiteDef = {
   id: DogfoodSuiteId;
@@ -160,6 +161,7 @@ export const DOGFOOD_SUITES: Record<DogfoodSuiteId, DogfoodSuiteDef> = {
   "dogfood-browser-light": suiteFromBuiltin("dogfood-browser-light"),
   "dogfood-coding-read": suiteFromBuiltin("dogfood-coding-read"),
   "dogfood-vault-secure": suiteFromBuiltin("dogfood-vault-secure"),
+  "dogfood-visitor-guide": suiteFromBuiltin("dogfood-visitor-guide"),
 };
 
 export function listDogfoodSuiteIds(): DogfoodSuiteId[] {

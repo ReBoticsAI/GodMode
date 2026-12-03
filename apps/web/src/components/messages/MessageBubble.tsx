@@ -2,7 +2,13 @@ import { ExternalLinkIcon, Share2Icon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import {
+  Message,
+  MessageContent,
+  MessageFooter,
+  MessageHeader,
+} from "@/components/ui/message";
 import { shareDmResource, type DmAttachment, type DmMessage } from "@/api";
 
 interface MessageBubbleProps {
@@ -99,47 +105,50 @@ export function MessageBubble({
   conversationId,
   showShareAccess,
 }: MessageBubbleProps) {
+  const senderLabel =
+    message.senderKind === "agent"
+      ? message.senderAgent?.username
+        ? `@${message.senderAgent.username}`
+        : message.senderAgent?.name ?? "Agent"
+      : message.sender?.username
+        ? `@${message.sender.username}`
+        : message.sender?.displayName ?? "User";
+
   return (
-    <div className={cn("flex flex-col gap-1", isOwn ? "items-end" : "items-start")}>
-      {!isOwn ? (
-        <span className="text-[10px] text-muted-foreground px-1">
-          {message.senderKind === "agent"
-            ? message.senderAgent?.username
-              ? `@${message.senderAgent.username}`
-              : message.senderAgent?.name ?? "Agent"
-            : message.sender?.username
-              ? `@${message.sender.username}`
-              : message.sender?.displayName ?? "User"}
-        </span>
-      ) : null}
-      <div
-        className={cn(
-          "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
-          isOwn ? "bg-primary text-primary-foreground" : "bg-muted"
-        )}
-      >
-        {message.bodyText ? (
-          <p className="whitespace-pre-wrap break-words">{message.bodyText}</p>
-        ) : null}
-        {message.attachments.length > 0 ? (
-          <div className="mt-2 flex flex-col gap-2">
-            {message.attachments.map((att) => (
-              <AttachmentChip
-                key={att.id}
-                att={att}
-                conversationId={conversationId}
-                showShareAccess={showShareAccess && isOwn}
-              />
-            ))}
-          </div>
-        ) : null}
-      </div>
-      <span className="text-[10px] text-muted-foreground px-1">
-        {new Date(message.createdAt).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}
-      </span>
-    </div>
+    <Message align={isOwn ? "end" : "start"}>
+      <MessageContent>
+        {!isOwn ? <MessageHeader>{senderLabel}</MessageHeader> : null}
+        <Bubble
+          align={isOwn ? "end" : "start"}
+          variant={isOwn ? "default" : "muted"}
+        >
+          <BubbleContent>
+            {message.bodyText ? (
+              <p className="whitespace-pre-wrap break-words">
+                {message.bodyText}
+              </p>
+            ) : null}
+            {message.attachments.length > 0 ? (
+              <div className="mt-2 flex flex-col gap-2">
+                {message.attachments.map((att) => (
+                  <AttachmentChip
+                    key={att.id}
+                    att={att}
+                    conversationId={conversationId}
+                    showShareAccess={showShareAccess && isOwn}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </BubbleContent>
+        </Bubble>
+        <MessageFooter>
+          {new Date(message.createdAt).toLocaleTimeString([], {
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
+        </MessageFooter>
+      </MessageContent>
+    </Message>
   );
 }

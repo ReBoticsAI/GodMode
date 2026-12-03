@@ -30,4 +30,4 @@
 - Human-facing prose, docs, and UI copy avoid em dashes and `--` as an em-dash substitute; use periods, commas, colons, or parentheses. Do not write agent meta voice or tooling footers.
 - Web UI uses shadcn/ui in `apps/web`: `@/components/ui/*`, semantic Tailwind tokens, `cn()`, and lucide icons. Add components with `npx shadcn@latest` using `-c apps/web` from the repo root; no parallel design systems.
 - Fix production schema or contract gaps instead of swallowing missing-table errors in tests. Align fixtures with real migrations.
-- PRs go to `main`; reference issue numbers. Docs-only clarification PRs can skip the full kernel gate but should state that CI impact is none.
+- PRs go to `main` after launch. Until the v2.0.0 launch merge, feature PRs target `feat/chat-first-shell` (the launch branch) and keep it as the working tip. When launch is ready, merge `feat/chat-first-shell` to `main` in one launch PR, then return feature PRs to `main`. Reference issue numbers. Docs-only clarification PRs can skip the full kernel gate but should state that CI impact is none.

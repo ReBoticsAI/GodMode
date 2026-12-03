@@ -18,6 +18,8 @@ export function buildProviderChatBody(opts: {
   extras?: AgentRunRequest["providerExtras"];
   tools?: ProviderTool[];
   includeTools: boolean;
+  /** Force this tool on the first step (visitor guide intent). */
+  forceToolName?: string;
 }): Record<string, unknown> {
   const body: Record<string, unknown> = {
     messages: opts.messages.map((message) => ({
@@ -59,7 +61,9 @@ export function buildProviderChatBody(opts: {
   }
   if (opts.includeTools && opts.tools?.length) {
     body.tools = opts.tools;
-    body.tool_choice = "auto";
+    body.tool_choice = opts.forceToolName
+      ? { type: "function", function: { name: opts.forceToolName } }
+      : "auto";
   }
   return body;
 }

@@ -18,6 +18,8 @@ import {
   HOOKS_PATH,
   KNOWLEDGE_PATH,
   MARKETPLACE_PATH,
+  NOTEBOOKS_NODE_ID,
+  NOTEBOOKS_PATH,
   NOTIFICATIONS_PATH,
   RECORDS_PATH,
   RELEASES_PATH,
@@ -116,6 +118,13 @@ export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
     event: "godmode:open-personal-vault",
     path: VAULT_PATH,
     authLabel: "Vault",
+  },
+  {
+    tab: "notebooks",
+    nodeId: NOTEBOOKS_NODE_ID,
+    event: "godmode:open-notebooks",
+    path: NOTEBOOKS_PATH,
+    authLabel: "Notebooks",
   },
   {
     tab: "settings",

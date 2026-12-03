@@ -89,3 +89,64 @@ export {
   TooltipContent,
   TooltipProvider,
 } from "../../../apps/web/src/components/ui/tooltip.js";
+
+/** AI Elements chat primitives (same components as apps/web). */
+export {
+  Message,
+  MessageGroup,
+  MessageAvatar,
+  MessageContent,
+  MessageHeader,
+  MessageFooter,
+} from "../../../apps/web/src/components/ui/message.js";
+export {
+  Bubble,
+  BubbleGroup,
+  BubbleContent,
+  BubbleReactions,
+} from "../../../apps/web/src/components/ui/bubble.js";
+export {
+  Marker,
+  MarkerIcon,
+  MarkerContent,
+  markerVariants,
+} from "../../../apps/web/src/components/ui/marker.js";
+export {
+  Trace,
+  TraceLine,
+  TraceIcon,
+  TraceTitle,
+  TraceDescription,
+  TraceCollapsible,
+  TraceCollapsibleTrigger,
+  TraceCollapsibleContent,
+} from "../../../apps/web/src/components/ui/trace.js";
+export {
+  CodeBlock,
+  CodeBlockHeader,
+  CodeBlockTitle,
+  CodeBlockActions,
+  CodeBlockCopyButton,
+  CodeBlockContent,
+  CodeBlockLine,
+  CodeBlockFooter,
+} from "../../../apps/web/src/components/ui/code-block.js";
+export {
+  Attachment,
+  AttachmentGroup,
+  AttachmentMedia,
+  AttachmentContent,
+  AttachmentTitle,
+  AttachmentDescription,
+  AttachmentActions,
+  AttachmentAction,
+  AttachmentTrigger,
+} from "../../../apps/web/src/components/ui/attachment.js";
+export {
+  MessageScrollerProvider,
+  MessageScroller,
+  MessageScrollerViewport,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerButton,
+} from "../../../apps/web/src/components/ui/message-scroller.js";

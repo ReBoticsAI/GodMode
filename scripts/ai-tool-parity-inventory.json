@@ -257,6 +257,10 @@
     "write_file": {
       "class": "infra_coding",
       "rationale": "Coding-stage filesystem write; not a domain ObjectType mutation."
+    },
+    "write_notebook_note": {
+      "class": "protocol_exception",
+      "rationale": "Directory Notebooks Phase 1 local note create on binder SoR; HTTP routes are protocol-excepted pending ObjectType cutover."
     }
   }
 }

@@ -258,6 +258,8 @@ export const CALENDAR_PATH = "/calendar";
 export const TASKS_PATH = "/tasks";
 export const NOTIFICATIONS_PATH = "/notifications";
 export const WIKI_PATH = "/wiki";
+export const NOTEBOOKS_PATH = "/notebooks";
+export const NOTEBOOKS_NODE_ID = "hub:notebooks-you";
 export const CODING_PATH = "/coding";
 export const BROWSER_PATH = "/browser";
 export const RELEASES_PATH = "/releases";
@@ -286,6 +288,7 @@ export function isChromelessPath(pathname: string): boolean {
     pathname.startsWith(TASKS_PATH) ||
     pathname.startsWith(NOTIFICATIONS_PATH) ||
     pathname.startsWith(WIKI_PATH) ||
+    pathname.startsWith(NOTEBOOKS_PATH) ||
     pathname.startsWith(CODING_PATH) ||
     pathname.startsWith(BROWSER_PATH) ||
     pathname.startsWith(RELEASES_PATH) ||
@@ -311,6 +314,7 @@ export function chromelessHeaderSegments(pathname: string): string[] | null {
 
   if (norm.startsWith(HOME_PATH)) return ["Home"];
   if (norm.startsWith(WIKI_PATH)) return ["Wiki"];
+  if (norm.startsWith(NOTEBOOKS_PATH)) return ["Notebooks"];
   if (norm.startsWith(CODING_PATH)) return ["Coding"];
   if (norm.startsWith(BROWSER_PATH)) return ["Browser"];
   if (norm.startsWith(RELEASES_PATH)) return ["Releases"];

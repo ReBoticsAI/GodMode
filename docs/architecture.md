@@ -21,7 +21,7 @@ The sections below are the legacy single-file deep dive. Prefer the hub for new 
 ## ObjectType kernel
 
 GodMode extends in-place via **ObjectTypes** (not DocTypes). The production
-registration audit discovers 74 ObjectTypes, including `StructureNode`,
+registration audit discovers 75 ObjectTypes, including `StructureNode`,
 `Release`, and `InstallationUpdateState`.
 
 ```mermaid

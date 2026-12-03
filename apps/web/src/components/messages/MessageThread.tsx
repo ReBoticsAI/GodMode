@@ -4,6 +4,14 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  MessageScroller,
+  MessageScrollerButton,
+  MessageScrollerContent,
+  MessageScrollerItem,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
+import {
   addDmConversationMember,
   fetchDmConversation,
   fetchDmMessages,
@@ -31,7 +39,6 @@ export function MessageThread({ conversationId }: MessageThreadProps) {
   const [messages, setMessages] = useState<DmMessage[]>([]);
   const [addEmail, setAddEmail] = useState("");
   const [showAddMember, setShowAddMember] = useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
   const typingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async () => {
@@ -84,10 +91,6 @@ export function MessageThread({ conversationId }: MessageThreadProps) {
       void refreshConversations();
     });
   }, [conversationId, onIncomingMessage, refreshConversations]);
-
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [messages]);
 
   const handleSend = async (payload: {
     bodyText: string;
@@ -203,18 +206,29 @@ export function MessageThread({ conversationId }: MessageThreadProps) {
         </div>
       ) : null}
 
-      <div className="flex-1 overflow-y-auto p-3 space-y-3">
-        {messages.map((m) => (
-          <MessageBubble
-            key={m.id}
-            message={m}
-            isOwn={m.senderUserId === user?.id}
-            conversationId={conversationId}
-            showShareAccess
-          />
-        ))}
-        <div ref={bottomRef} />
-      </div>
+      <MessageScrollerProvider autoScroll>
+        <MessageScroller className="flex-1">
+          <MessageScrollerViewport>
+            <MessageScrollerContent className="gap-3 px-3 py-3">
+              {messages.map((m) => (
+                <MessageScrollerItem
+                  key={m.id}
+                  messageId={m.id}
+                  scrollAnchor={m.senderUserId === user?.id}
+                >
+                  <MessageBubble
+                    message={m}
+                    isOwn={m.senderUserId === user?.id}
+                    conversationId={conversationId}
+                    showShareAccess
+                  />
+                </MessageScrollerItem>
+              ))}
+            </MessageScrollerContent>
+          </MessageScrollerViewport>
+          <MessageScrollerButton />
+        </MessageScroller>
+      </MessageScrollerProvider>
 
       <div onKeyDown={handleTyping}>
         <MessageComposer onSend={handleSend} />

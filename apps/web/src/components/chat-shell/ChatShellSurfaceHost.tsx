@@ -31,6 +31,7 @@ import { TasksContent } from "@/pages/UserTasks";
 import { UsersContent } from "@/pages/Users";
 import Vault from "@/pages/Vault";
 import { WikiContent } from "@/pages/Wiki";
+import { NotebooksContent } from "@/pages/Notebooks";
 import Bank from "@/pages/Bank";
 import { useChatShellChrome } from "./chat-shell-chrome-context";
 import { useOptionalCollaborationCanvas } from "./collaboration-canvas-context";
@@ -73,6 +74,8 @@ function SurfaceBody({
       return <AdminContent embedded />;
     case "wiki":
       return <WikiContent embedded />;
+    case "notebooks":
+      return <NotebooksContent embedded />;
     case "settings":
       return <SettingsContent embedded />;
     case "shared":

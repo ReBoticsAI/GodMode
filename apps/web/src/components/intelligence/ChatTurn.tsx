@@ -1,8 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
   CheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
   CircleIcon,
   ExternalLinkIcon,
   Loader2Icon,
@@ -13,6 +11,17 @@ import {
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { CodeBlock, CodeBlockContent } from "@/components/ui/code-block";
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from "@/components/ui/trace";
 import { fetchAiArtifact } from "@/api";
 import { ChatAttachmentImage } from "@/components/intelligence/ChatAttachmentLightbox";
 import { useIntelligence } from "@/lib/intelligence-context";
@@ -222,24 +231,26 @@ function ThinkingPart({
     ? `Thinking${seconds > 0 ? ` ${seconds}s` : "…"}`
     : `Thought for ${seconds}s`;
 
+  const line = (
+    <TraceLine status={active ? "running" : undefined}>
+      <TraceIcon>
+        {active ? (
+          <Loader2Icon className="size-3.5 animate-spin" />
+        ) : (
+          <CheckIcon className="size-3.5" />
+        )}
+      </TraceIcon>
+      <TraceTitle>{label}</TraceTitle>
+    </TraceLine>
+  );
+
   return (
-    <div className="my-1">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
-      >
-        <ChevronDownIcon
-          className={cn("size-3 transition-transform", !open && "-rotate-90")}
-        />
-        <span className={cn(active && "animate-pulse")}>{label}</span>
-      </button>
-      {open && (
-        <div className="mt-1 border-l-2 border-border/60 pl-3 text-xs text-muted-foreground [&_*]:text-muted-foreground">
-          <Markdown content={text} />
-        </div>
-      )}
-    </div>
+    <TraceCollapsible open={open} onOpenChange={setOpen}>
+      <TraceCollapsibleTrigger>{line}</TraceCollapsibleTrigger>
+      <TraceCollapsibleContent>
+        <Markdown content={text} />
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
   );
 }
 
@@ -264,34 +275,43 @@ function TodosPart({
   if (!display.length) return null;
   const done = display.filter((t) => t.status === "completed").length;
   return (
-    <div className="my-1.5 rounded-lg border border-border/60 bg-muted/20 p-2">
-      <div className="mb-1 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
-        <span>Todos</span>
-        <span className="tabular-nums">
-          {done}/{display.length}
-        </span>
-      </div>
-      <ul className="space-y-0.5">
-        {display.map((t, i) => (
-          <li
-            key={t.id ?? i}
-            className="flex items-start gap-1.5 text-xs leading-relaxed"
-          >
-            <span className="mt-0.5 shrink-0">{TODO_ICON[t.status]}</span>
-            <span
-              className={cn(
-                t.status === "completed" && "text-muted-foreground line-through",
-                t.status === "cancelled" &&
-                  "text-muted-foreground/60 line-through",
-                t.status === "in_progress" && "text-foreground"
-              )}
+    <TraceCollapsible defaultOpen>
+      <TraceCollapsibleTrigger>
+        <TraceLine>
+          <TraceIcon>
+            <CheckIcon className="size-3.5" />
+          </TraceIcon>
+          <TraceTitle>Todos</TraceTitle>
+          <TraceDescription>
+            {done}/{display.length}
+          </TraceDescription>
+        </TraceLine>
+      </TraceCollapsibleTrigger>
+      <TraceCollapsibleContent>
+        <Trace>
+          {display.map((t, i) => (
+            <TraceLine
+              key={t.id ?? i}
+              status={t.status === "in_progress" ? "running" : undefined}
             >
-              {t.content}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
+              <TraceIcon>{TODO_ICON[t.status]}</TraceIcon>
+              <TraceTitle
+                className={cn(
+                  "whitespace-normal",
+                  t.status === "completed" &&
+                    "text-muted-foreground line-through",
+                  t.status === "cancelled" &&
+                    "text-muted-foreground/60 line-through",
+                  t.status === "in_progress" && "text-foreground"
+                )}
+              >
+                {t.content}
+              </TraceTitle>
+            </TraceLine>
+          ))}
+        </Trace>
+      </TraceCollapsibleContent>
+    </TraceCollapsible>
   );
 }
 
@@ -531,47 +551,43 @@ function ToolPart({
 
   const awaiting = status === "awaiting_confirm";
 
+  const traceStatus =
+    status === "error" || status === "denied"
+      ? "error"
+      : status === "running" || status === "awaiting_confirm"
+        ? "running"
+        : undefined;
+
   return (
-    <div
-      ref={confirmRef}
-      data-tool-confirm={awaiting ? id : undefined}
-      className={cn(
-        "my-1 overflow-hidden rounded-lg border bg-muted/20",
-        awaiting && "border-amber-500/50 ring-1 ring-amber-500/20"
-      )}
-    >
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        className="flex w-full items-center gap-1.5 px-2 py-1.5 text-left text-xs hover:bg-muted/40"
-      >
-        <ChevronRightIcon
-          className={cn(
-            "size-3 shrink-0 text-muted-foreground transition-transform",
-            open && "rotate-90"
-          )}
-        />
-        <span className="shrink-0">{statusGlyph(status)}</span>
-        <span className="font-medium text-foreground">
-          {prettifyToolName(name)}
-        </span>
-        {awaiting && (
-          <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400">
-            Approval required
-          </span>
-        )}
-        {argSummary && !awaiting && (
-          <span className="truncate font-mono text-[10px] text-muted-foreground">
-            {argSummary}
-          </span>
-        )}
-        {seconds && (
-          <span className="ml-auto shrink-0 tabular-nums text-[10px] text-muted-foreground">
-            {seconds}s
-          </span>
-        )}
-      </button>
-      <IsolationBadges name={name} args={args} result={result} />
+    <div ref={confirmRef} data-tool-confirm={awaiting ? id : undefined}>
+      <TraceCollapsible open={open} onOpenChange={setOpen}>
+        <TraceCollapsibleTrigger>
+          <TraceLine status={traceStatus}>
+            <TraceIcon>{statusGlyph(status)}</TraceIcon>
+            <TraceTitle>
+              {prettifyToolName(name)}
+              {argSummary && !awaiting ? (
+                <span className="ms-1 font-mono text-[10px] text-muted-foreground">
+                  {argSummary}
+                </span>
+              ) : null}
+            </TraceTitle>
+            {awaiting ? (
+              <TraceDescription className="text-amber-600 dark:text-amber-400">
+                Approval required
+              </TraceDescription>
+            ) : null}
+            {seconds ? <TraceDescription>{seconds}s</TraceDescription> : null}
+          </TraceLine>
+        </TraceCollapsibleTrigger>
+        <TraceCollapsibleContent className="border-l-0 pl-0">
+          <div
+            className={cn(
+              "overflow-hidden rounded-lg border bg-muted/20",
+              awaiting && "border-amber-500/50 ring-1 ring-amber-500/20"
+            )}
+          >
+            <IsolationBadges name={name} args={args} result={result} />
       {awaiting && (
         <div className="flex flex-col gap-2 border-t border-amber-500/20 bg-amber-500/5 px-2 py-2">
           <p className="text-xs text-muted-foreground">
@@ -648,14 +664,16 @@ function ToolPart({
                   </span>
                 ) : null}
               </div>
-              <pre className="max-h-36 overflow-auto rounded bg-zinc-950 p-1.5 font-mono text-[10px] leading-relaxed text-zinc-100">
-                {terminalStream ||
-                  (result != null &&
-                  typeof result === "object" &&
-                  "stdout" in result
-                    ? String((result as { stdout?: string }).stdout ?? "")
-                    : "")}
-              </pre>
+              <CodeBlock size="sm">
+                <CodeBlockContent wrap className="max-h-36">
+                  {terminalStream ||
+                    (result != null &&
+                    typeof result === "object" &&
+                    "stdout" in result
+                      ? String((result as { stdout?: string }).stdout ?? "")
+                      : "")}
+                </CodeBlockContent>
+              </CodeBlock>
             </div>
           ) : null}
           {(() => {
@@ -679,9 +697,14 @@ function ToolPart({
                 <div className="mb-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                   Diff
                 </div>
-                <pre className="max-h-48 overflow-auto rounded bg-background/60 p-1.5 font-mono text-[10px] text-emerald-700 dark:text-emerald-400">
-                  {diff.slice(0, 4000)}
-                </pre>
+                <CodeBlock size="sm">
+                  <CodeBlockContent
+                    wrap
+                    className="max-h-48 text-emerald-700 dark:text-emerald-400"
+                  >
+                    {diff.slice(0, 4000)}
+                  </CodeBlockContent>
+                </CodeBlock>
               </div>
             );
           })()}
@@ -721,22 +744,25 @@ function ToolPart({
                 {diags.length === 0 ? (
                   <p className="text-[10px] text-muted-foreground">No issues reported.</p>
                 ) : (
-                  <pre
-                    className={cn(
-                      "max-h-40 overflow-auto rounded bg-background/60 p-1.5 font-mono text-[10px] whitespace-pre-wrap",
-                      verification.ok
-                        ? "text-muted-foreground"
-                        : "text-amber-700 dark:text-amber-400"
-                    )}
-                  >
-                    {diags
-                      .slice(0, 20)
-                      .map(
-                        (d) =>
-                          `${d.file}:${d.line} ${d.severity}: ${d.message}`
-                      )
-                      .join("\n")}
-                  </pre>
+                  <CodeBlock size="sm">
+                    <CodeBlockContent
+                      wrap
+                      className={cn(
+                        "max-h-40",
+                        verification.ok
+                          ? "text-muted-foreground"
+                          : "text-amber-700 dark:text-amber-400"
+                      )}
+                    >
+                      {diags
+                        .slice(0, 20)
+                        .map(
+                          (d) =>
+                            `${d.file}:${d.line} ${d.severity}: ${d.message}`
+                        )
+                        .join("\n")}
+                    </CodeBlockContent>
+                  </CodeBlock>
                 )}
               </div>
             );
@@ -744,23 +770,32 @@ function ToolPart({
           <details className="text-[10px]">
             <summary className="cursor-pointer text-muted-foreground">Debug JSON</summary>
             <div className="mt-1 space-y-1.5">
-              <pre className="max-h-32 overflow-auto rounded bg-background/60 p-1.5 font-mono leading-relaxed">
-                {JSON.stringify(args, null, 2)}
-              </pre>
+              <CodeBlock size="sm">
+                <CodeBlockContent wrap className="max-h-32">
+                  {JSON.stringify(args, null, 2)}
+                </CodeBlockContent>
+              </CodeBlock>
               {resultText && (
-                <pre
-                  className={cn(
-                    "max-h-32 overflow-auto rounded bg-background/60 p-1.5 font-mono leading-relaxed",
-                    (status === "error" || status === "denied") && "text-red-400"
-                  )}
-                >
-                  {resultText}
-                </pre>
+                <CodeBlock size="sm">
+                  <CodeBlockContent
+                    wrap
+                    className={cn(
+                      "max-h-32",
+                      (status === "error" || status === "denied") &&
+                        "text-red-400"
+                    )}
+                  >
+                    {resultText}
+                  </CodeBlockContent>
+                </CodeBlock>
               )}
             </div>
           </details>
         </div>
       )}
+          </div>
+        </TraceCollapsibleContent>
+      </TraceCollapsible>
     </div>
   );
 }
@@ -777,44 +812,73 @@ export function ChatTurn({
   onApproveTool?: (toolCallId: string) => void;
   onDenyTool?: (toolCallId: string) => void;
 }) {
+  const groups: Array<
+    { kind: "trace"; parts: MsgPart[] } | { kind: "text"; text: string }
+  > = [];
+
+  for (const part of parts) {
+    if (!part || typeof part !== "object") continue;
+    if (part.kind === "text") {
+      groups.push({ kind: "text", text: part.text ?? "" });
+      continue;
+    }
+    const last = groups[groups.length - 1];
+    if (last && last.kind === "trace") last.parts.push(part);
+    else groups.push({ kind: "trace", parts: [part] });
+  }
+
   return (
-    <div className="flex flex-col">
-      {parts.map((p, i) => {
-        if (!p || typeof p !== "object") return null;
-        if (p.kind === "thinking")
+    <div className="flex flex-col gap-1">
+      {groups.map((group, index) => {
+        if (group.kind === "text") {
           return (
-            <ThinkingPart
-              key={i}
-              text={p.text}
-              startedAt={p.startedAt}
-              endedAt={p.endedAt}
-            />
+            <Markdown key={index} content={group.text} artifactLinks />
           );
-        if (p.kind === "tool")
-          return (
-            <Fragment key={p.id ?? i}>
-              <ToolPart
-                {...p}
-                args={p.args ?? {}}
-                onApprove={onApproveTool}
-                onDeny={onDenyTool}
-              />
-              {p.status === "done" ? (
-                <ChatToolScreenshot toolName={p.name} result={p.result} />
-              ) : null}
-            </Fragment>
-          );
-        if (p.kind === "todos")
-          return (
-            <TodosPart
-              key={i}
-              items={Array.isArray(p.items) ? p.items : []}
-              kanbanCards={kanbanTodoCards}
-            />
-          );
-        if (p.kind === "text")
-          return <Markdown key={i} content={p.text ?? ""} artifactLinks />;
-        return null;
+        }
+        return (
+          <Trace key={index}>
+            {group.parts.map((part, partIndex) => {
+              if (part.kind === "thinking") {
+                return (
+                  <ThinkingPart
+                    key={`thinking-${index}-${partIndex}`}
+                    text={part.text}
+                    startedAt={part.startedAt}
+                    endedAt={part.endedAt}
+                  />
+                );
+              }
+              if (part.kind === "tool") {
+                return (
+                  <Fragment key={part.id}>
+                    <ToolPart
+                      {...part}
+                      args={part.args ?? {}}
+                      onApprove={onApproveTool}
+                      onDeny={onDenyTool}
+                    />
+                    {part.status === "done" ? (
+                      <ChatToolScreenshot
+                        toolName={part.name}
+                        result={part.result}
+                      />
+                    ) : null}
+                  </Fragment>
+                );
+              }
+              if (part.kind === "todos") {
+                return (
+                  <TodosPart
+                    key={`todos-${index}-${partIndex}`}
+                    items={Array.isArray(part.items) ? part.items : []}
+                    kanbanCards={kanbanTodoCards}
+                  />
+                );
+              }
+              return null;
+            })}
+          </Trace>
+        );
       })}
     </div>
   );

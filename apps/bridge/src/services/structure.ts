@@ -553,6 +553,7 @@ export function upsertNode(
     segment: string;
     kind: string;
     rightSidebar: string | null;
+    agentId?: string | null;
     sortOrder: number;
     ownerKind?: StructureNode["ownerKind"];
     ownerId?: string | null;
@@ -564,7 +565,7 @@ export function upsertNode(
   db.prepare(
     `INSERT OR IGNORE INTO structure_nodes
        (id, parent_id, label, icon, segment, kind, right_sidebar, agent_id, owner_kind, owner_id, built_in, sort_order, tabs_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 1, ?, ?)`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
   ).run(
     row.id,
     row.parentId,
@@ -573,19 +574,21 @@ export function upsertNode(
     row.segment,
     row.kind,
     row.rightSidebar,
+    row.agentId ?? null,
     ownerKind,
     ownerId,
     row.sortOrder,
     tabsJson
   );
   db.prepare(
-    `UPDATE structure_nodes SET label=?, icon=?, segment=?, kind=?, right_sidebar=?, owner_kind=?, owner_id=?, built_in=1, sort_order=?, tabs_json=COALESCE(?, tabs_json), updated_at=datetime('now') WHERE id=?`
+    `UPDATE structure_nodes SET label=?, icon=?, segment=?, kind=?, right_sidebar=?, agent_id=COALESCE(?, agent_id), owner_kind=?, owner_id=?, built_in=1, sort_order=?, tabs_json=COALESCE(?, tabs_json), updated_at=datetime('now') WHERE id=?`
   ).run(
     row.label,
     row.icon,
     row.segment,
     row.kind,
     row.rightSidebar,
+    row.agentId ?? null,
     ownerKind,
     ownerId,
     row.sortOrder,
@@ -904,6 +907,19 @@ export function seedShellResources(db: AppDatabase): void {
       sortOrder: 4,
     },
     {
+      id: "you-notebooks",
+      parentId: "platform",
+      label: "Notebooks",
+      icon: "notebook-pen",
+      segment: "notebooks",
+      kind: "notebooks",
+      agentId: "intelligence",
+      ownerKind: "agent",
+      ownerId: "intelligence",
+      builtIn: 1,
+      sortOrder: 1,
+    },
+    {
       id: "you-canvas",
       parentId: "you",
       label: "Canvas",
@@ -951,7 +967,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 1,
+      sortOrder: 2,
     },
     {
       id: "platform-records",
@@ -964,7 +980,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 2,
+      sortOrder: 3,
     },
     {
       id: "platform-shared",
@@ -977,7 +993,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 3,
+      sortOrder: 4,
     },
     {
       id: "platform-settings",
@@ -990,7 +1006,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "agent",
       ownerId: "intelligence",
       builtIn: 1,
-      sortOrder: 4,
+      sortOrder: 5,
     },
   ];
 
@@ -1262,6 +1278,55 @@ export function migrateCanvasWriteKindV51(db: AppDatabase): void {
   ).run();
   db.prepare(
     `DELETE FROM structure_nodes WHERE id='you-write' AND built_in=1`
+  ).run();
+  reorderShellResources(db);
+}
+
+/**
+ * Directory Notebooks in Platform, above Wiki. Idempotent upsert for
+ * already-seeded trees (v55) and later reorders.
+ */
+export function migrateNotebooksDirectoryV55(db: AppDatabase): void {
+  seedShellResources(db);
+  upsertNode(db, {
+    id: "you-notebooks",
+    parentId: "platform",
+    label: "Notebooks",
+    icon: "notebook-pen",
+    segment: "notebooks",
+    kind: "notebooks",
+    rightSidebar: null,
+    sortOrder: 1,
+    agentId: "intelligence",
+    ownerKind: "agent",
+    ownerId: "intelligence",
+  });
+  db.prepare(
+    `UPDATE structure_nodes
+        SET sort_order=CASE id
+          WHEN 'you-personal-vault' THEN 4
+          WHEN 'you-canvas' THEN 5
+          WHEN 'you-contacts' THEN 6
+          ELSE sort_order
+        END
+      WHERE built_in=1 AND id IN (
+        'you-personal-vault','you-canvas','you-contacts'
+      )`
+  ).run();
+  db.prepare(
+    `UPDATE structure_nodes
+        SET sort_order=CASE id
+          WHEN 'platform-intelligence' THEN 0
+          WHEN 'you-notebooks' THEN 1
+          WHEN 'platform-wiki' THEN 2
+          WHEN 'platform-records' THEN 3
+          WHEN 'platform-shared' THEN 4
+          WHEN 'platform-settings' THEN 5
+          ELSE sort_order
+        END
+      WHERE built_in=1 AND id IN (
+        'platform-intelligence','you-notebooks','platform-wiki','platform-records','platform-shared','platform-settings'
+      )`
   ).run();
   reorderShellResources(db);
 }

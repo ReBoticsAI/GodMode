@@ -29,13 +29,15 @@ export type BenchSkillId =
   | "trivial.faq"
   | "browser.light"
   | "coding.read"
-  | "vault.secure";
+  | "vault.secure"
+  | "guide.intent";
 
 export const BENCH_SKILL_IDS: BenchSkillId[] = [
   "trivial.faq",
   "browser.light",
   "coding.read",
   "vault.secure",
+  "guide.intent",
 ];
 
 export type BenchSkillScore = {

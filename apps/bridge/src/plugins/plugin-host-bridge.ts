@@ -25,6 +25,11 @@ import {
   KernelError,
 } from "../kernel/index.js";
 import { pluginRuntime } from "./runtime.js";
+import {
+  listTrainerBackends,
+  registerTrainerBackend,
+  type TrainerBackend,
+} from "../services/trainer-backend.js";
 
 const healthProbes = new Map<string, HealthProbeFn>();
 const ipcEnqueues = new Map<string, IpcEnqueueFn>();
@@ -110,6 +115,12 @@ export function initPluginHost(): PluginHostServices {
       const fn = healthProbes.get(id);
       if (fn) return fn();
       return { ok: false, detail: `health probe "${id}" not registered` };
+    },
+    registerTrainerBackend(backend) {
+      registerTrainerBackend(backend as TrainerBackend);
+    },
+    listTrainerBackends() {
+      return listTrainerBackends();
     },
     registerIpcEnqueue(id, fn) {
       ipcEnqueues.set(id, fn);

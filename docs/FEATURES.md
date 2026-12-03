@@ -22,6 +22,7 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 - [Model harness profiles](features/model-harness-profiles.md) - Per-family tool mode, sampling, and discovery middleware.
 - [Cursor Cloud](features/cursor-cloud.md) - Run Intelligence on your Cursor plan with GodMode tools.
 - [Agents](features/agents.md) - Agent lineup: Intelligence, Digital You, and specialized agents; Pipeline configures each agent.
+- [Train studio](features/train-studio.md) - Directory Plugins LoRA/QLoRA + Autoresearch studio (`godmode-plugin-train`).
 - [DMs and channels](features/dms-and-channels.md) - Direct messages and group conversations with users and agents.
 
 ## Knowledge and memory
@@ -29,6 +30,7 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 - [Rules](features/rules.md) - Behavior constraints attached to the active agent.
 - [Skills](features/skills.md) - Reusable playbooks the agent can invoke.
 - [Memory](features/memory.md) - Semantic facts (global or chat-scoped); hybrid RAG when embeddings are enabled.
+- [Notebooks](features/notebooks.md) - Personal research binders with grant-scoped Wiki/Vault sources and grounded chat.
 - [Artifacts](features/artifacts.md) - Generated outputs linked to agent work.
 - [Reflection](features/reflection.md) - Queued knowledge proposals and RAG maintenance for review before merge.
 - [Tools](features/tools.md) - Platform tools allowlisted for the active agent.

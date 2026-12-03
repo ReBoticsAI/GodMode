@@ -184,6 +184,17 @@ const OWNED_TREE: StructureNode[] = [
         sortOrder: 0,
       }),
       node({
+        id: "you-notebooks",
+        label: "Notebooks",
+        kind: "notebooks",
+        parentId: "platform",
+        icon: "notebook-pen",
+        agentId: "intelligence",
+        ownerKind: "agent",
+        ownerId: "intelligence",
+        sortOrder: 1,
+      }),
+      node({
         id: "platform-wiki",
         label: "Wiki",
         kind: "wiki",
@@ -191,12 +202,12 @@ const OWNED_TREE: StructureNode[] = [
         agentId: "intelligence",
         ownerKind: "agent",
         ownerId: "intelligence",
-        sortOrder: 1,
+        sortOrder: 2,
       }),
       ...[
-        ["platform-records", "Records", "records", 2],
-        ["platform-shared", "Shared", "shared", 3],
-        ["platform-settings", "Settings", "settings", 4],
+        ["platform-records", "Records", "records", 3],
+        ["platform-shared", "Shared", "shared", 4],
+        ["platform-settings", "Settings", "settings", 5],
       ].map(([id, label, kind, sortOrder]) =>
         node({
           id: id as string,
@@ -297,10 +308,11 @@ describe("owner-derived shell resources", () => {
     ]);
     expect(groups[1].nodes.map((n) => n.label)).toEqual([
       "Intelligence",
+      "Notebooks",
       "Wiki",
       "Settings",
     ]);
-    expect(groups[1].nodes[2]?.children.map((n) => n.label)).toEqual([
+    expect(groups[1].nodes[3]?.children.map((n) => n.label)).toEqual([
       "Records",
       "Shared",
     ]);
@@ -602,6 +614,15 @@ describe("owner-derived shell resources", () => {
     ).toEqual({
       kind: "surface",
       surface: expect.objectContaining({ tab: "personal-vault" }),
+    });
+    expect(
+      shellResourceTarget(findNode(OWNED_TREE, "you-notebooks")!)
+    ).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({
+        tab: "notebooks",
+        event: "godmode:open-notebooks",
+      }),
     });
     expect(shellResourceTarget(findNode(OWNED_TREE, "you-canvas")!)).toBeNull();
     expect(

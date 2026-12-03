@@ -39,6 +39,7 @@ import UserTasksPage from "./pages/UserTasks";
 import Notifications from "./pages/Notifications";
 import Wiki from "./pages/Wiki";
 import WikiPage from "./pages/WikiPage";
+import Notebooks from "./pages/Notebooks";
 import CodingWorkspacePage from "./pages/coding/CodingWorkspacePage";
 import BrowserStagePage from "./pages/browser/BrowserStagePage";
 import ReleaseSubmissionsPage from "./pages/ReleaseSubmissionsPage";
@@ -46,12 +47,6 @@ import RecordListPage from "./pages/records/RecordListPage";
 import RecordFormPage from "./pages/records/RecordFormPage";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { AppHeader } from "@/components/AppHeader";
 import { AppFooter } from "@/components/AppFooter";
@@ -65,6 +60,7 @@ import {
   TASKS_PATH,
   NOTIFICATIONS_PATH,
   WIKI_PATH,
+  NOTEBOOKS_PATH,
   CODING_PATH,
   BROWSER_PATH,
   RELEASES_PATH,
@@ -393,6 +389,7 @@ function AppRoutes({
       <Route path={NOTIFICATIONS_PATH} element={<Notifications />} />
       <Route path={WIKI_PATH} element={<Wiki />} />
       <Route path={`${WIKI_PATH}/:slug`} element={<WikiPage />} />
+      <Route path={NOTEBOOKS_PATH} element={<Notebooks />} />
       <Route path={CODING_PATH} element={<CodingWorkspacePage />} />
       <Route path={BROWSER_PATH} element={<BrowserStagePage />} />
       <Route path={RELEASES_PATH} element={<ReleaseSubmissionsPage />} />
@@ -514,7 +511,6 @@ function AuthGatedApp() {
   const [pluginsReady, setPluginsReady] = useState(false);
   const [pluginsEpoch, setPluginsEpoch] = useState(0);
   const [saas, setSaas] = useState<boolean | null>(null);
-  const [forceAuth, setForceAuth] = useState(false);
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
 
@@ -610,10 +606,13 @@ function AuthGatedApp() {
   }, [isProductSession, needsAuthInterstitial, needsWorkspace]);
 
   useEffect(() => {
-    const onOpenAuth = () => setForceAuth(true);
+    const onOpenAuth = () => {
+      if (isProductSession) return;
+      window.dispatchEvent(new CustomEvent("godmode:open-inline-auth"));
+    };
     window.addEventListener("godmode:open-auth", onOpenAuth);
     return () => window.removeEventListener("godmode:open-auth", onOpenAuth);
-  }, []);
+  }, [isProductSession]);
 
   // Legacy /signup and /login paths → Graph AuthGate query (plan/email preserved).
   useEffect(() => {
@@ -624,18 +623,14 @@ function AuthGatedApp() {
     navigate({ pathname: "/", search: `?${params.toString()}` }, { replace: true });
   }, [pathname, search, navigate]);
 
-  // User node navigates to /?auth=1; honor the query so AuthGate survives remount/HMR.
+  // User node navigates to /?auth=1; the visitor chat hosts the AuthGate inline.
   const forceAuthFromUrl = new URLSearchParams(search).get("auth") === "1";
-  const showAuthGate = forceAuth || forceAuthFromUrl;
+  const showAuthGate = forceAuthFromUrl;
 
-  const closeAuthOverlay = () => {
-    setForceAuth(false);
-    if (!forceAuthFromUrl) return;
-    const params = new URLSearchParams(search);
-    params.delete("auth");
-    const qs = params.toString();
-    navigate({ pathname, search: qs ? `?${qs}` : "" }, { replace: true });
-  };
+  useEffect(() => {
+    if (!showAuthGate || isProductSession) return;
+    window.dispatchEvent(new CustomEvent("godmode:open-inline-auth"));
+  }, [isProductSession, showAuthGate]);
 
   if (loading || (authenticated && saas === null)) {
     return (
@@ -645,40 +640,14 @@ function AuthGatedApp() {
     );
   }
 
-  // Pre-auth + soft visitor sessions: chat-first shell; AuthGate opens in a Dialog.
+  // Pre-auth + soft visitor sessions: chat-first shell. AuthGate is embedded
+  // in the chat transcript, not a modal, so the visitor keeps their context.
   if (!isProductSession) {
     landPublicChatOnIntelligence();
-    const signupFromUrl =
-      new URLSearchParams(search).get("signup") === "1";
     return (
       <StructureProvider>
         <IntelligenceProvider>
           <ChatAppShell />
-          <Dialog
-            open={showAuthGate}
-            onOpenChange={(open) => {
-              if (open) {
-                setForceAuth(true);
-                return;
-              }
-              closeAuthOverlay();
-            }}
-          >
-            <DialogContent
-              className="max-h-[90vh] overflow-y-auto sm:max-w-md"
-              showCloseButton
-            >
-              <DialogTitle className="sr-only">
-                {signupFromUrl ? "Choose a plan" : "Sign in"}
-              </DialogTitle>
-              <DialogDescription className="sr-only">
-                {signupFromUrl
-                  ? "Pick a GodMode Cloud plan, pay, then create your account."
-                  : "Sign in or create a GodMode account without leaving chat."}
-              </DialogDescription>
-              <AuthGate embedded />
-            </DialogContent>
-          </Dialog>
         </IntelligenceProvider>
       </StructureProvider>
     );

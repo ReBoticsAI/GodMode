@@ -37,6 +37,11 @@ export interface AgentRunRequest {
   };
   /** Ceiling of tool names the agent may ever advertise this turn (full catalog). */
   toolExpandCeilingNames?: string[] | null;
+  /**
+   * Force the first model step to call this tool, then fall back to auto.
+   * Visitor guide turns use this so a weak free model opens the inferred page.
+   */
+  forceFirstTool?: string;
   delegationDepth?: number;
   onToken?: (chunk: string) => void;
   onToolCall?: (
