@@ -197,7 +197,7 @@ export function WikiContent({
               <li
                 key={p.id}
                 className={cn(
-                  "rounded-lg border bg-card shadow-sm",
+                  "rounded-2xl border border-border/70 bg-card/40",
                   embedded ? "p-3" : "p-4"
                 )}
               >
@@ -262,7 +262,7 @@ export function WikiContent({
                 type="button"
                 onClick={() => openArticle(p.slug)}
                 className={cn(
-                  "flex w-full flex-col gap-1 rounded-lg border bg-card text-left shadow-sm transition-colors hover:bg-accent/40",
+                  "flex w-full flex-col gap-1 rounded-2xl border border-border/70 bg-card/40 text-left transition-colors hover:bg-accent/40",
                   embedded ? "p-3" : "p-4"
                 )}
               >
