@@ -837,11 +837,11 @@ export function ChatTurn({
         }
         return (
           <Trace key={index}>
-            {group.parts.map((part) => {
+            {group.parts.map((part, partIndex) => {
               if (part.kind === "thinking") {
                 return (
                   <ThinkingPart
-                    key={`thinking-${part.startedAt}`}
+                    key={`thinking-${index}-${partIndex}`}
                     text={part.text}
                     startedAt={part.startedAt}
                     endedAt={part.endedAt}
@@ -869,7 +869,7 @@ export function ChatTurn({
               if (part.kind === "todos") {
                 return (
                   <TodosPart
-                    key={`todos-${index}`}
+                    key={`todos-${index}-${partIndex}`}
                     items={Array.isArray(part.items) ? part.items : []}
                     kanbanCards={kanbanTodoCards}
                   />

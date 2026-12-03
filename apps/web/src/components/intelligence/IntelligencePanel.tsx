@@ -1936,9 +1936,6 @@ export function IntelligencePanel({
     }
     const visitorPage =
       isVisitor && !isDmMode ? visitorPageIntent(text) : null;
-    if (visitorPage) {
-      onOpenPublicResource(visitorPage.resourceId);
-    }
     const turnAgentId = isVisitor ? VISITOR_AGENT_ID : activeAgentId;
 
     if (isDmMode && activeConversationId) {
@@ -2240,6 +2237,9 @@ export function IntelligencePanel({
           const display = toolUseFailure
             ? errorText
             : `⚠️ ${errorText}${convertLine}`;
+          if (toolUseFailure && visitorPage) {
+            onOpenPublicResource(visitorPage.resourceId);
+          }
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
