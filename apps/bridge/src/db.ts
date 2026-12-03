@@ -19,10 +19,12 @@ import { registerAiResearchRunsMigration } from "./services/ai-research-runs-mig
 import { ensureWikiWorkspaceSchema } from "./services/wiki-workspace-migrate.js";
 import { ensureHooksWorkspaceSchema } from "./services/hooks-workspace-migrate.js";
 import { ensurePlatformEventsWorkspaceSchema } from "./services/platform-events-workspace-migrate.js";
+import { migrateNotebookWorkspaceSchema } from "./services/notebook-workspace-migrate.js";
 import {
   migrateCanvasWriteKindV51,
   migrateChatFirstShellTreeV48,
   migrateMarketplaceCategory,
+  migrateNotebooksDirectoryV55,
   migrateOwnerBasedShellTreeV50,
   migrateShellResourceCategories,
   migrateShellResourceSurfaces,
@@ -1420,9 +1422,18 @@ export const TENANT_BOOT_MIGRATIONS = [
     up: migrateScrubPluginContributionCrossClaims,
   },
   // v53 is registered via registerStructurePluginIdMigration() (structure_plugin_id_v1).
-  // v54 is registered via registerAiResearchRunsMigration() (ai_research_runs_v1) — Train.
-  // v55 is notebook_workspace_schema_v1 on the Notebook branch (do not reuse 54/55 here).
+  // v54 is registered via registerAiResearchRunsMigration() (ai_research_runs_v1) - Train.
+  {
+    version: 55,
+    name: "notebook_workspace_schema_v1",
+    up: migrateNotebooksWorkspaceAndDirectory,
+  },
 ] as const;
+
+function migrateNotebooksWorkspaceAndDirectory(db: Database.Database): void {
+  migrateNotebookWorkspaceSchema(db);
+  migrateNotebooksDirectoryV55(db);
+}
 
 function migrateAiChatsTurnStateSchema(db: Database.Database): void {
   if (!tableExists(db, "ai_chats")) return;

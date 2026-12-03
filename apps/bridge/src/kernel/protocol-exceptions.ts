@@ -1492,4 +1492,52 @@ export const PROTOCOL_EXCEPTIONS: readonly ProtocolException[] = [
       "Refresh publisher release metrics from GitHub API (#445); not ObjectType Record CRUD.",
     authenticatedDomainMutations: "none",
   },
+  {
+    id: "notebooks-create",
+    methods: ["POST"],
+    pathPattern: "/api/notebooks",
+    rationale:
+      "Directory Notebooks Phase 1 binder create on Workspace SQLite; personal research session SoR pending ObjectType cutover.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "notebooks-patch",
+    methods: ["PATCH"],
+    pathPattern: "/api/notebooks/:",
+    rationale:
+      "Directory Notebooks Phase 1 binder update (title / chat bind); not ObjectType Record CRUD yet.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "notebooks-delete",
+    methods: ["DELETE"],
+    pathPattern: "/api/notebooks/:",
+    rationale:
+      "Directory Notebooks Phase 1 binder delete; not ObjectType Record CRUD yet.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "notebooks-sources-add",
+    methods: ["POST"],
+    pathPattern: "/api/notebooks/:/sources",
+    rationale:
+      "Grant Wiki/Vault sources into a notebook; grant rows are binder metadata, not ObjectType Record CRUD yet.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "notebooks-sources-remove",
+    methods: ["DELETE"],
+    pathPattern: "/api/notebooks/:/sources/:",
+    rationale:
+      "Revoke a notebook source grant; binder metadata, not ObjectType Record CRUD yet.",
+    authenticatedDomainMutations: "none",
+  },
+  {
+    id: "notebooks-notes-create",
+    methods: ["POST"],
+    pathPattern: "/api/notebooks/:/notes",
+    rationale:
+      "Create notebook-local notes (not Wiki pages); Phase 1 binder rows pending ObjectType cutover.",
+    authenticatedDomainMutations: "none",
+  },
 ] as const;

@@ -904,6 +904,18 @@ export function seedShellResources(db: AppDatabase): void {
       sortOrder: 4,
     },
     {
+      id: "you-notebooks",
+      parentId: "you",
+      label: "Notebooks",
+      icon: "notebook-pen",
+      segment: "notebooks",
+      kind: "notebooks",
+      ownerKind: "person",
+      ownerId: "self",
+      builtIn: 1,
+      sortOrder: 5,
+    },
+    {
       id: "you-canvas",
       parentId: "you",
       label: "Canvas",
@@ -913,7 +925,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 5,
+      sortOrder: 6,
     },
     {
       id: "you-contacts",
@@ -925,7 +937,7 @@ export function seedShellResources(db: AppDatabase): void {
       ownerKind: "person",
       ownerId: "self",
       builtIn: 1,
-      sortOrder: 6,
+      sortOrder: 7,
     },
     {
       id: "platform-intelligence",
@@ -1262,6 +1274,40 @@ export function migrateCanvasWriteKindV51(db: AppDatabase): void {
   ).run();
   db.prepare(
     `DELETE FROM structure_nodes WHERE id='you-write' AND built_in=1`
+  ).run();
+  reorderShellResources(db);
+}
+
+/**
+ * Personal Directory Notebooks peer of Vault / Canvas. Idempotent upsert for
+ * already-seeded trees (v55).
+ */
+export function migrateNotebooksDirectoryV55(db: AppDatabase): void {
+  seedShellResources(db);
+  upsertNode(db, {
+    id: "you-notebooks",
+    parentId: "you",
+    label: "Notebooks",
+    icon: "notebook-pen",
+    segment: "notebooks",
+    kind: "notebooks",
+    rightSidebar: null,
+    sortOrder: 5,
+    ownerKind: "person",
+    ownerId: "self",
+  });
+  db.prepare(
+    `UPDATE structure_nodes
+        SET sort_order=CASE id
+          WHEN 'you-personal-vault' THEN 4
+          WHEN 'you-notebooks' THEN 5
+          WHEN 'you-canvas' THEN 6
+          WHEN 'you-contacts' THEN 7
+          ELSE sort_order
+        END
+      WHERE built_in=1 AND id IN (
+        'you-personal-vault','you-notebooks','you-canvas','you-contacts'
+      )`
   ).run();
   reorderShellResources(db);
 }

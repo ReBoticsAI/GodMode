@@ -103,11 +103,31 @@ describe("chat-first shell resource tree (#875)", () => {
     expect(wiki.parent_id).toBe("platform");
     expect(wiki.sort_order).toBe(1);
 
+    const notebooks = db
+      .prepare(
+        `SELECT parent_id, kind, sort_order FROM structure_nodes WHERE id='you-notebooks'`
+      )
+      .get() as { parent_id: string; kind: string; sort_order: number };
+    expect(notebooks.parent_id).toBe("you");
+    expect(notebooks.kind).toBe("notebooks");
+    expect(notebooks.sort_order).toBe(5);
+
     const canvas = db
       .prepare(`SELECT parent_id, sort_order FROM structure_nodes WHERE id='you-canvas'`)
       .get() as { parent_id: string; sort_order: number };
     expect(canvas.parent_id).toBe("you");
-    expect(canvas.sort_order).toBe(5);
+    expect(canvas.sort_order).toBe(6);
+
+    expect(migrationName(db, 55)).toBe("notebook_workspace_schema_v1");
+    expect(
+      (
+        db
+          .prepare(
+            `SELECT name FROM sqlite_master WHERE type='table' AND name='notebooks'`
+          )
+          .get() as { name: string } | undefined
+      )?.name
+    ).toBe("notebooks");
 
     const retired = db
       .prepare(
@@ -134,7 +154,7 @@ describe("chat-first shell resource tree (#875)", () => {
     const contacts = db
       .prepare(`SELECT sort_order FROM structure_nodes WHERE id='you-contacts'`)
       .get() as { sort_order: number };
-    expect(contacts.sort_order).toBe(6);
+    expect(contacts.sort_order).toBe(7);
   });
 
   it("reapplies the final reshape for tenants that recorded later migrations early", () => {

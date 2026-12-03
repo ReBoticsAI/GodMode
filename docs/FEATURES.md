@@ -30,6 +30,7 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 - [Rules](features/rules.md) - Behavior constraints attached to the active agent.
 - [Skills](features/skills.md) - Reusable playbooks the agent can invoke.
 - [Memory](features/memory.md) - Semantic facts (global or chat-scoped); hybrid RAG when embeddings are enabled.
+- [Notebooks](features/notebooks.md) - Personal research binders with grant-scoped Wiki/Vault sources and grounded chat.
 - [Artifacts](features/artifacts.md) - Generated outputs linked to agent work.
 - [Reflection](features/reflection.md) - Queued knowledge proposals and RAG maintenance for review before merge.
 - [Tools](features/tools.md) - Platform tools allowlisted for the active agent.

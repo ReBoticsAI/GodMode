@@ -1154,6 +1154,10 @@ export interface AiChatRequest {
   pathId?: string;
   /** Desktop OS for the local download offer: windows, macos, or linux. */
   clientOs?: string;
+  /** Directory Notebook session: grant-scoped tool pack + RAG. */
+  notebookId?: string;
+  /** Dogfood / notebook override for Systems-1 toolSet. */
+  forceToolSet?: string;
 }
 
 export interface AiStreamHandlers {
@@ -9955,4 +9959,110 @@ export function approveWikiProposal(id: string) {
 
 export function rejectWikiProposal(id: string) {
   return actionDto<{ ok: boolean }>("WikiProposal", "reject", {}, id, true);
+}
+
+export interface Notebook {
+  id: string;
+  tenant_id: string;
+  user_id: string;
+  title: string;
+  chat_session_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type NotebookSourceKind =
+  | "wiki_page"
+  | "vault_secret"
+  | "record"
+  | "plugin";
+
+export interface NotebookSource {
+  id: string;
+  notebook_id: string;
+  source_kind: NotebookSourceKind;
+  source_id: string;
+  label: string | null;
+  created_at: string;
+}
+
+export interface NotebookNote {
+  id: string;
+  notebook_id: string;
+  title: string;
+  body_markdown: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotebookGrantables {
+  wikiPages: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    space: string | null;
+    visibility: string;
+  }>;
+  vaultItems: Array<{
+    id: string;
+    name: string;
+    ownerKind: string;
+  }>;
+}
+
+export function fetchNotebooks() {
+  return api<{ notebooks: Notebook[] }>("/notebooks");
+}
+
+export function createNotebook(title: string) {
+  return api<{ notebook: Notebook }>("/notebooks", {
+    method: "POST",
+    body: JSON.stringify({ title }),
+  });
+}
+
+export function fetchNotebook(id: string) {
+  return api<{
+    notebook: Notebook;
+    sources: NotebookSource[];
+    notes: NotebookNote[];
+  }>(`/notebooks/${id}`);
+}
+
+export function deleteNotebook(id: string) {
+  return api<void>(`/notebooks/${id}`, { method: "DELETE" });
+}
+
+export function fetchNotebookGrantables() {
+  return api<NotebookGrantables>("/notebooks/grantables");
+}
+
+export function addNotebookSource(
+  notebookId: string,
+  body: {
+    sourceKind: NotebookSourceKind;
+    sourceId: string;
+    label?: string;
+  }
+) {
+  return api<{ source: NotebookSource }>(`/notebooks/${notebookId}/sources`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function removeNotebookSource(notebookId: string, sourceRowId: string) {
+  return api<void>(`/notebooks/${notebookId}/sources/${sourceRowId}`, {
+    method: "DELETE",
+  });
+}
+
+export function createNotebookNote(
+  notebookId: string,
+  body: { title: string; bodyMarkdown?: string }
+) {
+  return api<{ note: NotebookNote }>(`/notebooks/${notebookId}/notes`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 }

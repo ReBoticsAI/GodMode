@@ -113,6 +113,12 @@ import type { ReflectionService } from "../services/reflection-service.js";
 import type { MemoryMaintenanceService } from "../services/memory-maintenance.js";
 import { getHybridWikiText } from "../services/wiki-rag.js";
 import {
+  bindNotebookChatSession,
+  getNotebook,
+  getNotebookWikiOverride,
+  updateNotebook,
+} from "../services/notebook-service.js";
+import {
   getReflectionConfig,
   patchReflectionConfig,
 } from "../services/reflection-config.js";
@@ -1882,6 +1888,7 @@ export function createAiRouter(
       forceHarnessProfileId: rawForceHarnessProfileId,
       forceSystemDelta: rawForceSystemDelta,
       benchRunId: rawBenchRunId,
+      notebookId: rawNotebookId,
     } = body as {
       chatId?: string;
       message: string;
@@ -1904,7 +1911,12 @@ export function createAiRouter(
       forceHarnessProfileId?: string;
       forceSystemDelta?: string;
       benchRunId?: string;
+      notebookId?: string;
     };
+    const notebookId =
+      typeof rawNotebookId === "string" && rawNotebookId.trim()
+        ? rawNotebookId.trim()
+        : undefined;
 
     const forceRosterId =
       typeof rawForceRosterId === "string" && rawForceRosterId.trim()
@@ -1913,7 +1925,9 @@ export function createAiRouter(
     const forceToolSet =
       typeof rawForceToolSet === "string" && rawForceToolSet.trim()
         ? rawForceToolSet.trim()
-        : undefined;
+        : notebookId
+          ? "notebook"
+          : undefined;
     const forceInferencePlane =
       rawForceInferencePlane === "user" ? "user" : "platform";
     const forceAutoRoute = rawForceAutoRoute === true;
@@ -2152,6 +2166,23 @@ export function createAiRouter(
           ).id;
         }
 
+        if (notebookId && auth.tenantId) {
+          try {
+            getNotebook(workDb, notebookId, {
+              tenantId: auth.tenantId,
+              userId: auth.user.id,
+            });
+            updateNotebook(workDb, notebookId, {
+              tenantId: auth.tenantId,
+              userId: auth.user.id,
+              chatSessionId: activeChatId,
+            });
+            bindNotebookChatSession(workDb, notebookId, activeChatId);
+          } catch (bindErr) {
+            console.warn("[ai/chat] notebook bind failed", bindErr);
+          }
+        }
+
         userMsgId = createRecord(
           workDb,
           "ChatMessage",
@@ -2226,6 +2257,7 @@ export function createAiRouter(
         forceHarnessProfileId: effectiveForceHarnessProfileId,
         forceSystemDelta,
         benchRunId,
+        notebookId,
       },
     };
 
@@ -2265,6 +2297,7 @@ export function createAiRouter(
       forceHarnessProfileId,
       forceSystemDelta,
       benchRunId,
+      notebookId,
     } = prepared;
 
     const workTenantId = work.tenantId;
@@ -2686,21 +2719,34 @@ export function createAiRouter(
       ];
       const wikiTenantId =
         auth.tenantId ?? wikiTenantIds[0] ?? scope.tenantId ?? null;
-      wikiOverride = wikiTenantId
-        ? await getHybridWikiText(
-            getTenantDb(wikiTenantId),
-            embeddings?.isEmbedderReady()
-              ? embeddings.getEmbeddingClient()
-              : undefined,
-            message?.trim() ?? "",
-            {
-              tenantIds: wikiTenantIds.length
-                ? wikiTenantIds
-                : [wikiTenantId],
-              topK: config.embeddings.wikiRagTopK,
-            }
-          )
-        : "";
+      if (notebookId && wikiTenantId) {
+        // Hard filter: notebook sessions only inject granted wiki sources.
+        // Global memory and hybrid wiki are skipped to prevent grant leakage.
+        memoryOverride = "";
+        capabilitiesOverride = undefined;
+        wikiOverride = getNotebookWikiOverride(
+          getTenantDb(wikiTenantId),
+          notebookId,
+          message?.trim() ?? "",
+          { topK: config.embeddings.wikiRagTopK }
+        );
+      } else {
+        wikiOverride = wikiTenantId
+          ? await getHybridWikiText(
+              getTenantDb(wikiTenantId),
+              embeddings?.isEmbedderReady()
+                ? embeddings.getEmbeddingClient()
+                : undefined,
+              message?.trim() ?? "",
+              {
+                tenantIds: wikiTenantIds.length
+                  ? wikiTenantIds
+                  : [wikiTenantId],
+                topK: config.embeddings.wikiRagTopK,
+              }
+            )
+          : "";
+      }
     } catch (prepErr) {
       const prepMessage =
         prepErr instanceof Error ? prepErr.message : String(prepErr);
@@ -3273,6 +3319,7 @@ export function createAiRouter(
                 : undefined;
             },
             chatId: activeChatId,
+            notebookId,
             bridgePort,
             llm,
             queue,

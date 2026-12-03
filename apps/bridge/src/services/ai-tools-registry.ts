@@ -2386,6 +2386,85 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
       },
     },
   },
+  // --- Notebook (grant-scoped research session) ---
+  {
+    name: "list_notebook_sources",
+    description:
+      "List sources granted to the active notebook. Only these sources may be read or cited.",
+    mode: "auto",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "read_granted_source",
+    description:
+      "Read one granted notebook source (wiki page text, or vault item metadata). Ungranted sources are rejected.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        sourceKind: {
+          type: "string",
+          enum: ["wiki_page", "vault_secret", "record", "plugin"],
+        },
+        sourceId: { type: "string" },
+      },
+      required: ["sourceKind", "sourceId"],
+    },
+  },
+  {
+    name: "search_notebook",
+    description:
+      "Search granted notebook wiki sources only. Does not search the global wiki.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        q: { type: "string", description: "Search query" },
+      },
+      required: ["q"],
+    },
+  },
+  {
+    name: "cite_sources",
+    description:
+      "Return citation objects for granted sources used in the answer. Pass source ids that were granted.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        citations: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              sourceKind: {
+                type: "string",
+                enum: ["wiki_page", "vault_secret", "record", "plugin"],
+              },
+              sourceId: { type: "string" },
+              quote: { type: "string" },
+            },
+            required: ["sourceKind", "sourceId"],
+          },
+        },
+      },
+      required: ["citations"],
+    },
+  },
+  {
+    name: "write_notebook_note",
+    description: "Create a notebook-local note (not a Wiki page).",
+    mode: "auto",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string" },
+        bodyMarkdown: { type: "string" },
+      },
+      required: ["title"],
+    },
+  },
   {
     name: supersededStaticName("create_wiki_page"),
     description:

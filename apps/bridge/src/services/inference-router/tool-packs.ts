@@ -13,6 +13,7 @@ export const TOOL_SETS: ToolSet[] = [
   "git",
   "coding",
   "vault",
+  "notebook",
   "full",
 ];
 
@@ -83,6 +84,15 @@ const VAULT = [
   "remember",
 ] as const;
 
+const NOTEBOOK = [
+  ...ASK_USER,
+  "list_notebook_sources",
+  "read_granted_source",
+  "search_notebook",
+  "cite_sources",
+  "write_notebook_note",
+] as const;
+
 const LIGHT = [...ASK_USER, ...BROWSER] as const;
 
 /** Pack id → tool names (does not include request_tools). */
@@ -94,6 +104,7 @@ export const TOOL_PACK_NAMES: Record<Exclude<ToolSet, "none" | "full">, readonly
     git: [...ASK_USER, ...GIT],
     coding: [...ASK_USER, ...CODING],
     vault: VAULT,
+    notebook: NOTEBOOK,
   };
 
 export function isToolSet(v: unknown): v is ToolSet {

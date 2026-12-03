@@ -332,6 +332,7 @@ export type LeftRailTab =
   | "platform-vault"
   | "admin"
   | "wiki"
+  | "notebooks"
   | "support"
   | "settings"
   | "shared"

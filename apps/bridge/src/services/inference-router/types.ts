@@ -24,6 +24,7 @@ export type ToolSet =
   | "git"
   | "coding"
   | "vault"
+  | "notebook"
   | "full";
 
 export type DecisionSource = "heuristic" | "model" | "embeddings" | "merged";

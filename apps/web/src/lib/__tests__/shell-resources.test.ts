@@ -121,13 +121,19 @@ const OWNED_TREE: StructureNode[] = [
         ["you-tasks", "Tasks", "tasks", 2],
         ["you-calendar", "Calendar", "calendar", 3],
         ["you-personal-vault", "Vault", "personal-vault", 4],
+        ["you-notebooks", "Notebooks", "notebooks", 5],
       ].map(([id, label, kind, sortOrder]) =>
         node({
           id: id as string,
           label: label as string,
           kind: kind as string,
           parentId: "you",
-          icon: id === "you-personal-vault" ? "vault" : "folder",
+          icon:
+            id === "you-personal-vault"
+              ? "vault"
+              : id === "you-notebooks"
+                ? "notebook-pen"
+                : "folder",
           ownerKind: "person",
           ownerId: "self",
           sortOrder: sortOrder as number,
@@ -141,7 +147,7 @@ const OWNED_TREE: StructureNode[] = [
         parentId: "you",
         ownerKind: "person",
         ownerId: "self",
-        sortOrder: 5,
+        sortOrder: 6,
       }),
       node({
         id: "you-contacts",
@@ -150,7 +156,7 @@ const OWNED_TREE: StructureNode[] = [
         parentId: "you",
         ownerKind: "person",
         ownerId: "self",
-        sortOrder: 6,
+        sortOrder: 7,
       }),
     ],
   }),
@@ -292,6 +298,7 @@ describe("owner-derived shell resources", () => {
       "Tasks",
       "Contacts",
       "Vault",
+      "Notebooks",
       "Canvas",
       "Digital You",
     ]);
@@ -602,6 +609,15 @@ describe("owner-derived shell resources", () => {
     ).toEqual({
       kind: "surface",
       surface: expect.objectContaining({ tab: "personal-vault" }),
+    });
+    expect(
+      shellResourceTarget(findNode(OWNED_TREE, "you-notebooks")!)
+    ).toEqual({
+      kind: "surface",
+      surface: expect.objectContaining({
+        tab: "notebooks",
+        event: "godmode:open-notebooks",
+      }),
     });
     expect(shellResourceTarget(findNode(OWNED_TREE, "you-canvas")!)).toBeNull();
     expect(

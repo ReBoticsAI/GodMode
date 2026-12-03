@@ -63,6 +63,7 @@ import { createNotificationsRouter } from "./routes/notifications.js";
 import { createHooksRouter, createEventsRouter } from "./routes/hooks.js";
 import { createSupportRouter } from "./routes/support.js";
 import { createWikiRouter } from "./routes/wiki.js";
+import { createNotebooksRouter } from "./routes/notebooks.js";
 import { createBankRouter } from "./routes/bank.js";
 import { createIntegrationsRouter } from "./routes/integrations.js";
 import { createGithubIntegrationRouter } from "./routes/github-integration.js";
@@ -560,6 +561,7 @@ app.use("/api/hooks", createHooksRouter());
 app.use("/api/events", createEventsRouter());
 app.use("/api/support", createSupportRouter());
 app.use("/api/wiki", createWikiRouter(embeddingManager));
+app.use("/api/notebooks", createNotebooksRouter());
 app.use("/api/bank", createBankRouter());
 // Calendar/email status helpers are local-connector oriented (client installs).
 if (!config.isHub) {
