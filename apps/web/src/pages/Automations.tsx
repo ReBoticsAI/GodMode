@@ -338,7 +338,7 @@ function HooksManager({
       ) : (
         <ul className="grid gap-3">
           {visibleHooks.map((h) => (
-            <li key={h.id} className="rounded-lg border bg-card p-4 shadow-sm">
+            <li key={h.id} className="rounded-2xl border border-border/70 bg-card/40 p-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -718,7 +718,7 @@ function HooksManager({
           ) : (
             <ul className="flex flex-col gap-2">
               {runs.map((r) => (
-                <li key={r.id} className="rounded-md border px-3 py-2 text-sm">
+                <li key={r.id} className="rounded-xl border border-border/70 px-3 py-2 text-sm">
                   <div className="flex items-center justify-between gap-2">
                     <Badge
                       variant={
@@ -827,7 +827,7 @@ function EventsList({ agentId }: { agentId: string }) {
       ) : (
         <ul className="grid gap-2">
           {events.map((ev) => (
-            <li key={ev.id} className="rounded-lg border bg-card px-3 py-2 text-sm">
+            <li key={ev.id} className="rounded-xl border border-border/70 bg-card/40 px-3 py-2 text-sm">
               <div className="flex flex-wrap items-center gap-2">
                 <Badge variant="secondary" className="text-[10px]">
                   {ev.type}

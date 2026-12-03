@@ -313,7 +313,7 @@ function NotebooksBody({ embedded }: { embedded?: boolean }) {
       )}
 
       <div className="grid min-h-0 flex-1 gap-4 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside className="flex min-h-0 flex-col gap-3 border-r border-border pr-3">
+        <aside className="flex min-h-0 flex-col gap-3 border-r border-border/70 pr-3">
           <div className="flex items-center gap-2">
             <Input
               value={newTitle}
@@ -488,7 +488,7 @@ function NotebooksBody({ embedded }: { embedded?: boolean }) {
                 <div className="flex min-h-0 flex-col gap-2">
                   <h3 className="text-sm font-medium">Chat</h3>
                   <Separator />
-                  <ScrollArea className="min-h-[180px] flex-1 rounded-md border border-border p-2">
+                  <ScrollArea className="min-h-[180px] flex-1 rounded-xl border border-border/70 bg-card/30 p-2">
                     {chatLines.length === 0 ? (
                       <p className="text-sm text-muted-foreground">
                         Ask questions grounded in granted sources only.

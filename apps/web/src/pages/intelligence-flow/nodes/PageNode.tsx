@@ -11,7 +11,7 @@ export function PageNode({ id, data, selected }: NodeProps) {
   return (
     <div
       className={cn(
-        "relative min-w-[180px] max-w-[220px] rounded-lg border bg-card px-3 py-2 shadow-sm transition-shadow",
+        "relative min-w-[180px] max-w-[220px] rounded-xl border border-border/70 bg-card/40 px-3 py-2 transition-shadow hover:shadow-sm",
         d.builtIn ? "border-violet-500/40" : "border-border/70",
         selected && "ring-2 ring-primary"
       )}

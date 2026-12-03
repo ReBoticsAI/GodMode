@@ -123,7 +123,7 @@ function WorkflowNode({ data, selected }: NodeProps) {
   return (
     <div
       className={cn(
-        "min-w-[150px] max-w-[200px] rounded-lg border bg-card px-2.5 py-2 text-card-foreground shadow-sm",
+        "min-w-[150px] max-w-[200px] rounded-xl border border-border/70 bg-card/40 px-2.5 py-2 text-card-foreground",
         meta.accent,
         selected && "ring-2 ring-primary"
       )}
@@ -916,7 +916,7 @@ export function WorkflowFlow({
             type="button"
             onClick={() => addNode(kind)}
             className={cn(
-              "flex items-center gap-1.5 rounded-md border bg-card px-2 py-1.5 text-left text-xs hover:bg-muted/60",
+              "flex items-center gap-1.5 rounded-xl border border-border/70 bg-card/40 px-2 py-1.5 text-left text-xs hover:bg-muted/60",
               meta.accent
             )}
           >

@@ -157,7 +157,7 @@ function TaskCard({
     awaiting?.kind === "backtest" && (awaiting.terminalStatus || awaiting.resumeReady);
 
   return (
-    <div className="rounded-md border bg-card/60 p-2">
+    <div className="rounded-xl border border-border/70 bg-card/40 p-2">
       <div className="flex items-start gap-1.5">
         <span className="mt-0.5 shrink-0 font-medium leading-tight">{parent.title}</span>
         {onOpenBoard && (

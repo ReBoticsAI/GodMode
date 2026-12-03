@@ -3230,7 +3230,7 @@ export function IntelligencePanel({
             );
           })}
           {inlineAuth && (
-            <div className="w-full max-w-lg rounded-xl border bg-card p-4">
+            <div className="w-full max-w-lg rounded-2xl border border-border/70 bg-card/40 p-4">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <p className="text-sm font-medium">
                   Sign in or create your account

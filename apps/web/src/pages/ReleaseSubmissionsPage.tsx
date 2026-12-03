@@ -330,7 +330,7 @@ export function ReleasesContent({
 
 function Metric({ label, value }: { label: string; value: number }) {
   return (
-    <div className="rounded-lg border bg-card px-3 py-2">
+    <div className="rounded-xl border border-border/70 bg-card/40 px-3 py-2">
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="text-lg font-semibold tabular-nums">{value}</p>
     </div>
