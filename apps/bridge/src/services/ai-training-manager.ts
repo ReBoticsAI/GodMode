@@ -6,6 +6,16 @@ import { v4 as uuidv4 } from "uuid";
 import { config } from "../config.js";
 import type { AppDatabase } from "../db.js";
 import { createAdapter, getAdapter } from "./ai-adapters.js";
+import {
+  createExternalScriptBackend,
+  createPeftQloraStubBackend,
+  createScratchBudgetStubBackend,
+  getTrainerBackend,
+  listTrainerBackends,
+  registerTrainerBackend,
+  type TrainerBackendInfo,
+  type TrainerJobSpec,
+} from "./trainer-backend.js";
 
 export interface TrainingJobConfig {
   adapterName: string;
@@ -17,6 +27,10 @@ export interface TrainingJobConfig {
   epochs?: number;
   learningRate?: number;
   loraRank?: number;
+  /** Registered TrainerBackend id (peft_qlora, unsloth_qlora, scratch_budget, …). */
+  backendId?: string;
+  /** Autoresearch wall-clock budget (seconds). */
+  budgetSeconds?: number;
   [key: string]: unknown;
 }
 
@@ -33,24 +47,82 @@ export interface TrainingJobRow {
   finished_at: string | null;
 }
 
+const DEFAULT_BACKEND_ID = "unsloth_qlora";
+
 /**
- * Spawns the Python QLoRA trainer (scripts/ai/unsloth-train.py) for a job,
- * streaming stdout into the ai_training_jobs.log column and parsing progress
- * markers. The trainer writes <adapterId>.gguf into the adapters dir; on
- * success we register/point the adapter row at that file.
+ * Spawns a pluggable TrainerBackend for a job, streaming stdout into
+ * ai_training_jobs.log and parsing progress=NN% markers. On success the
+ * adapter row is pointed at the produced GGUF under adaptersDir.
+ *
+ * Core never imports Unsloth; optional Local script is an external_script backend.
  */
+/** Per-tenant managers so jobs/datasets resolve against the Workspace DB, not the boot operator pin. */
+const managersByDb = new WeakMap<AppDatabase, AiTrainingManager>();
+
+export function getAiTrainingManager(db: AppDatabase): AiTrainingManager {
+  let manager = managersByDb.get(db);
+  if (!manager) {
+    manager = new AiTrainingManager(db);
+    managersByDb.set(db, manager);
+  }
+  return manager;
+}
+
 export class AiTrainingManager {
   private activeProc: ChildProcess | null = null;
   private activeJobId: string | null = null;
+  private builtinsRegistered = false;
 
-  constructor(private readonly db: AppDatabase) {}
+  constructor(private readonly db: AppDatabase) {
+    this.ensureBuiltinBackends();
+  }
 
   private pythonBin(): string {
     return process.env.PYTHON_BIN ?? (os.platform() === "win32" ? "python" : "python3");
   }
 
-  private scriptPath(): string {
+  private unslothScriptPath(): string {
     return path.join(config.repoRoot, "scripts", "ai", "unsloth-train.py");
+  }
+
+  /** Register host built-in backends once (idempotent). Never clobber plugin registrations. */
+  ensureBuiltinBackends(): void {
+    if (this.builtinsRegistered) return;
+    this.builtinsRegistered = true;
+
+    const script = this.unslothScriptPath();
+    const unslothAvailable = fs.existsSync(script);
+    const registerIfAbsent = (backend: ReturnType<typeof createPeftQloraStubBackend>) => {
+      if (!getTrainerBackend(backend.info.id)) registerTrainerBackend(backend);
+    };
+    registerIfAbsent(
+      createExternalScriptBackend({
+        id: "unsloth_qlora",
+        kind: "unsloth_qlora",
+        label: "Unsloth QLoRA (Local optional)",
+        description:
+          "Optional Local-only path that shells scripts/ai/unsloth-train.py when the pip env exists. Not required for OSS core CI.",
+        scriptPath: script,
+        available: unslothAvailable,
+      })
+    );
+    registerIfAbsent(
+      createExternalScriptBackend({
+        id: "external_script",
+        kind: "external_script",
+        label: "External trainer script",
+        description: "Generic external Python trainer script (same contract as Unsloth Local).",
+        scriptPath: script,
+        available: unslothAvailable,
+      })
+    );
+    registerIfAbsent(createPeftQloraStubBackend());
+    registerIfAbsent(createScratchBudgetStubBackend());
+  }
+
+  listBackends(): TrainerBackendInfo[] {
+    this.ensureBuiltinBackends();
+    return listTrainerBackends();
   }
 
   listJobs(limit = 100): TrainingJobRow[] {
@@ -99,7 +171,9 @@ export class AiTrainingManager {
 
   /** Creates the adapter (disabled) + job row, then kicks off the trainer. */
   createJob(jobConfig: TrainingJobConfig): TrainingJobRow {
+    this.ensureBuiltinBackends();
     const resolved = this.resolveJobConfig(jobConfig);
+    const backendId = String(resolved.backendId ?? DEFAULT_BACKEND_ID);
 
     const adapter = createAdapter(this.db, {
       name: resolved.adapterName,
@@ -113,19 +187,23 @@ export class AiTrainingManager {
     const jobId = uuidv4();
     const outputDir = config.ai.adaptersDir;
     fs.mkdirSync(outputDir, { recursive: true });
-    const spec = {
+    const spec: TrainerJobSpec = {
       adapterId: slug(resolved.adapterName),
       adapterDbId: adapter.id,
       outputDir,
-      baseModel: resolved.baseModel,
-      llamaCppDir: resolved.llamaCppDir,
-      datasetPath: resolved.datasetPath,
-      epochs: resolved.epochs ?? 3,
-      learningRate: resolved.learningRate ?? 2e-4,
-      loraRank: resolved.loraRank ?? 16,
-      domain: resolved.domain,
-      description: resolved.description,
+      baseModel: String(resolved.baseModel),
+      llamaCppDir: resolved.llamaCppDir as string | undefined,
+      datasetPath: String(resolved.datasetPath),
+      epochs: Number(resolved.epochs ?? 3),
+      learningRate: Number(resolved.learningRate ?? 2e-4),
+      loraRank: Number(resolved.loraRank ?? 16),
+      domain: resolved.domain as string | undefined,
+      description: resolved.description as string | undefined,
       adapterName: resolved.adapterName,
+      backendId,
+      budgetSeconds:
+        typeof resolved.budgetSeconds === "number" ? resolved.budgetSeconds : undefined,
+      specFile: "", // filled just before spawn
     };
 
     this.db
@@ -139,7 +217,7 @@ export class AiTrainingManager {
     return this.getJob(jobId)!;
   }
 
-  /** Normalizes job config: resolves dataset id, defaults base model + llama.cpp dir. */
+  /** Normalizes job config: resolves dataset id, defaults base model + backend. */
   private resolveJobConfig(jobConfig: TrainingJobConfig): TrainingJobConfig {
     let datasetPath = jobConfig.datasetPath?.trim() || undefined;
     if (!datasetPath && jobConfig.datasetId) {
@@ -166,21 +244,42 @@ export class AiTrainingManager {
       epochs: jobConfig.epochs ?? 3,
       learningRate: jobConfig.learningRate ?? 2e-4,
       loraRank: jobConfig.loraRank ?? 16,
+      backendId: jobConfig.backendId?.trim() || DEFAULT_BACKEND_ID,
     };
   }
 
-  private spawnTrainer(jobId: string, spec: Record<string, unknown>): void {
+  private spawnTrainer(jobId: string, spec: TrainerJobSpec): void {
     const specFile = path.join(os.tmpdir(), `ai-train-${jobId}.json`);
+    const backendId = String(spec.backendId ?? DEFAULT_BACKEND_ID);
+    const backend = getTrainerBackend(backendId);
+    if (!backend) {
+      this.markError(jobId, `Unknown trainer backend: ${backendId}`);
+      return;
+    }
+
+    const writableSpec: TrainerJobSpec = { ...spec, specFile };
     try {
-      fs.writeFileSync(specFile, JSON.stringify(spec, null, 2), "utf8");
+      fs.writeFileSync(specFile, JSON.stringify(writableSpec, null, 2), "utf8");
     } catch (err) {
       this.markError(jobId, `Failed to write job spec: ${String(err)}`);
       return;
     }
 
-    const script = this.scriptPath();
-    if (!fs.existsSync(script)) {
-      this.markError(jobId, `Trainer script not found: ${script}`);
+    let spawnPlan;
+    try {
+      spawnPlan = backend.resolveSpawn({
+        jobId,
+        spec: writableSpec,
+        pythonBin: this.pythonBin(),
+        repoRoot: config.repoRoot,
+      });
+    } catch (err) {
+      this.markError(jobId, err instanceof Error ? err.message : String(err));
+      try {
+        fs.unlinkSync(specFile);
+      } catch {
+        /* ignore */
+      }
       return;
     }
 
@@ -192,12 +291,13 @@ export class AiTrainingManager {
 
     let proc: ChildProcess;
     try {
-      proc = spawn(this.pythonBin(), [script, specFile], {
-        cwd: config.repoRoot,
+      proc = spawn(spawnPlan.command, spawnPlan.args, {
+        cwd: spawnPlan.cwd ?? config.repoRoot,
+        env: spawnPlan.env ? { ...process.env, ...spawnPlan.env } : undefined,
         windowsHide: true,
       });
     } catch (err) {
-      this.markError(jobId, `Failed to spawn python: ${String(err)}`);
+      this.markError(jobId, `Failed to spawn trainer: ${String(err)}`);
       return;
     }
     this.activeProc = proc;
@@ -216,7 +316,25 @@ export class AiTrainingManager {
       this.markError(jobId, err.message);
     });
 
+    const budgetMs =
+      typeof spec.budgetSeconds === "number" && spec.budgetSeconds > 0
+        ? Math.floor(spec.budgetSeconds * 1000)
+        : 0;
+    let budgetTimer: NodeJS.Timeout | null = null;
+    if (budgetMs > 0) {
+      budgetTimer = setTimeout(() => {
+        if (this.activeJobId !== jobId || !this.activeProc) return;
+        this.appendLog(jobId, `\n[host] wall-clock budget ${spec.budgetSeconds}s reached; stopping\n`);
+        try {
+          this.activeProc.kill("SIGTERM");
+        } catch {
+          /* ignore */
+        }
+      }, budgetMs);
+    }
+
     proc.on("exit", (code) => {
+      if (budgetTimer) clearTimeout(budgetTimer);
       if (this.activeJobId === jobId) {
         this.activeProc = null;
         this.activeJobId = null;
@@ -236,7 +354,6 @@ export class AiTrainingManager {
         const adapterId = String(spec.adapterId ?? "");
         const outFile = path.join(String(spec.outputDir), `${adapterId}.gguf`);
         if (adapterDbId && getAdapter(this.db, adapterDbId) && fs.existsSync(outFile)) {
-          // point adapter at the produced file (trainer may have chosen the name)
           this.db
             .prepare(`UPDATE ai_adapters SET path = ?, updated_at = datetime('now') WHERE id = ?`)
             .run(outFile, adapterDbId);
@@ -272,9 +389,11 @@ export class AiTrainingManager {
 }
 
 function slug(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 48) || "adapter";
+  return (
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 48) || "adapter"
+  );
 }

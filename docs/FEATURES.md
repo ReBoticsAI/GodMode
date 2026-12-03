@@ -22,6 +22,7 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 - [Model harness profiles](features/model-harness-profiles.md) - Per-family tool mode, sampling, and discovery middleware.
 - [Cursor Cloud](features/cursor-cloud.md) - Run Intelligence on your Cursor plan with GodMode tools.
 - [Agents](features/agents.md) - Agent lineup: Intelligence, Digital You, and specialized agents; Pipeline configures each agent.
+- [Train studio](features/train-studio.md) - Directory Plugins LoRA/QLoRA + Autoresearch studio (`godmode-plugin-train`).
 - [DMs and channels](features/dms-and-channels.md) - Direct messages and group conversations with users and agents.
 
 ## Knowledge and memory

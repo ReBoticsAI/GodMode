@@ -118,6 +118,43 @@ export interface PluginHostServices {
   registerHealthProbe?(id: string, fn: HealthProbeFn): void;
   pingHealthProbe?(id: string): Promise<{ ok: boolean; detail?: string }>;
 
+  /**
+   * Pluggable local-train backends (job-spec JSON in, progress=NN% stdout).
+   * Train/LoRA studio plugin registers peft/unsloth/scratch implementations.
+   * Core never imports Unsloth.
+   */
+  registerTrainerBackend?(backend: {
+    info: {
+      id: string;
+      kind: string;
+      label: string;
+      description?: string;
+      available: boolean;
+      supportsBudget?: boolean;
+      pluginId?: string;
+    };
+    resolveSpawn(req: {
+      jobId: string;
+      spec: Record<string, unknown>;
+      pythonBin: string;
+      repoRoot: string;
+    }): {
+      command: string;
+      args: string[];
+      cwd?: string;
+      env?: NodeJS.ProcessEnv;
+    };
+  }): void;
+  listTrainerBackends?(): Array<{
+    id: string;
+    kind: string;
+    label: string;
+    description?: string;
+    available: boolean;
+    supportsBudget?: boolean;
+    pluginId?: string;
+  }>;
+
   /** Register a named IPC line enqueue handler. */
   registerIpcEnqueue?(id: string, fn: IpcEnqueueFn): void;
   enqueueIpcLine?(id: string, line: string, chartbookKey?: string): string;

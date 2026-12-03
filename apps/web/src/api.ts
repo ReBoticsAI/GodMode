@@ -1822,10 +1822,22 @@ export interface AiTrainingJob {
   finished_at: string | null;
 }
 
+export interface AiTrainerBackend {
+  id: string;
+  kind: string;
+  label: string;
+  description?: string;
+  available: boolean;
+  supportsBudget?: boolean;
+  pluginId?: string;
+}
+
 export interface AiTrainingConfig {
   trainBaseModel: string;
   llamaCppDir: string;
   adaptersDir: string;
+  backends?: AiTrainerBackend[];
+  studioPluginId?: string;
 }
 
 export const fetchAiTrainingConfig = () => api<AiTrainingConfig>("/ai/training/config");
@@ -1892,6 +1904,9 @@ export const fetchAiTrainingJobs = () => api<{ jobs: AiTrainingJob[] }>("/ai/tra
 
 export const fetchAiTrainingJob = (id: string) => api<AiTrainingJob>(`/ai/training/jobs/${id}`);
 
+export const fetchAiTrainingBackends = () =>
+  api<{ backends: AiTrainerBackend[] }>("/ai/training/backends");
+
 export const createAiTrainingJob = (body: {
   adapterName: string;
   domain?: string;
@@ -1902,6 +1917,8 @@ export const createAiTrainingJob = (body: {
   epochs?: number;
   learningRate?: number;
   loraRank?: number;
+  backendId?: string;
+  budgetSeconds?: number;
 }) =>
   actionDto<{ id: string; job: AiTrainingJob }>("TrainingJob", "enqueue", {
     adapter_name: body.adapterName,
@@ -1913,6 +1930,8 @@ export const createAiTrainingJob = (body: {
     epochs: body.epochs,
     learning_rate: body.learningRate,
     lora_rank: body.loraRank,
+    backend_id: body.backendId,
+    budget_seconds: body.budgetSeconds,
   }, undefined, true);
 
 export const cancelAiTrainingJob = (id: string) =>

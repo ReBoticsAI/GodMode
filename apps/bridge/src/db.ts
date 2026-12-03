@@ -15,6 +15,7 @@ import { registerStructureNodesMigration, cleanupProvisionedStructureAgents } fr
 import { registerStructureRegroupMigration } from "./services/structure-regroup-migration.js";
 import { registerGroupTabsMigration } from "./services/group-tabs-migration.js";
 import { registerStructurePluginIdMigration } from "./services/structure-plugin-id-migration.js";
+import { registerAiResearchRunsMigration } from "./services/ai-research-runs-migration.js";
 import { ensureWikiWorkspaceSchema } from "./services/wiki-workspace-migrate.js";
 import { ensureHooksWorkspaceSchema } from "./services/hooks-workspace-migrate.js";
 import { ensurePlatformEventsWorkspaceSchema } from "./services/platform-events-workspace-migrate.js";
@@ -1177,6 +1178,7 @@ export function migrateTenantDb(db: Database.Database): void {
   registerStructureRegroupMigration();
   registerGroupTabsMigration();
   registerStructurePluginIdMigration();
+  registerAiResearchRunsMigration();
   for (const migration of TENANT_BOOT_MIGRATIONS) {
     registerMigration(migration.version, migration.name, migration.up);
   }
@@ -1418,6 +1420,8 @@ export const TENANT_BOOT_MIGRATIONS = [
     up: migrateScrubPluginContributionCrossClaims,
   },
   // v53 is registered via registerStructurePluginIdMigration() (structure_plugin_id_v1).
+  // v54 is registered via registerAiResearchRunsMigration() (ai_research_runs_v1) — Train.
+  // v55 is notebook_workspace_schema_v1 on the Notebook branch (do not reuse 54/55 here).
 ] as const;
 
 function migrateAiChatsTurnStateSchema(db: Database.Database): void {
@@ -1751,6 +1755,27 @@ function migrateUnifiedDataSchema(db: Database.Database): void {
       started_at TEXT,
       finished_at TEXT
     );
+
+    CREATE TABLE IF NOT EXISTS ai_research_runs (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'draft',
+      program_skill_id TEXT,
+      sandbox_root TEXT,
+      budget_seconds INTEGER NOT NULL DEFAULT 600,
+      metric_name TEXT NOT NULL DEFAULT 'val_loss',
+      metric_direction TEXT NOT NULL DEFAULT 'lower',
+      best_metric REAL,
+      linked_job_ids_json TEXT NOT NULL DEFAULT '[]',
+      artifact_paths_json TEXT NOT NULL DEFAULT '[]',
+      iterations_json TEXT NOT NULL DEFAULT '[]',
+      notes TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      finished_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ai_research_runs_status_idx
+      ON ai_research_runs(status, updated_at DESC);
 
     CREATE TABLE IF NOT EXISTS ai_workflows (
       id TEXT PRIMARY KEY,

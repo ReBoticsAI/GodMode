@@ -1,0 +1,12 @@
+{
+  "id": "godmode-plugin-train",
+  "kind": "plugin",
+  "installType": "clone",
+  "title": "Train studio",
+  "description": "Directory Plugins studio for LoRA/QLoRA adapters and Autoresearch novel-model loops. Free. Uses host AiTrainingManager; no Unsloth required in OSS core.",
+  "version": "0.1.0",
+  "author": "ReBotics AI",
+  "tags": ["train", "lora", "qlora", "autoresearch", "local-llm", "adapters"],
+  "bundlePath": "packs/godmode-plugin-train/bundle.json",
+  "priceCents": 0
+}

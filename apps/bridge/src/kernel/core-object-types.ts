@@ -151,6 +151,7 @@ export const CORE_OBJECT_TYPE_NAMES = [
   "MemoryMaintenance",
   "AutonomousRuntime",
   "TrainingJob",
+  "ResearchRun",
   "InferenceRuntime",
   "IntegrationRuntime",
 ] as const;

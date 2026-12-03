@@ -100,7 +100,14 @@ import {
 } from "../services/ai-workflows.js";
 import type { AiQueueWorker } from "../services/ai-queue-worker.js";
 import { AUTONOMOUS_RUNNER_ID } from "../services/ai-queue-worker.js";
-import type { AiTrainingManager } from "../services/ai-training-manager.js";
+import {
+  getAiTrainingManager,
+  type AiTrainingManager,
+} from "../services/ai-training-manager.js";
+import {
+  getResearchRun,
+  listResearchRuns,
+} from "../services/ai-research-runs.js";
 import type { EmbeddingManager } from "../services/embeddings/embedding-manager.js";
 import type { ReflectionService } from "../services/reflection-service.js";
 import type { MemoryMaintenanceService } from "../services/memory-maintenance.js";
@@ -3820,7 +3827,11 @@ export function createAiRouter(
   });
 
   router.get("/training/jobs", (req, res) => {
-    res.json({ jobs: training.listJobs() });
+    res.json({ jobs: getAiTrainingManager(tdb(req)).listJobs() });
+  });
+
+  router.get("/training/backends", (_req, res) => {
+    res.json({ backends: training.listBackends() });
   });
 
   router.get("/training/config", (req, res) => {
@@ -3828,16 +3839,32 @@ export function createAiRouter(
       trainBaseModel: config.ai.trainBaseModel,
       llamaCppDir: config.ai.llamaCppDir,
       adaptersDir: config.ai.adaptersDir,
+      backends: training.listBackends(),
+      studioPluginId: "godmode-plugin-train",
     });
   });
 
   router.get("/training/jobs/:id", (req, res) => {
-    const job = training.getJob(req.params.id);
+    const job = getAiTrainingManager(tdb(req)).getJob(req.params.id);
     if (!job) {
       res.status(404).json({ error: "Not found" });
       return;
     }
     res.json(job);
+  });
+
+  /** Autoresearch ResearchRun reads (mutations go through ResearchRun ObjectType actions). */
+  router.get("/research-runs", (req, res) => {
+    res.json({ runs: listResearchRuns(tdb(req)) });
+  });
+
+  router.get("/research-runs/:id", (req, res) => {
+    const run = getResearchRun(tdb(req), req.params.id);
+    if (!run) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    res.json(run);
   });
 
   router.get("/datasets", (req, res) => {

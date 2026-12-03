@@ -29,9 +29,11 @@ The signed-in shell is a Discord/Slack-style chat app, not The Graph.
   Tasks, Calendar, Vault, Canvas, and Contacts. Canvas opens the kind strip,
   where **Write** embeds the Coding workspace file tree. The Digital subtree
   holds Workflows, Hooks, Schedules, Events, Benchmarks, and Knowledge. Wiki is a top-level
-  Platform row beside Settings, not a child of Intelligence. **Plugins** lists
+  Platform row beside Settings, not a child of Intelligence.   **Plugins** lists
   the plugins installed in the active workspace (Browse Marketplace lives under
-  Platform). People comes only from active
+  Platform). Example Local pack: **Train studio** (`godmode-plugin-train`) for
+  LoRA adapters and Autoresearch ([features/train-studio.md](./features/train-studio.md)).
+  People comes only from active
   tenant memberships; Contacts under the personal plane remain distinct.
   **Chat** folds Cloud and Local channels into one Directory group with
   tree-nested agent children (same slug + robot icon, plus channel-owned
