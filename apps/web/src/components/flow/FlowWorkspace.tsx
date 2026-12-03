@@ -32,7 +32,7 @@ export function FlowWorkspace({
       <div
         className={cn(
           "flex h-full min-h-0 w-full overflow-hidden",
-          bordered && "rounded-lg border",
+          bordered && "rounded-2xl border border-border/70 bg-card/20",
           className
         )}
       >
