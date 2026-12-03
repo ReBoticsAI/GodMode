@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
@@ -11,7 +12,11 @@ import {
 import { useTenant } from "@/lib/tenant-context";
 import { TrainingPanel } from "@/pages/ai-settings/TrainingPanel";
 
+/** Directory path for the Train studio plugin page (godmode-plugin-train). */
+const TRAIN_STUDIO_PATH = "/train/train-studio";
+
 export function AdaptersTab() {
+  const navigate = useNavigate();
   const { user } = useTenant();
   const [adapters, setAdapters] = useState<AiAdapter[]>([]);
   const [showTraining, setShowTraining] = useState(false);
@@ -76,14 +81,28 @@ export function AdaptersTab() {
       ))}
       {trainingAllowed ? (
         <>
-          <Button
-            size="sm"
-            variant="outline"
-            className="w-fit"
-            onClick={() => setShowTraining((v) => !v)}
-          >
-            {showTraining ? "Hide training" : "Train adapter (Unsloth)"}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              className="w-fit"
+              onClick={() => navigate(TRAIN_STUDIO_PATH)}
+            >
+              Open Train studio
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="w-fit"
+              onClick={() => setShowTraining((v) => !v)}
+            >
+              {showTraining ? "Hide legacy panel" : "Legacy training panel"}
+            </Button>
+          </div>
+          <p className="text-[11px] text-muted-foreground">
+            Train / LoRA and Autoresearch live in the Directory Plugins Train studio
+            (`godmode-plugin-train`). Install it from Marketplace when missing, then use Open
+            Train studio.
+          </p>
           {showTraining && (
             <div className="border-t pt-3">
               <TrainingPanel />

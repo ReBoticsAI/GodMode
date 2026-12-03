@@ -101,6 +101,12 @@ import {
 import type { AiQueueWorker } from "../services/ai-queue-worker.js";
 import { AUTONOMOUS_RUNNER_ID } from "../services/ai-queue-worker.js";
 import type { AiTrainingManager } from "../services/ai-training-manager.js";
+import {
+  createResearchRun,
+  getResearchRun,
+  listResearchRuns,
+  updateResearchRunStatus,
+} from "../services/ai-research-runs.js";
 import type { EmbeddingManager } from "../services/embeddings/embedding-manager.js";
 import type { ReflectionService } from "../services/reflection-service.js";
 import type { MemoryMaintenanceService } from "../services/memory-maintenance.js";
@@ -3823,11 +3829,17 @@ export function createAiRouter(
     res.json({ jobs: training.listJobs() });
   });
 
+  router.get("/training/backends", (_req, res) => {
+    res.json({ backends: training.listBackends() });
+  });
+
   router.get("/training/config", (req, res) => {
     res.json({
       trainBaseModel: config.ai.trainBaseModel,
       llamaCppDir: config.ai.llamaCppDir,
       adaptersDir: config.ai.adaptersDir,
+      backends: training.listBackends(),
+      studioPluginId: "godmode-plugin-train",
     });
   });
 
@@ -3838,6 +3850,74 @@ export function createAiRouter(
       return;
     }
     res.json(job);
+  });
+
+  /** Autoresearch ResearchRun SoR (Train studio mode; host tables). */
+  router.get("/research-runs", (req, res) => {
+    res.json({ runs: listResearchRuns(tdb(req)) });
+  });
+
+  router.get("/research-runs/:id", (req, res) => {
+    const run = getResearchRun(tdb(req), req.params.id);
+    if (!run) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    res.json(run);
+  });
+
+  router.post("/research-runs", requireEditorForMutation, (req, res) => {
+    try {
+      const body = (req.body ?? {}) as {
+        name?: string;
+        programSkillId?: string;
+        sandboxRoot?: string;
+        budgetSeconds?: number;
+        metricName?: string;
+        metricDirection?: "lower" | "higher";
+        notes?: string;
+      };
+      const run = createResearchRun(tdb(req), {
+        name: String(body.name ?? ""),
+        programSkillId: body.programSkillId,
+        sandboxRoot: body.sandboxRoot,
+        budgetSeconds: body.budgetSeconds,
+        metricName: body.metricName,
+        metricDirection: body.metricDirection,
+        notes: body.notes,
+      });
+      res.status(201).json(run);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
+  });
+
+  router.patch("/research-runs/:id", requireEditorForMutation, (req, res) => {
+    try {
+      const body = (req.body ?? {}) as {
+        status?: string;
+        bestMetric?: number | null;
+        linkedJobIds?: string[];
+        finished?: boolean;
+      };
+      const status = String(body.status ?? "").trim();
+      if (!status) {
+        res.status(400).json({ error: "status required" });
+        return;
+      }
+      const run = updateResearchRunStatus(tdb(req), req.params.id, status, {
+        bestMetric: body.bestMetric,
+        linkedJobIds: body.linkedJobIds,
+        finished: body.finished,
+      });
+      if (!run) {
+        res.status(404).json({ error: "Not found" });
+        return;
+      }
+      res.json(run);
+    } catch (err) {
+      res.status(400).json({ error: err instanceof Error ? err.message : String(err) });
+    }
   });
 
   router.get("/datasets", (req, res) => {

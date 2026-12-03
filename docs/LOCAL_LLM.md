@@ -129,6 +129,17 @@ Flow: picker → `POST /ai/select-model` → `resolveHarnessProfile` → store `
 
 Adding a new model later = add/fill a profile entry; picker wiring stays the same. Profiles are **not** plugins — see [PLUGIN_AUTHORING.md](./PLUGIN_AUTHORING.md).
 
+## Train / LoRA studio (plugin)
+
+Adapter training and Autoresearch novel-model loops live in the Directory Plugins pack `godmode-plugin-train` (one studio, two tabs). Bridge host APIs stay generic:
+
+- `AiTrainingManager` job queue (`progress=NN%` stdout contract)
+- `TrainerBackend` registry (`peft_qlora`, optional Local `unsloth_qlora`, `scratch_budget`)
+- `ai_datasets` / `ai_adapters` / `ai_training_jobs` / `ai_research_runs`
+- llama-server LoRA scales via adapter register
+
+Public OSS core does not import Unsloth. Install the pack from Marketplace (Local path under `apps/bridge/data/marketplace-plugins/godmode-plugin-train`), then open Directory → Train → Studio, or AI Settings → Adapters → Open Train studio.
+
 ## Onboarding
 
 See [ONBOARDING.md](./ONBOARDING.md). Each workspace must complete the LLM step; hub tenants do not share that flag.

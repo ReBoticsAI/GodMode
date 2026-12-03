@@ -3132,6 +3132,18 @@ export const TRAINING_JOB_ACTIONS: ActionDef[] = [
         epochs: { type: "integer", minimum: 1, maximum: 100 },
         learning_rate: { type: "number", exclusiveMinimum: 0 },
         lora_rank: { type: "integer", minimum: 1, maximum: 1024 },
+        backend_id: {
+          type: "string",
+          minLength: 1,
+          maxLength: 64,
+          description: "TrainerBackend id (peft_qlora, unsloth_qlora, scratch_budget, …)",
+        },
+        budget_seconds: {
+          type: "integer",
+          minimum: 30,
+          maximum: 86_400,
+          description: "Optional wall-clock budget for Autoresearch scratch/cpt jobs",
+        },
       },
     },
     idempotency: { required: true, ttlSeconds: 86_400 },
@@ -3208,6 +3220,12 @@ export const trainingJobRuntimeAdapter: RecordAdapter = {
             : undefined,
         loraRank:
           typeof input.lora_rank === "number" ? input.lora_rank : undefined,
+        backendId:
+          typeof input.backend_id === "string" ? input.backend_id : undefined,
+        budgetSeconds:
+          typeof input.budget_seconds === "number"
+            ? input.budget_seconds
+            : undefined,
       };
       return { ok: true, jobId: await runtime().training.startJob(config) };
     },

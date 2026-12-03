@@ -1,0 +1,8 @@
+{
+  "id": "godmode-plugin-train",
+  "version": "0.1.0",
+  "title": "Train studio",
+  "description": "LoRA/QLoRA + Autoresearch Directory Plugins studio.",
+  "pluginId": "godmode-plugin-train",
+  "pluginPath": "plugins/godmode-plugin-train"
+}

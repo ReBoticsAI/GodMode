@@ -1,0 +1,12 @@
+{
+  "name": "@godmode-plugin/train",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "GodMode Train / LoRA + Autoresearch Directory Plugins studio.",
+  "scripts": {
+    "build": "echo Use Intelligence build_plugin (Bridge esbuild) or tsc locally"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}
