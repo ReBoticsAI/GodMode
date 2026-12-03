@@ -72,6 +72,7 @@ export const VISITOR_CHAT_TOOL_ALLOW = new Set([
   "browser_type",
   "focus_graph_node",
   "open_guide_surface",
+  "open_public_resource",
   "play_graph_tour",
   "read_wiki_page",
   "todo_write",

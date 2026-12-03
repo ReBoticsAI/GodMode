@@ -33,6 +33,10 @@ import {
   resolveUserSecure,
 } from "./guide-ui-tools.js";
 import {
+  isVisitorChatToolAllowed,
+  visitorBrowserAllowHosts,
+} from "./public-channels.js";
+import {
   listSqliteUniverseTool,
   querySqliteUniverseTool,
 } from "./sqlite-universe-tools.js";
@@ -372,6 +376,8 @@ export interface ToolExecContext {
   userId?: string;
   /** Platform admin (hub/SaaS host process controls). */
   isAdmin?: boolean;
+  /** Temporary visitor turn: enforce the visitor tool ceiling at execution. */
+  temporary?: boolean;
   /** Active workspace tenant (entitlement + metering scoping). */
   tenantId?: string;
   /** Session tool autonomy from composer (off | writes | full). */
@@ -1765,6 +1771,9 @@ export async function executeTool(
   args: Record<string, unknown>,
   ctx: ToolExecContext
 ): Promise<unknown> {
+  if (ctx.temporary && !isVisitorChatToolAllowed(name)) {
+    throw new Error("Tool unavailable in visitor mode.");
+  }
   if (ctx.codingExploreOnly && exploreToolBlocked(name)) {
     throw new Error(
       `Explore sub-run cannot call ${name}. Return findings to the parent for implementation.`
@@ -1960,9 +1969,11 @@ export async function executeTool(
       if (!browserStageAllowed()) throw new Error(browserStageDeniedMessage());
       const tenantId = resolveToolWorkspaceId(ctx);
       if (!tenantId) throw new Error("tenant required for browser session");
-      const allowHosts = Array.isArray(args.allowHosts)
-        ? args.allowHosts.map((h) => String(h))
-        : undefined;
+      const allowHosts = ctx.temporary
+        ? visitorBrowserAllowHosts()
+        : Array.isArray(args.allowHosts)
+          ? args.allowHosts.map((h) => String(h))
+          : undefined;
       const session = await createBrowserSession({
         agentId: ctx.activeAgentId ?? "intelligence",
         tenantId,
