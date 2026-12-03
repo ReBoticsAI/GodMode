@@ -180,12 +180,12 @@ export function ChatShellDrawer({ className }: { className?: string }) {
   return (
     <aside
       className={cn(
-        "flex min-h-0 min-w-0 flex-col bg-background",
+        "flex min-h-0 min-w-0 flex-col bg-card/20",
         className
       )}
       aria-label={title}
     >
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b px-3">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-border/70 px-3">
         <span className="min-w-0 flex-1 truncate text-sm font-medium">
           {title}
         </span>

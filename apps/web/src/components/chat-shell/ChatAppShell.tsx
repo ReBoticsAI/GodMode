@@ -94,7 +94,7 @@ function PassengerBanner() {
         : activeAgentId;
   return (
     <div
-      className="flex shrink-0 items-center gap-2 border-b bg-primary/10 px-3 py-1.5 text-xs text-foreground"
+      className="flex shrink-0 items-center gap-2 border-b border-border/70 bg-primary/10 px-3 py-1.5 text-xs text-foreground"
       role="status"
       aria-live="polite"
     >
@@ -119,7 +119,7 @@ function ShellHeader() {
   const isVisitor = isVisitorUser(user);
 
   return (
-    <header className="flex h-12 w-full shrink-0 items-center gap-2 border-b px-3">
+    <header className="flex h-12 w-full shrink-0 items-center gap-2 border-b border-border/70 bg-card/40 px-3 backdrop-blur-sm">
       <Button
         type="button"
         variant="ghost"
