@@ -123,7 +123,11 @@ stay available as data and chat targets.
   beside the summary. Full history stays in `ai_messages`; the model-view
   boundary is on `ai_chats.compaction_json`.
 - History remains an archive of older threads. New conversation is an explicit
-  fresh start, not the default.
+  fresh start, not the default. The fresh-start marker is persisted per agent so
+  a reload does not silently resume the old thread before the first new message.
+- Auto can use an attached local GGUF through `LLAMA_EXTERNAL` as free supply,
+  in addition to zero-cost hosted catalog keys. A local install can therefore
+  keep chatting without a paid provider key when the attached model is healthy.
 - Visitor chat has no history surface. Only the active thread is visible. No
   previous threads are listed, restored, reopened, or imported into a new
   account.

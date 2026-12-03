@@ -77,6 +77,18 @@ describe("shouldBeginActiveWorkRunCard", () => {
     expect(
       shouldBeginActiveWorkRunCard({ userMessage: "Hi", chatMode: "agent" })
     ).toBe(false);
+    for (const message of [
+      "got it, thanks",
+      "sounds good",
+      "how are you?",
+      "cool",
+      "nice, thank you",
+      "ok",
+    ]) {
+      expect(
+        shouldBeginActiveWorkRunCard({ userMessage: message, chatMode: "agent" })
+      ).toBe(false);
+    }
     expect(
       shouldBeginActiveWorkRunCard({
         userMessage: "Say hi in five words.",
@@ -99,6 +111,12 @@ describe("shouldBeginActiveWorkRunCard", () => {
   });
 
   it("begins for real engineering asks", () => {
+    expect(
+      shouldBeginActiveWorkRunCard({
+        userMessage: "Good morning, build a marketplace plugin",
+        chatMode: "agent",
+      })
+    ).toBe(true);
     expect(
       shouldBeginActiveWorkRunCard({
         userMessage: "Build a marketplace plugin with Stripe checkout",
