@@ -216,9 +216,9 @@ function CanvasSessionTabs({
           <div
             key={tab.id}
             className={cn(
-              "flex h-7 max-w-[10rem] shrink-0 items-center gap-0.5 rounded-md border px-1.5 text-xs",
+              "flex h-7 max-w-[10rem] shrink-0 items-center gap-0.5 rounded-lg border px-1.5 text-xs",
               active
-                ? "border-border bg-muted text-foreground"
+                ? "border-border/70 bg-card/70 text-foreground"
                 : "border-transparent bg-transparent text-muted-foreground hover:bg-muted/60"
             )}
           >
