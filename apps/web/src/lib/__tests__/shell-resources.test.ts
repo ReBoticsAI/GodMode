@@ -267,11 +267,11 @@ describe("owner-derived shell resources", () => {
 
   it("groups resources by owner and hides Admin for non-admins", () => {
     const groups = buildShellResourceGroups(OWNED_TREE, {
-      homeLabel: "Dane",
+      homeLabel: "Alex",
       isAdmin: false,
     });
     expect(groups.map((g) => g.title)).toEqual([
-      "Dane",
+      "Alex",
       "Platform",
       "Plugins",
       "People",
@@ -351,12 +351,12 @@ describe("owner-derived shell resources", () => {
     ];
 
     const groups = buildShellResourceGroups(roots, {
-      homeLabel: "Dane",
+      homeLabel: "Alex",
       isAdmin: false,
     });
     const personGroups = groups.filter((group) => group.key === "person");
     expect(personGroups).toHaveLength(1);
-    expect(personGroups[0].title).toBe("Dane");
+    expect(personGroups[0].title).toBe("Alex");
     expect(personGroups[0].icon).toBe("brain");
     expect(personGroups[0].nodes.map((n) => n.id)).toEqual([
       "you-dashboard",
@@ -418,7 +418,7 @@ describe("owner-derived shell resources", () => {
     ];
 
     const groups = buildShellResourceGroups(roots, {
-      homeLabel: "Dane",
+      homeLabel: "Alex",
       isAdmin: false,
       hiddenNodeIds: new Set(["trading", "trading-sierra", "trading-polymarket"]),
     });
@@ -558,12 +558,12 @@ describe("owner-derived shell resources", () => {
 
   it("puts Admin above User for admins", () => {
     const groups = buildShellResourceGroups(OWNED_TREE, {
-      homeLabel: "Dane",
+      homeLabel: "Alex",
       isAdmin: true,
     });
     expect(groups.map((g) => g.title)).toEqual([
       "Admin",
-      "Dane",
+      "Alex",
       "Platform",
       "Plugins",
       "People",
@@ -574,10 +574,10 @@ describe("owner-derived shell resources", () => {
 
   it("derives the persona row label from the signed-in user", () => {
     expect(
-      shellResourceLabel(findNode(OWNED_TREE, "you-digital")!, "Dane")
-    ).toBe("Digital Dane");
+      shellResourceLabel(findNode(OWNED_TREE, "you-digital")!, "Alex")
+    ).toBe("Digital Alex");
     expect(
-      shellResourceLabel(findNode(OWNED_TREE, "you-tasks")!, "Dane")
+      shellResourceLabel(findNode(OWNED_TREE, "you-tasks")!, "Alex")
     ).toBe("Tasks");
   });
 
