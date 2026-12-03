@@ -423,6 +423,73 @@ describe("chat-first shell resource tree (#875)", () => {
     ).toBe(true);
   });
 
+  it("sync under shared trading scope does not cross-claim sibling plugin leaves", () => {
+    const db = new Database(":memory:");
+    migrateTenantDb(db);
+
+    const insertNode = (
+      id: string,
+      parentId: string | null,
+      agentId: string | null
+    ) =>
+      db
+        .prepare(
+          `INSERT INTO structure_nodes
+             (id, parent_id, label, icon, segment, kind, agent_id, owner_kind, owner_id, built_in, sort_order)
+           VALUES (?, ?, ?, 'folder', ?, 'placeholder', ?, 'person', 'self', 0, 0)`
+        )
+        .run(id, parentId, id, id, agentId);
+
+    insertNode("trading", "you", null);
+    insertNode("trading-sierra", "trading", "sierra-chart");
+    insertNode("trading-sierra-trading-plan", "trading-sierra", null);
+    insertNode("trading-polymarket", "trading", "polymarket");
+    insertNode("trading-polymarket-trading-plan", "trading-polymarket", null);
+
+    syncPluginStructureContributions(db, "polymarket", ["trading"]);
+    syncPluginStructureContributions(db, "sierra-chart", ["trading"]);
+
+    const contributions = listPluginContributions(db);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "polymarket" &&
+          c.objectId === "trading-sierra-trading-plan"
+      )
+    ).toBe(false);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "sierra-chart" &&
+          c.objectId === "trading-polymarket-trading-plan"
+      )
+    ).toBe(false);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "polymarket" &&
+          c.objectId === "trading" &&
+          c.role === "shared"
+      )
+    ).toBe(true);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "polymarket" &&
+          c.objectId === "trading-polymarket-trading-plan" &&
+          c.role === "owner"
+      )
+    ).toBe(true);
+    expect(
+      contributions.some(
+        (c) =>
+          c.pluginId === "sierra-chart" &&
+          c.objectId === "trading-sierra-trading-plan" &&
+          c.role === "owner"
+      )
+    ).toBe(true);
+  });
+
   it("moves owner-based pages to agents and removes retired wrappers in v50", () => {
     const db = new Database(":memory:");
     migrateTenantDb(db);

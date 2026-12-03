@@ -416,17 +416,26 @@ export function ChatDirectorySidebar({
   );
 
   const pluginContributionMaps = useMemo(() => {
-    const nodeIds = new Map<string, Set<string>>();
+    // Hide every contributed StructureNode from the personal plane (shared
+    // roots like Trading included). Plugins children use owner-only ids so
+    // stale shared cross-claims cannot duplicate Trading Plan / Playbooks / Config.
+    const hideNodeIds = new Map<string, Set<string>>();
+    const ownerNodeIds = new Map<string, Set<string>>();
     const agentIds = new Map<string, Set<string>>();
     const installedIds = new Set(installedPlugins.map((p) => p.id));
     if (!isVisitor) {
       for (const c of pluginContributions) {
         if (!installedIds.has(c.pluginId)) continue;
         if (c.objectType === "StructureNode") {
-          const ids = nodeIds.get(c.pluginId) ?? new Set<string>();
-          ids.add(c.objectId);
-          nodeIds.set(c.pluginId, ids);
-        } else if (c.objectType === "Agent") {
+          const hide = hideNodeIds.get(c.pluginId) ?? new Set<string>();
+          hide.add(c.objectId);
+          hideNodeIds.set(c.pluginId, hide);
+          if (c.role === "owner") {
+            const owned = ownerNodeIds.get(c.pluginId) ?? new Set<string>();
+            owned.add(c.objectId);
+            ownerNodeIds.set(c.pluginId, owned);
+          }
+        } else if (c.objectType === "Agent" && c.role === "owner") {
           const ids = agentIds.get(c.pluginId) ?? new Set<string>();
           ids.add(c.objectId);
           agentIds.set(c.pluginId, ids);
@@ -436,7 +445,7 @@ export function ChatDirectorySidebar({
       // that subtree when an install predates the contribution registry so
       // its pages do not merge into the owner's personal Directory section.
       for (const plugin of installedPlugins) {
-        if (nodeIds.has(plugin.id)) continue;
+        if (hideNodeIds.has(plugin.id) || ownerNodeIds.has(plugin.id)) continue;
         const root = flatShellNodes.find(
           (node) => node.id === plugin.id && node.parentId === null
         );
@@ -447,15 +456,16 @@ export function ChatDirectorySidebar({
           for (const child of node.children) walk(child);
         };
         walk(root);
-        nodeIds.set(plugin.id, ids);
+        hideNodeIds.set(plugin.id, ids);
+        ownerNodeIds.set(plugin.id, new Set(ids));
       }
     }
-    return { nodeIds, agentIds };
+    return { hideNodeIds, ownerNodeIds, agentIds };
   }, [flatShellNodes, installedPlugins, isVisitor, pluginContributions]);
 
   const hiddenShellNodeIds = useMemo(() => {
     const ids = new Set<string>();
-    for (const owned of pluginContributionMaps.nodeIds.values()) {
+    for (const owned of pluginContributionMaps.hideNodeIds.values()) {
       for (const id of owned) ids.add(id);
     }
     return ids;
@@ -466,7 +476,7 @@ export function ChatDirectorySidebar({
     for (const owned of pluginContributionMaps.agentIds.values()) {
       for (const id of owned) ids.add(id);
     }
-    for (const nodeIds of pluginContributionMaps.nodeIds.values()) {
+    for (const nodeIds of pluginContributionMaps.ownerNodeIds.values()) {
       for (const id of collectShellNodeAgentIds(flatShellNodes, nodeIds)) {
         ids.add(id);
       }
@@ -548,7 +558,7 @@ export function ChatDirectorySidebar({
     if (!node) return;
     // Track which plugin this node belongs to (for sidebar highlighting).
     let isPluginNode = false;
-    for (const [pluginId, ids] of pluginContributionMaps.nodeIds) {
+    for (const [pluginId, ids] of pluginContributionMaps.ownerNodeIds) {
       if (ids.has(nodeId)) {
         setSelectedPluginId(pluginId);
         isPluginNode = true;
@@ -869,7 +879,7 @@ export function ChatDirectorySidebar({
       return (
         <>
           {installedPlugins.map((plugin) => {
-            const nodeIds = pluginContributionMaps.nodeIds.get(plugin.id);
+            const nodeIds = pluginContributionMaps.ownerNodeIds.get(plugin.id);
             const agentIds = pluginContributionMaps.agentIds.get(plugin.id);
             const pluginNodes = buildPluginContributionSections(
               flatShellNodes,
