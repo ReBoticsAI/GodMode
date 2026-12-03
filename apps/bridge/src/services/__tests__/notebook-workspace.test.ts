@@ -7,6 +7,7 @@ import {
   getNotebookWikiOverride,
   listNotebookSources,
 } from "../notebook-service.js";
+import { migrateNotebooksDirectoryV55 } from "../structure.js";
 
 describe("notebook workspace Phase 1", () => {
   it("creates schema, directory row, grants, and scoped wiki override", () => {
@@ -20,6 +21,30 @@ describe("notebook workspace Phase 1", () => {
       .get() as { id: string; kind: string; parent_id: string };
     expect(node.kind).toBe("notebooks");
     expect(node.parent_id).toBe("platform");
+
+    expect(
+      (
+        db
+          .prepare(
+            `SELECT name FROM schema_version WHERE version=58`
+          )
+          .get() as { name: string }
+      ).name
+    ).toBe("notebooks_platform_parent_v1");
+
+    // Existing workspaces seeded before v56 still had the personal parent.
+    // The v58 convergence pass must reparent the built-in row.
+    db.prepare(
+      `UPDATE structure_nodes SET parent_id='you' WHERE id='you-notebooks'`
+    ).run();
+    migrateNotebooksDirectoryV55(db);
+    const moved = db
+      .prepare(
+        `SELECT parent_id, sort_order FROM structure_nodes WHERE id='you-notebooks'`
+      )
+      .get() as { parent_id: string; sort_order: number };
+    expect(moved.parent_id).toBe("platform");
+    expect(moved.sort_order).toBe(1);
 
     expect(
       (
