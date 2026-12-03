@@ -26,8 +26,12 @@ import {
 } from "@/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
+import {
+  Surface,
+  SurfaceBody,
+  SurfaceHeader,
+} from "@/components/ui/surface";
 import { useIntelligence } from "@/lib/intelligence-context";
 import { homeLabelFromUser } from "@/components/intelligence/ChatDirectorySidebar";
 import { useTenant } from "@/lib/tenant-context";
@@ -95,14 +99,15 @@ function DashboardCard({
   children: React.ReactNode;
 }) {
   return (
-    <Card className="gap-2 py-3">
-      <CardHeader className="flex flex-row items-center gap-2 px-3 pb-0">
-        <span className="text-muted-foreground [&_svg]:size-4">{icon}</span>
-        <CardTitle className="min-w-0 flex-1 text-sm">{title}</CardTitle>
-        {action}
-      </CardHeader>
-      <CardContent className="px-3 pt-0 text-xs">{children}</CardContent>
-    </Card>
+    <Surface className="gap-0 py-3">
+      <SurfaceHeader
+        icon={icon}
+        title={title}
+        aside={action}
+        className="px-3 py-0 pb-1"
+      />
+      <SurfaceBody className="px-3 pt-0 text-xs">{children}</SurfaceBody>
+    </Surface>
   );
 }
 
@@ -239,22 +244,21 @@ export function DashboardPanel({
         </Button>
       </div>
 
-      <Card className="gap-2 border-primary/20 bg-primary/5 py-3">
-        <CardHeader className="px-3 pb-0">
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <BotIcon className="size-4" />
-            Digital {label}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-wrap items-center gap-2 px-3 pt-0 text-xs">
+      <Surface className="border-primary/20 bg-primary/5">
+        <SurfaceHeader
+          icon={<BotIcon />}
+          title={`Digital ${label}`}
+          className="px-3 py-2 pb-1"
+        />
+        <SurfaceBody className="flex flex-wrap items-center gap-2 px-3 pt-0 text-xs">
           <span className="min-w-0 flex-1 text-muted-foreground">
             Your personal agent is ready for chat, tasks, and local work.
           </span>
           <Button type="button" size="sm" onClick={openPersona}>
             Open chat
           </Button>
-        </CardContent>
-      </Card>
+        </SurfaceBody>
+      </Surface>
 
       {quickLinks.length > 0 ? (
         <div className="flex flex-wrap gap-1.5">
