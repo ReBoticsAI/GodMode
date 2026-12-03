@@ -1123,14 +1123,10 @@ export function IntelligencePanel({
   };
 
   const refreshChats = useCallback(() => {
-    if (isVisitor) {
-      setChats([]);
-      return;
-    }
     fetchAiChats()
       .then(setChats)
       .catch(() => setChats([]));
-  }, [isVisitor]);
+  }, []);
 
   useEffect(() => {
     refreshChats();
@@ -1218,8 +1214,7 @@ export function IntelligencePanel({
     async (chatId: string, opts?: { agentId?: string }): Promise<boolean> => {
       try {
         const stored = await fetchAiMessages(chatId);
-        setMessages(
-          stored.map((m) => {
+        const loadedMessages = stored.map((m) => {
             const answer =
               m.role === "user"
                 ? m.content.text ?? ""
@@ -1256,8 +1251,24 @@ export function IntelligencePanel({
               thinking: m.content.thinking ?? null,
               parts,
             };
-          })
-        );
+          });
+        setMessages(loadedMessages);
+        const lastGuideAction = [...loadedMessages]
+          .reverse()
+          .flatMap((m) => (m.role === "assistant" ? m.parts ?? [] : []))
+          .map((part) =>
+            part.kind === "tool" && part.result
+              ? guideUiActionFromToolResult(part.result)
+              : null
+          )
+          .find((action) => action?.type === "guide_choice");
+        if (lastGuideAction && lastGuideAction.type === "guide_choice") {
+          setGuideChoice({
+            question: lastGuideAction.question,
+            why: lastGuideAction.why ?? "",
+            options: lastGuideAction.options,
+          });
+        }
         setActiveChatId(chatId);
         forceNewChatRef.current = false;
         const agentForHint = opts?.agentId ?? activeAgentId;
@@ -1274,7 +1285,7 @@ export function IntelligencePanel({
 
   const resumeLatestAgentChat = useCallback(
     async (agentId: string) => {
-      if (!agentId || isDmMode || isVisitor) return;
+      if (!agentId || isDmMode) return;
       if (forceNewChatRef.current) return;
       if (resumeInFlightRef.current === agentId) return;
       resumeInFlightRef.current = agentId;
@@ -1298,7 +1309,7 @@ export function IntelligencePanel({
         }
       }
     },
-    [isDmMode, isVisitor, loadChat]
+    [isDmMode, loadChat]
   );
 
   const onDirectorySelectAgent = useCallback(
@@ -2179,6 +2190,12 @@ export function IntelligencePanel({
               if (uiAction.type === "open_public_resource") {
                 onOpenPublicResource(uiAction.resourceId);
               } else {
+                // An explicit ask_guide_choice result from this turn must render
+                // even after a freeform send; the guard only suppresses old
+                // Explore-card reinjection.
+                if (uiAction.type === "guide_choice") {
+                  blockCanonicalPlansRef.current = false;
+                }
                 applyGuideUiAction(uiAction);
               }
             }

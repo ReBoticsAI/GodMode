@@ -5,6 +5,26 @@ import { useIntelligence } from "@/lib/intelligence-context";
 import { parseArtifactViewerHref } from "./ArtifactViewerDialog";
 import { safeMarkdownHref } from "@/lib/safe-markdown-href";
 
+const LATEX_ARROWS: Record<string, string> = {
+  rightarrow: "→",
+  leftarrow: "←",
+  Rightarrow: "⇒",
+  Leftarrow: "⇐",
+  leftrightarrow: "↔",
+  to: "→",
+  gets: "←",
+  longrightarrow: "→",
+  mapsto: "↦",
+};
+
+/** Small inline math arrows to Unicode; models emit these in onboarding prose. */
+function normalizeMarkdownArrows(content: string): string {
+  return content.replace(
+    /\$\\+([A-Za-z]+)\$/g,
+    (match, command: string) => LATEX_ARROWS[command] ?? match
+  );
+}
+
 function MarkdownCore({
   content,
   onArtifactLink,
@@ -61,7 +81,7 @@ function MarkdownCore({
           },
         }}
       >
-        {content}
+        {normalizeMarkdownArrows(content)}
       </Streamdown>
     </div>
   );
