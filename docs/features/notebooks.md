@@ -7,6 +7,8 @@ summary: "Personal research binders with grant-scoped sources, notes, and ground
 ---
 # Notebooks
 
+![notebooks in GodMode](/features/notebooks.png)
+
 Architecture: `docs/architecture/memory-rag.md`. Naming: `docs/NAMING.md`.
 
 Notebooks are personal Directory research sessions. Each notebook holds an explicit grant list (Wiki pages, Vault items, and later Records or plugin sources), notebook-local notes, and a chat bound to a Notebook tool pack.
