@@ -236,6 +236,40 @@ function writeLastAgentChatHint(agentId: string, chatId: string | null): void {
   }
 }
 
+const VISITOR_PAGE_INTENTS = [
+  {
+    resourceId: "site:features",
+    label: "Features",
+    test: /\b(features?|what (can|does) godmode|capabilities|what is godmode)\b/i,
+  },
+  {
+    resourceId: "site:marketplace",
+    label: "Marketplace",
+    test: /\b(marketplace|plugins?|sell|seller|earn)\b/i,
+  },
+  {
+    resourceId: "site:pricing",
+    label: "Pricing",
+    test: /\b(pricing|price|cost|how much|plans?|subscriptions?)\b/i,
+  },
+  {
+    resourceId: "site:downloads",
+    label: "Downloads",
+    test: /\b(download|install|desktop|windows|macos|linux)\b/i,
+  },
+  {
+    resourceId: "site:security",
+    label: "Security",
+    test: /\b(security|secure|privacy)\b/i,
+  },
+] as const;
+
+function visitorPageIntent(text: string) {
+  const value = text.trim();
+  if (!value) return null;
+  return VISITOR_PAGE_INTENTS.find((item) => item.test.test(value)) ?? null;
+}
+
 interface UiMessage {
   id: string;
   role: "user" | "assistant";
@@ -714,6 +748,7 @@ export function IntelligencePanel({
   const [secureCapture, setSecureCapture] = useState<SecureCaptureCard | null>(
     null
   );
+  const [inlineAuth, setInlineAuth] = useState(false);
   const allowanceOutNudgedRef = useRef(false);
   const tourReplyId = useMemo(() => {
     if (tourLines.length === 0) return null;
@@ -1532,6 +1567,11 @@ export function IntelligencePanel({
     };
     const onCloudDone = () => setHoldTourReply(false);
     const onOfferDone = () => setHoldTourReply(false);
+    const onInlineAuth = () => {
+      setInlineAuth(true);
+      setGuideChoice(null);
+      setSecureCapture(null);
+    };
     window.addEventListener(GRAPH_TOUR_LINE_EVENT, onLine);
     window.addEventListener(GRAPH_TOUR_RESET_EVENT, onReset);
     window.addEventListener(GRAPH_TOUR_DONE_EVENT, onDone);
@@ -1539,6 +1579,7 @@ export function IntelligencePanel({
     window.addEventListener(INFERENCE_OFFER_DONE_EVENT, onOfferDone);
     window.addEventListener(GUIDE_CHOICE_EVENT, onChoice);
     window.addEventListener(SECURE_CAPTURE_EVENT, onSecureCapture);
+    window.addEventListener("godmode:open-inline-auth", onInlineAuth);
     return () => {
       window.removeEventListener(GRAPH_TOUR_LINE_EVENT, onLine);
       window.removeEventListener(GRAPH_TOUR_RESET_EVENT, onReset);
@@ -1547,10 +1588,15 @@ export function IntelligencePanel({
       window.removeEventListener(INFERENCE_OFFER_DONE_EVENT, onOfferDone);
       window.removeEventListener(GUIDE_CHOICE_EVENT, onChoice);
       window.removeEventListener(SECURE_CAPTURE_EVENT, onSecureCapture);
+      window.removeEventListener("godmode:open-inline-auth", onInlineAuth);
       // Do not cancelGraphTour() here: on phone the tour dismisses Social so
       // the Graph stays visible, which unmounts this panel mid-tour.
     };
   }, []);
+
+  useEffect(() => {
+    if (!isVisitor) setInlineAuth(false);
+  }, [isVisitor]);
 
   useEffect(() => {
     activeChatIdRef.current = activeChatId;
@@ -1888,6 +1934,11 @@ export function IntelligencePanel({
       setChatTarget({ kind: "agent", agentId: VISITOR_AGENT_ID });
       return;
     }
+    const visitorPage =
+      isVisitor && !isDmMode ? visitorPageIntent(text) : null;
+    if (visitorPage) {
+      onOpenPublicResource(visitorPage.resourceId);
+    }
     const turnAgentId = isVisitor ? VISITOR_AGENT_ID : activeAgentId;
 
     if (isDmMode && activeConversationId) {
@@ -2127,7 +2178,13 @@ export function IntelligencePanel({
           }
           if (!isError) {
             const uiAction = guideUiActionFromToolResult(result);
-            if (uiAction) applyGuideUiAction(uiAction);
+            if (uiAction) {
+              if (uiAction.type === "open_public_resource") {
+                onOpenPublicResource(uiAction.resourceId);
+              } else {
+                applyGuideUiAction(uiAction);
+              }
+            }
           }
           sync();
         },
@@ -2170,11 +2227,19 @@ export function IntelligencePanel({
             String(error ?? "").trim() ||
             "Chat connection dropped. Try sending again.";
           const staleFromMsg = raw.includes("CURSOR_SESSION_STALE");
-          const errorText = raw.replace(/^CURSOR_SESSION_STALE:\s*/i, "");
+          const toolUseFailure =
+            /tool_use_failed|Tool choice is none|model called a tool/i.test(raw);
+          const errorText = toolUseFailure
+            ? visitorPage
+              ? `I opened the ${visitorPage.label} page in the right sidebar. Ask me anything about it.`
+              : "I hit a tool error while preparing that answer. Try asking again in a shorter sentence."
+            : raw.replace(/^CURSOR_SESSION_STALE:\s*/i, "");
           const convertLine = meta?.convertHint
             ? `\n\n${meta.convertHint}`
             : "";
-          const display = `⚠️ ${errorText}${convertLine}`;
+          const display = toolUseFailure
+            ? errorText
+            : `⚠️ ${errorText}${convertLine}`;
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
@@ -2191,7 +2256,7 @@ export function IntelligencePanel({
                 : m
             )
           );
-          setErrorMsg(errorText);
+          setErrorMsg(toolUseFailure ? null : errorText);
           setErrorCode(
             code === "CURSOR_SESSION_STALE" || staleFromMsg
               ? "CURSOR_SESSION_STALE"
@@ -3107,6 +3172,25 @@ export function IntelligencePanel({
               </Message>
             );
           })}
+          {inlineAuth && (
+            <div className="w-full max-w-lg rounded-xl border bg-card p-4">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">
+                  Sign in or create your account
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Close sign in"
+                  onClick={() => setInlineAuth(false)}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+              <AuthGate embedded onVisitorSignup={handleVisitorSignup} />
+            </div>
+          )}
           {tourLines.map((line, index) => (
             <div
               key={`${line.label}-${index}`}

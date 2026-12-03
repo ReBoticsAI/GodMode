@@ -28,6 +28,7 @@ export const GRAPH_TOUR_DWELL_MS = 10_000;
 export const GRAPH_TOUR_LINE_EVENT = "godmode:graph-tour-line";
 export const GRAPH_TOUR_RESET_EVENT = "godmode:graph-tour-reset";
 export const GRAPH_TOUR_DONE_EVENT = "godmode:graph-tour-done";
+export const OPEN_PUBLIC_RESOURCE_EVENT = "godmode:open-public-resource";
 
 export type GuideUiAction =
   | {
@@ -35,6 +36,11 @@ export type GuideUiAction =
       tab: string;
       vault?: string;
       sub?: string;
+      label?: string;
+    }
+  | {
+      type: "open_public_resource";
+      resourceId: string;
       label?: string;
     }
   | { type: "focus_node"; nodeId: string; label?: string }
@@ -145,6 +151,17 @@ export function guideUiActionFromToolResult(
     return {
       type: "focus_node",
       nodeId: raw.nodeId.trim(),
+      label: typeof raw.label === "string" ? raw.label : undefined,
+    };
+  }
+  if (
+    type === "open_public_resource" &&
+    typeof raw.resourceId === "string" &&
+    raw.resourceId.trim()
+  ) {
+    return {
+      type: "open_public_resource",
+      resourceId: raw.resourceId.trim(),
       label: typeof raw.label === "string" ? raw.label : undefined,
     };
   }
@@ -314,6 +331,15 @@ export function applyGuideUiAction(action: GuideUiAction): void {
   if (action.type === "guide_choice") {
     window.dispatchEvent(
       new CustomEvent(GUIDE_CHOICE_EVENT, { detail: action })
+    );
+    return;
+  }
+
+  if (action.type === "open_public_resource") {
+    window.dispatchEvent(
+      new CustomEvent(OPEN_PUBLIC_RESOURCE_EVENT, {
+        detail: { resourceId: action.resourceId },
+      })
     );
     return;
   }
