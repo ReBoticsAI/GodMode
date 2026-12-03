@@ -22,6 +22,7 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 - [Model harness profiles](features/model-harness-profiles.md) - Per-family tool mode, sampling, and discovery middleware.
 - [Cursor Cloud](features/cursor-cloud.md) - Run Intelligence on your Cursor plan with GodMode tools.
 - [Agents](features/agents.md) - Agent lineup: Intelligence, Digital You, and specialized agents; Pipeline configures each agent.
+- [Train studio](features/train-studio.md) - Directory Plugins LoRA/QLoRA + Autoresearch studio (`godmode-plugin-train`).
 - [DMs and channels](features/dms-and-channels.md) - Direct messages and group conversations with users and agents.
 
 ## Knowledge and memory
@@ -56,7 +57,6 @@ Canonical per-feature pages (marketing site and platform wiki seed):
 - [Marketplace](features/marketplace.md) - Official, Local, Community, Installed, and Sell tabs with real checkout.
 - [Intelligence plugin pipeline](features/plugin-pipeline.md) - scaffold_plugin → build_plugin → install_plugin for local and hub authoring.
 - [Git and GitHub plugins](features/git-github-plugins.md) - Core local git cycle plus optional Official host and review-request tools.
-- [Train studio](features/train-studio.md) - Directory Plugins LoRA/QLoRA + Autoresearch studio (`godmode-plugin-train`).
 - [Connector](features/connector.md) - Optional local process for hardware-bound marketplace plugins.
 - [Desktop](features/desktop.md) - Electron shell and installers that embed Bridge and web for local use.
 - [ObjectType Records](features/objecttype-records.md) - Metadata-driven list/form pages and declared actions for core and plugins.
