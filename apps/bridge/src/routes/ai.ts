@@ -100,7 +100,10 @@ import {
 } from "../services/ai-workflows.js";
 import type { AiQueueWorker } from "../services/ai-queue-worker.js";
 import { AUTONOMOUS_RUNNER_ID } from "../services/ai-queue-worker.js";
-import type { AiTrainingManager } from "../services/ai-training-manager.js";
+import {
+  getAiTrainingManager,
+  type AiTrainingManager,
+} from "../services/ai-training-manager.js";
 import {
   createResearchRun,
   getResearchRun,
@@ -3826,7 +3829,7 @@ export function createAiRouter(
   });
 
   router.get("/training/jobs", (req, res) => {
-    res.json({ jobs: training.listJobs() });
+    res.json({ jobs: getAiTrainingManager(tdb(req)).listJobs() });
   });
 
   router.get("/training/backends", (_req, res) => {
@@ -3844,7 +3847,7 @@ export function createAiRouter(
   });
 
   router.get("/training/jobs/:id", (req, res) => {
-    const job = training.getJob(req.params.id);
+    const job = getAiTrainingManager(tdb(req)).getJob(req.params.id);
     if (!job) {
       res.status(404).json({ error: "Not found" });
       return;

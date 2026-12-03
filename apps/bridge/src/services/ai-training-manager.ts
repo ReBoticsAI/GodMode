@@ -56,6 +56,18 @@ const DEFAULT_BACKEND_ID = "unsloth_qlora";
  *
  * Core never imports Unsloth; optional Local script is an external_script backend.
  */
+/** Per-tenant managers so jobs/datasets resolve against the Workspace DB, not the boot operator pin. */
+const managersByDb = new WeakMap<AppDatabase, AiTrainingManager>();
+
+export function getAiTrainingManager(db: AppDatabase): AiTrainingManager {
+  let manager = managersByDb.get(db);
+  if (!manager) {
+    manager = new AiTrainingManager(db);
+    managersByDb.set(db, manager);
+  }
+  return manager;
+}
+
 export class AiTrainingManager {
   private activeProc: ChildProcess | null = null;
   private activeJobId: string | null = null;
@@ -73,14 +85,17 @@ export class AiTrainingManager {
     return path.join(config.repoRoot, "scripts", "ai", "unsloth-train.py");
   }
 
-  /** Register host built-in backends once (idempotent). Plugins may add more. */
+  /** Register host built-in backends once (idempotent). Never clobber plugin registrations. */
   ensureBuiltinBackends(): void {
     if (this.builtinsRegistered) return;
     this.builtinsRegistered = true;
 
     const script = this.unslothScriptPath();
     const unslothAvailable = fs.existsSync(script);
-    registerTrainerBackend(
+    const registerIfAbsent = (backend: ReturnType<typeof createPeftQloraStubBackend>) => {
+      if (!getTrainerBackend(backend.info.id)) registerTrainerBackend(backend);
+    };
+    registerIfAbsent(
       createExternalScriptBackend({
         id: "unsloth_qlora",
         kind: "unsloth_qlora",
@@ -91,7 +106,7 @@ export class AiTrainingManager {
         available: unslothAvailable,
       })
     );
-    registerTrainerBackend(
+    registerIfAbsent(
       createExternalScriptBackend({
         id: "external_script",
         kind: "external_script",
@@ -101,8 +116,8 @@ export class AiTrainingManager {
         available: unslothAvailable,
       })
     );
-    registerTrainerBackend(createPeftQloraStubBackend());
-    registerTrainerBackend(createScratchBudgetStubBackend());
+    registerIfAbsent(createPeftQloraStubBackend());
+    registerIfAbsent(createScratchBudgetStubBackend());
   }
 
   listBackends(): TrainerBackendInfo[] {

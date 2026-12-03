@@ -19,9 +19,10 @@ import {
 } from "../../services/ai-dataset-builder.js";
 import type { AiQueueWorker, EnqueueInput } from "../../services/ai-queue-worker.js";
 import { AUTONOMOUS_RUNNER_ID } from "../../services/ai-queue-worker.js";
-import type {
-  AiTrainingManager,
-  TrainingJobConfig,
+import {
+  getAiTrainingManager,
+  type AiTrainingManager,
+  type TrainingJobConfig,
 } from "../../services/ai-training-manager.js";
 import {
   listModelCatalog,
@@ -3186,8 +3187,8 @@ export const trainingJobRuntimeAdapter: RecordAdapter = {
       else requiredUser(ctx);
     },
   },
-  list(_db, def, query) {
-    const result = page(runtime().training.listJobs(500), query);
+  list(db, def, query) {
+    const result = page(getAiTrainingManager(db as AppDatabase).listJobs(500), query);
     return {
       objectType: def.name,
       records: result.rows.map((row) =>
@@ -3196,14 +3197,14 @@ export const trainingJobRuntimeAdapter: RecordAdapter = {
       total: result.total,
     };
   },
-  get(_db, def, id) {
-    const row = runtime().training.getJob(id);
+  get(db, def, id) {
+    const row = getAiTrainingManager(db as AppDatabase).getJob(id);
     return row
       ? trainingRecord(def, row as unknown as Record<string, unknown>)
       : null;
   },
   actions: {
-    async enqueue(_db, _def, _id, input, ctx) {
+    async enqueue(db, _def, _id, input, ctx) {
       requireSharedHostProcessMutate(ctx, "host LLM training jobs");
       const config: TrainingJobConfig = {
         adapterName: requiredText(input, "adapter_name"),
@@ -3227,16 +3228,20 @@ export const trainingJobRuntimeAdapter: RecordAdapter = {
             ? input.budget_seconds
             : undefined,
       };
-      return { ok: true, jobId: await runtime().training.startJob(config) };
+      return {
+        ok: true,
+        jobId: await getAiTrainingManager(db as AppDatabase).startJob(config),
+      };
     },
-    cancel(_db, _def, id, _input, ctx) {
+    cancel(db, _def, id, _input, ctx) {
       requireSharedHostProcessMutate(ctx, "host LLM training jobs");
-      const current = runtime().training.getJob(id);
+      const training = getAiTrainingManager(db as AppDatabase);
+      const current = training.getJob(id);
       if (!current) throw httpError(404, "Training job not found");
       if (current.status !== "pending" && current.status !== "running") {
         throw httpError(409, `Training job cannot be cancelled (status=${current.status})`);
       }
-      if (!runtime().training.cancelJob()) {
+      if (!training.cancelJob()) {
         throw httpError(409, "Training job is not the active trainer job");
       }
       return { ok: true };

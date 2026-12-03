@@ -24,6 +24,7 @@ import {
   TabsTrigger,
   cn
 } from "@godmode/web-host";
+import { jsx, jsxs } from "react/jsx-runtime";
 async function apiFetch(path, init, opts) {
   const headers = {
     Accept: "application/json",
@@ -183,62 +184,146 @@ function TrainLoRATab() {
       setBusy(false);
     }
   };
-  return /* @__PURE__ */ React.createElement("div", { className: cn("flex flex-col gap-4") }, /* @__PURE__ */ React.createElement("p", { className: "text-sm text-muted-foreground" }, "Train LoRA / QLoRA adapters through host AiTrainingManager. Pick a dataset, choose a TrainerBackend, enqueue a job, then enable the adapter for llama-server after it finishes."), error ? /* @__PURE__ */ React.createElement(Alert, { variant: "destructive" }, /* @__PURE__ */ React.createElement(AlertTitle, null, "Enqueue failed"), /* @__PURE__ */ React.createElement(AlertDescription, null, error)) : null, /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(CardHeader, null, /* @__PURE__ */ React.createElement(CardTitle, null, "New LoRA job"), /* @__PURE__ */ React.createElement(CardDescription, null, "Defaults favor a short dry-run backend so Local dogfood works without Unsloth installed.")), /* @__PURE__ */ React.createElement(CardContent, { className: "flex flex-col gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "grid gap-2 sm:grid-cols-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-1.5" }, /* @__PURE__ */ React.createElement(Label, { htmlFor: "adapter-name" }, "Adapter name"), /* @__PURE__ */ React.createElement(
-    Input,
-    {
-      id: "adapter-name",
-      value: adapterName,
-      onChange: (e) => setAdapterName(e.target.value)
-    }
-  )), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-1.5" }, /* @__PURE__ */ React.createElement(Label, { htmlFor: "dataset" }, "Dataset"), /* @__PURE__ */ React.createElement(
-    "select",
-    {
-      id: "dataset",
-      className: "border-input bg-background h-9 rounded-md border px-2 text-sm",
-      value: datasetId,
-      onChange: (e) => setDatasetId(e.target.value)
-    },
-    /* @__PURE__ */ React.createElement("option", { value: "" }, "Select dataset"),
-    datasets.map((d) => /* @__PURE__ */ React.createElement("option", { key: d.id, value: d.id }, d.name, " (", d.row_count, " rows)"))
-  )), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-1.5" }, /* @__PURE__ */ React.createElement(Label, { htmlFor: "backend" }, "Trainer backend"), /* @__PURE__ */ React.createElement(
-    "select",
-    {
-      id: "backend",
-      className: "border-input bg-background h-9 rounded-md border px-2 text-sm",
-      value: backendId,
-      onChange: (e) => setBackendId(e.target.value)
-    },
-    backends.map((b) => /* @__PURE__ */ React.createElement("option", { key: b.id, value: b.id, disabled: !b.available }, b.label, !b.available ? " (unavailable)" : ""))
-  )), /* @__PURE__ */ React.createElement("div", { className: "grid grid-cols-3 gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-1.5" }, /* @__PURE__ */ React.createElement(Label, { htmlFor: "epochs" }, "Epochs"), /* @__PURE__ */ React.createElement(Input, { id: "epochs", value: epochs, onChange: (e) => setEpochs(e.target.value) })), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-1.5" }, /* @__PURE__ */ React.createElement(Label, { htmlFor: "lr" }, "LR"), /* @__PURE__ */ React.createElement(
-    Input,
-    {
-      id: "lr",
-      value: learningRate,
-      onChange: (e) => setLearningRate(e.target.value)
-    }
-  )), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-1.5" }, /* @__PURE__ */ React.createElement(Label, { htmlFor: "rank" }, "Rank"), /* @__PURE__ */ React.createElement(Input, { id: "rank", value: loraRank, onChange: (e) => setLoraRank(e.target.value) })))), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ React.createElement(Button, { type: "button", disabled: busy || !!runningJob, onClick: () => void enqueue() }, runningJob ? "Training in progress\u2026" : "Enqueue job"), /* @__PURE__ */ React.createElement(Button, { type: "button", variant: "outline", disabled: busy, onClick: () => void load() }, "Refresh")), datasets.length === 0 ? /* @__PURE__ */ React.createElement("p", { className: "text-xs text-muted-foreground" }, "No datasets yet. Register or build one from AI Settings (Adapters) / host dataset APIs, then return here to enqueue.") : null)), /* @__PURE__ */ React.createElement("section", { className: "flex flex-col gap-2" }, /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-medium" }, "Jobs"), jobs.length === 0 ? /* @__PURE__ */ React.createElement(Empty, null, /* @__PURE__ */ React.createElement(EmptyHeader, null, /* @__PURE__ */ React.createElement(EmptyTitle, null, "No training jobs yet"), /* @__PURE__ */ React.createElement(EmptyDescription, null, "Enqueue a LoRA job to see progress and logs here."))) : jobs.slice(0, 20).map((job) => /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      key: job.id,
-      type: "button",
-      className: cn(
-        "rounded-md border px-3 py-2 text-left text-sm transition-colors",
-        selectedJobId === job.id ? "border-primary bg-primary/5" : "hover:bg-muted/50"
-      ),
-      onClick: () => setSelectedJobId(job.id)
-    },
-    /* @__PURE__ */ React.createElement("div", { className: "flex items-center gap-2" }, /* @__PURE__ */ React.createElement(Badge, { variant: statusVariant(job.status) }, job.status), /* @__PURE__ */ React.createElement("span", { className: "font-medium" }, jobAdapterName(job)), /* @__PURE__ */ React.createElement("span", { className: "ml-auto text-xs text-muted-foreground" }, Math.round((job.progress || 0) * 100), "%"))
-  ))), selectedJob ? /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(CardHeader, { className: "flex-row items-center justify-between gap-2 space-y-0" }, /* @__PURE__ */ React.createElement("div", null, /* @__PURE__ */ React.createElement(CardTitle, { className: "text-base" }, "Job detail"), /* @__PURE__ */ React.createElement(CardDescription, { className: "font-mono text-xs" }, selectedJob.id)), selectedJob.status === "running" ? /* @__PURE__ */ React.createElement(
-    Button,
-    {
-      type: "button",
-      size: "sm",
-      variant: "destructive",
-      disabled: busy,
-      onClick: () => void cancel()
-    },
-    "Cancel"
-  ) : null), /* @__PURE__ */ React.createElement(CardContent, { className: "flex flex-col gap-2" }, selectedJob.error ? /* @__PURE__ */ React.createElement("p", { className: "text-sm text-destructive" }, selectedJob.error) : null, /* @__PURE__ */ React.createElement("pre", { className: "bg-muted/40 max-h-56 overflow-auto rounded-md p-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap" }, selectedJob.log || "(no logs yet)"))) : null);
+  return /* @__PURE__ */ jsxs("div", { className: cn("flex flex-col gap-4"), children: [
+    /* @__PURE__ */ jsx("p", { className: "text-sm text-muted-foreground", children: "Train LoRA / QLoRA adapters through host AiTrainingManager. Pick a dataset, choose a TrainerBackend, enqueue a job, then enable the adapter for llama-server after it finishes." }),
+    error ? /* @__PURE__ */ jsxs(Alert, { variant: "destructive", children: [
+      /* @__PURE__ */ jsx(AlertTitle, { children: "Enqueue failed" }),
+      /* @__PURE__ */ jsx(AlertDescription, { children: error })
+    ] }) : null,
+    /* @__PURE__ */ jsxs(Card, { children: [
+      /* @__PURE__ */ jsxs(CardHeader, { children: [
+        /* @__PURE__ */ jsx(CardTitle, { children: "New LoRA job" }),
+        /* @__PURE__ */ jsx(CardDescription, { children: "Defaults favor a short dry-run backend so Local dogfood works without Unsloth installed." })
+      ] }),
+      /* @__PURE__ */ jsxs(CardContent, { className: "flex flex-col gap-3", children: [
+        /* @__PURE__ */ jsxs("div", { className: "grid gap-2 sm:grid-cols-2", children: [
+          /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-1.5", children: [
+            /* @__PURE__ */ jsx(Label, { htmlFor: "adapter-name", children: "Adapter name" }),
+            /* @__PURE__ */ jsx(
+              Input,
+              {
+                id: "adapter-name",
+                value: adapterName,
+                onChange: (e) => setAdapterName(e.target.value)
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-1.5", children: [
+            /* @__PURE__ */ jsx(Label, { htmlFor: "dataset", children: "Dataset" }),
+            /* @__PURE__ */ jsxs(
+              "select",
+              {
+                id: "dataset",
+                className: "border-input bg-background h-9 rounded-md border px-2 text-sm",
+                value: datasetId,
+                onChange: (e) => setDatasetId(e.target.value),
+                children: [
+                  /* @__PURE__ */ jsx("option", { value: "", children: "Select dataset" }),
+                  datasets.map((d) => /* @__PURE__ */ jsxs("option", { value: d.id, children: [
+                    d.name,
+                    " (",
+                    d.row_count,
+                    " rows)"
+                  ] }, d.id))
+                ]
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-1.5", children: [
+            /* @__PURE__ */ jsx(Label, { htmlFor: "backend", children: "Trainer backend" }),
+            /* @__PURE__ */ jsx(
+              "select",
+              {
+                id: "backend",
+                className: "border-input bg-background h-9 rounded-md border px-2 text-sm",
+                value: backendId,
+                onChange: (e) => setBackendId(e.target.value),
+                children: backends.map((b) => /* @__PURE__ */ jsxs("option", { value: b.id, disabled: !b.available, children: [
+                  b.label,
+                  !b.available ? " (unavailable)" : ""
+                ] }, b.id))
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsxs("div", { className: "grid grid-cols-3 gap-2", children: [
+            /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-1.5", children: [
+              /* @__PURE__ */ jsx(Label, { htmlFor: "epochs", children: "Epochs" }),
+              /* @__PURE__ */ jsx(Input, { id: "epochs", value: epochs, onChange: (e) => setEpochs(e.target.value) })
+            ] }),
+            /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-1.5", children: [
+              /* @__PURE__ */ jsx(Label, { htmlFor: "lr", children: "LR" }),
+              /* @__PURE__ */ jsx(
+                Input,
+                {
+                  id: "lr",
+                  value: learningRate,
+                  onChange: (e) => setLearningRate(e.target.value)
+                }
+              )
+            ] }),
+            /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-1.5", children: [
+              /* @__PURE__ */ jsx(Label, { htmlFor: "rank", children: "Rank" }),
+              /* @__PURE__ */ jsx(Input, { id: "rank", value: loraRank, onChange: (e) => setLoraRank(e.target.value) })
+            ] })
+          ] })
+        ] }),
+        /* @__PURE__ */ jsxs("div", { className: "flex flex-wrap gap-2", children: [
+          /* @__PURE__ */ jsx(Button, { type: "button", disabled: busy || !!runningJob, onClick: () => void enqueue(), children: runningJob ? "Training in progress\u2026" : "Enqueue job" }),
+          /* @__PURE__ */ jsx(Button, { type: "button", variant: "outline", disabled: busy, onClick: () => void load(), children: "Refresh" })
+        ] }),
+        datasets.length === 0 ? /* @__PURE__ */ jsx("p", { className: "text-xs text-muted-foreground", children: "No datasets yet. Register or build one from AI Settings (Adapters) / host dataset APIs, then return here to enqueue." }) : null
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxs("section", { className: "flex flex-col gap-2", children: [
+      /* @__PURE__ */ jsx("h3", { className: "text-sm font-medium", children: "Jobs" }),
+      jobs.length === 0 ? /* @__PURE__ */ jsx(Empty, { children: /* @__PURE__ */ jsxs(EmptyHeader, { children: [
+        /* @__PURE__ */ jsx(EmptyTitle, { children: "No training jobs yet" }),
+        /* @__PURE__ */ jsx(EmptyDescription, { children: "Enqueue a LoRA job to see progress and logs here." })
+      ] }) }) : jobs.slice(0, 20).map((job) => /* @__PURE__ */ jsx(
+        "button",
+        {
+          type: "button",
+          className: cn(
+            "rounded-md border px-3 py-2 text-left text-sm transition-colors",
+            selectedJobId === job.id ? "border-primary bg-primary/5" : "hover:bg-muted/50"
+          ),
+          onClick: () => setSelectedJobId(job.id),
+          children: /* @__PURE__ */ jsxs("div", { className: "flex items-center gap-2", children: [
+            /* @__PURE__ */ jsx(Badge, { variant: statusVariant(job.status), children: job.status }),
+            /* @__PURE__ */ jsx("span", { className: "font-medium", children: jobAdapterName(job) }),
+            /* @__PURE__ */ jsxs("span", { className: "ml-auto text-xs text-muted-foreground", children: [
+              Math.round((job.progress || 0) * 100),
+              "%"
+            ] })
+          ] })
+        },
+        job.id
+      ))
+    ] }),
+    selectedJob ? /* @__PURE__ */ jsxs(Card, { children: [
+      /* @__PURE__ */ jsxs(CardHeader, { className: "flex-row items-center justify-between gap-2 space-y-0", children: [
+        /* @__PURE__ */ jsxs("div", { children: [
+          /* @__PURE__ */ jsx(CardTitle, { className: "text-base", children: "Job detail" }),
+          /* @__PURE__ */ jsx(CardDescription, { className: "font-mono text-xs", children: selectedJob.id })
+        ] }),
+        selectedJob.status === "running" ? /* @__PURE__ */ jsx(
+          Button,
+          {
+            type: "button",
+            size: "sm",
+            variant: "destructive",
+            disabled: busy,
+            onClick: () => void cancel(),
+            children: "Cancel"
+          }
+        ) : null
+      ] }),
+      /* @__PURE__ */ jsxs(CardContent, { className: "flex flex-col gap-2", children: [
+        selectedJob.error ? /* @__PURE__ */ jsx("p", { className: "text-sm text-destructive", children: selectedJob.error }) : null,
+        /* @__PURE__ */ jsx("pre", { className: "bg-muted/40 max-h-56 overflow-auto rounded-md p-2 font-mono text-[11px] leading-relaxed whitespace-pre-wrap", children: selectedJob.log || "(no logs yet)" })
+      ] })
+    ] }) : null
+  ] });
 }
 function AutoresearchTab() {
   const [runs, setRuns] = useState([]);
@@ -334,33 +419,111 @@ function AutoresearchTab() {
       setBusy(false);
     }
   };
-  return /* @__PURE__ */ React.createElement("div", { className: cn("flex flex-col gap-4") }, /* @__PURE__ */ React.createElement("p", { className: "text-sm text-muted-foreground" }, "Autoresearch is a mode inside this studio, not a separate plugin. Create a ResearchRun, run fixed-budget scratch train iterations, then keep or discard with a human promote gate."), error ? /* @__PURE__ */ React.createElement(Alert, { variant: "destructive" }, /* @__PURE__ */ React.createElement(AlertTitle, null, "Autoresearch error"), /* @__PURE__ */ React.createElement(AlertDescription, null, error)) : null, info ? /* @__PURE__ */ React.createElement(Alert, null, /* @__PURE__ */ React.createElement(AlertTitle, null, "Status"), /* @__PURE__ */ React.createElement(AlertDescription, null, info)) : null, /* @__PURE__ */ React.createElement(Card, null, /* @__PURE__ */ React.createElement(CardHeader, null, /* @__PURE__ */ React.createElement(CardTitle, null, "New ResearchRun"), /* @__PURE__ */ React.createElement(CardDescription, null, "Host Workspace SoR (`ai_research_runs`). Program skill + sandbox allowlist deepen in a later slice.")), /* @__PURE__ */ React.createElement(CardContent, { className: "flex flex-col gap-3" }, /* @__PURE__ */ React.createElement("div", { className: "grid gap-2 sm:grid-cols-3" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-1.5 sm:col-span-1" }, /* @__PURE__ */ React.createElement(Label, { htmlFor: "run-name" }, "Name"), /* @__PURE__ */ React.createElement(Input, { id: "run-name", value: name, onChange: (e) => setName(e.target.value) })), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-1.5" }, /* @__PURE__ */ React.createElement(Label, { htmlFor: "budget" }, "Budget (seconds)"), /* @__PURE__ */ React.createElement(
-    Input,
-    {
-      id: "budget",
-      value: budgetSeconds,
-      onChange: (e) => setBudgetSeconds(e.target.value)
-    }
-  )), /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-1.5" }, /* @__PURE__ */ React.createElement(Label, { htmlFor: "metric" }, "Metric"), /* @__PURE__ */ React.createElement(
-    Input,
-    {
-      id: "metric",
-      value: metricName,
-      onChange: (e) => setMetricName(e.target.value)
-    }
-  ))), /* @__PURE__ */ React.createElement(Button, { type: "button", disabled: busy, onClick: () => void createRun() }, "Create ResearchRun"))), /* @__PURE__ */ React.createElement("section", { className: "flex flex-col gap-2" }, /* @__PURE__ */ React.createElement("div", { className: "flex items-center justify-between gap-2" }, /* @__PURE__ */ React.createElement("h3", { className: "text-sm font-medium" }, "Runs"), /* @__PURE__ */ React.createElement(Button, { type: "button", size: "sm", variant: "outline", disabled: busy, onClick: () => void load() }, "Refresh")), runs.length === 0 ? /* @__PURE__ */ React.createElement(Empty, null, /* @__PURE__ */ React.createElement(EmptyHeader, null, /* @__PURE__ */ React.createElement(EmptyTitle, null, "No research runs yet"), /* @__PURE__ */ React.createElement(EmptyDescription, null, "Create a ResearchRun to scaffold overnight novel-model loops."))) : runs.map((run) => /* @__PURE__ */ React.createElement(Card, { key: run.id }, /* @__PURE__ */ React.createElement(CardHeader, { className: "flex-row items-start justify-between gap-2 space-y-0" }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-1" }, /* @__PURE__ */ React.createElement(CardTitle, { className: "text-base" }, run.name), /* @__PURE__ */ React.createElement(CardDescription, { className: "font-mono text-xs" }, run.id)), /* @__PURE__ */ React.createElement(Badge, { variant: statusVariant(run.status) }, run.status)), /* @__PURE__ */ React.createElement(CardContent, { className: "flex flex-col gap-2" }, /* @__PURE__ */ React.createElement("p", { className: "text-xs text-muted-foreground" }, "budget ", run.budget_seconds, "s \xB7 metric ", run.metric_name, " (", run.metric_direction, run.best_metric != null ? ` \xB7 best ${run.best_metric}` : "", ")"), /* @__PURE__ */ React.createElement("div", { className: "flex flex-wrap gap-2" }, /* @__PURE__ */ React.createElement(
-    Button,
-    {
-      type: "button",
-      size: "sm",
-      disabled: busy,
-      onClick: () => void startIteration(run)
-    },
-    "Start iteration (scratch_budget)"
-  )))))));
+  return /* @__PURE__ */ jsxs("div", { className: cn("flex flex-col gap-4"), children: [
+    /* @__PURE__ */ jsx("p", { className: "text-sm text-muted-foreground", children: "Autoresearch is a mode inside this studio, not a separate plugin. Create a ResearchRun, run fixed-budget scratch train iterations, then keep or discard with a human promote gate." }),
+    error ? /* @__PURE__ */ jsxs(Alert, { variant: "destructive", children: [
+      /* @__PURE__ */ jsx(AlertTitle, { children: "Autoresearch error" }),
+      /* @__PURE__ */ jsx(AlertDescription, { children: error })
+    ] }) : null,
+    info ? /* @__PURE__ */ jsxs(Alert, { children: [
+      /* @__PURE__ */ jsx(AlertTitle, { children: "Status" }),
+      /* @__PURE__ */ jsx(AlertDescription, { children: info })
+    ] }) : null,
+    /* @__PURE__ */ jsxs(Card, { children: [
+      /* @__PURE__ */ jsxs(CardHeader, { children: [
+        /* @__PURE__ */ jsx(CardTitle, { children: "New ResearchRun" }),
+        /* @__PURE__ */ jsx(CardDescription, { children: "Host Workspace SoR (`ai_research_runs`). Program skill + sandbox allowlist deepen in a later slice." })
+      ] }),
+      /* @__PURE__ */ jsxs(CardContent, { className: "flex flex-col gap-3", children: [
+        /* @__PURE__ */ jsxs("div", { className: "grid gap-2 sm:grid-cols-3", children: [
+          /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-1.5 sm:col-span-1", children: [
+            /* @__PURE__ */ jsx(Label, { htmlFor: "run-name", children: "Name" }),
+            /* @__PURE__ */ jsx(Input, { id: "run-name", value: name, onChange: (e) => setName(e.target.value) })
+          ] }),
+          /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-1.5", children: [
+            /* @__PURE__ */ jsx(Label, { htmlFor: "budget", children: "Budget (seconds)" }),
+            /* @__PURE__ */ jsx(
+              Input,
+              {
+                id: "budget",
+                value: budgetSeconds,
+                onChange: (e) => setBudgetSeconds(e.target.value)
+              }
+            )
+          ] }),
+          /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-1.5", children: [
+            /* @__PURE__ */ jsx(Label, { htmlFor: "metric", children: "Metric" }),
+            /* @__PURE__ */ jsx(
+              Input,
+              {
+                id: "metric",
+                value: metricName,
+                onChange: (e) => setMetricName(e.target.value)
+              }
+            )
+          ] })
+        ] }),
+        /* @__PURE__ */ jsx(Button, { type: "button", disabled: busy, onClick: () => void createRun(), children: "Create ResearchRun" })
+      ] })
+    ] }),
+    /* @__PURE__ */ jsxs("section", { className: "flex flex-col gap-2", children: [
+      /* @__PURE__ */ jsxs("div", { className: "flex items-center justify-between gap-2", children: [
+        /* @__PURE__ */ jsx("h3", { className: "text-sm font-medium", children: "Runs" }),
+        /* @__PURE__ */ jsx(Button, { type: "button", size: "sm", variant: "outline", disabled: busy, onClick: () => void load(), children: "Refresh" })
+      ] }),
+      runs.length === 0 ? /* @__PURE__ */ jsx(Empty, { children: /* @__PURE__ */ jsxs(EmptyHeader, { children: [
+        /* @__PURE__ */ jsx(EmptyTitle, { children: "No research runs yet" }),
+        /* @__PURE__ */ jsx(EmptyDescription, { children: "Create a ResearchRun to scaffold overnight novel-model loops." })
+      ] }) }) : runs.map((run) => /* @__PURE__ */ jsxs(Card, { children: [
+        /* @__PURE__ */ jsxs(CardHeader, { className: "flex-row items-start justify-between gap-2 space-y-0", children: [
+          /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-1", children: [
+            /* @__PURE__ */ jsx(CardTitle, { className: "text-base", children: run.name }),
+            /* @__PURE__ */ jsx(CardDescription, { className: "font-mono text-xs", children: run.id })
+          ] }),
+          /* @__PURE__ */ jsx(Badge, { variant: statusVariant(run.status), children: run.status })
+        ] }),
+        /* @__PURE__ */ jsxs(CardContent, { className: "flex flex-col gap-2", children: [
+          /* @__PURE__ */ jsxs("p", { className: "text-xs text-muted-foreground", children: [
+            "budget ",
+            run.budget_seconds,
+            "s \xB7 metric ",
+            run.metric_name,
+            " (",
+            run.metric_direction,
+            run.best_metric != null ? ` \xB7 best ${run.best_metric}` : "",
+            ")"
+          ] }),
+          /* @__PURE__ */ jsx("div", { className: "flex flex-wrap gap-2", children: /* @__PURE__ */ jsx(
+            Button,
+            {
+              type: "button",
+              size: "sm",
+              disabled: busy,
+              onClick: () => void startIteration(run),
+              children: "Start iteration (scratch_budget)"
+            }
+          ) })
+        ] })
+      ] }, run.id))
+    ] })
+  ] });
 }
 function TrainStudioPage() {
-  return /* @__PURE__ */ React.createElement("div", { className: cn("mx-auto flex w-full max-w-3xl flex-col gap-6 p-6") }, /* @__PURE__ */ React.createElement("div", { className: "flex flex-col gap-1" }, /* @__PURE__ */ React.createElement("h1", { className: "text-2xl font-semibold tracking-tight" }, "Train studio"), /* @__PURE__ */ React.createElement("p", { className: "text-sm text-muted-foreground" }, "One Directory Plugins studio for adapters and Autoresearch. Host APIs stay in Bridge core; this pack owns the chrome.")), /* @__PURE__ */ React.createElement(Separator, null), /* @__PURE__ */ React.createElement(Tabs, { defaultValue: "lora" }, /* @__PURE__ */ React.createElement(TabsList, null, /* @__PURE__ */ React.createElement(TabsTrigger, { value: "lora" }, "Adapters / LoRA"), /* @__PURE__ */ React.createElement(TabsTrigger, { value: "autoresearch" }, "Autoresearch")), /* @__PURE__ */ React.createElement(TabsContent, { value: "lora", className: "mt-4" }, /* @__PURE__ */ React.createElement(TrainLoRATab, null)), /* @__PURE__ */ React.createElement(TabsContent, { value: "autoresearch", className: "mt-4" }, /* @__PURE__ */ React.createElement(AutoresearchTab, null))));
+  return /* @__PURE__ */ jsxs("div", { className: cn("mx-auto flex w-full max-w-3xl flex-col gap-6 p-6"), children: [
+    /* @__PURE__ */ jsxs("div", { className: "flex flex-col gap-1", children: [
+      /* @__PURE__ */ jsx("h1", { className: "text-2xl font-semibold tracking-tight", children: "Train studio" }),
+      /* @__PURE__ */ jsx("p", { className: "text-sm text-muted-foreground", children: "One Directory Plugins studio for adapters and Autoresearch. Host APIs stay in Bridge core; this pack owns the chrome." })
+    ] }),
+    /* @__PURE__ */ jsx(Separator, {}),
+    /* @__PURE__ */ jsxs(Tabs, { defaultValue: "lora", children: [
+      /* @__PURE__ */ jsxs(TabsList, { children: [
+        /* @__PURE__ */ jsx(TabsTrigger, { value: "lora", children: "Adapters / LoRA" }),
+        /* @__PURE__ */ jsx(TabsTrigger, { value: "autoresearch", children: "Autoresearch" })
+      ] }),
+      /* @__PURE__ */ jsx(TabsContent, { value: "lora", className: "mt-4", children: /* @__PURE__ */ jsx(TrainLoRATab, {}) }),
+      /* @__PURE__ */ jsx(TabsContent, { value: "autoresearch", className: "mt-4", children: /* @__PURE__ */ jsx(AutoresearchTab, {}) })
+    ] })
+  ] });
 }
 var registerWeb = (_api) => {
   _api.pageKinds.register([{ kind: "train-studio", component: TrainStudioPage }]);

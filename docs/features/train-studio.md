@@ -37,7 +37,8 @@ Public OSS core does not import Unsloth. Optional Local `unsloth_qlora` shells
    `apps/bridge/data/marketplace-plugins/godmode-plugin-train`  
    (or Intelligence `install_plugin` / `GODMODE_PLUGIN_PATH` pointing at that root).
 3. Confirm Directory → **Plugins** lists **Train studio** (not "No plugins installed").
-4. Open **Train → Studio**. Both tabs must render.
+4. Open **Train studio → Studio** (the child page). The parent department node is a placeholder;
+   the Studio child mounts Adapters / LoRA and Autoresearch in the shell drawer.
 5. AI Settings → Adapters → **Open Train studio** should navigate to `/train/train-studio`.
 
 Without step 2 the host APIs still work; the studio chrome never appears.
