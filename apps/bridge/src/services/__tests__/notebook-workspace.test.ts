@@ -19,7 +19,7 @@ describe("notebook workspace Phase 1", () => {
       )
       .get() as { id: string; kind: string; parent_id: string };
     expect(node.kind).toBe("notebooks");
-    expect(node.parent_id).toBe("you");
+    expect(node.parent_id).toBe("platform");
 
     expect(
       (
