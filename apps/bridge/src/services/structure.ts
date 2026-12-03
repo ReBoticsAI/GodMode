@@ -553,6 +553,7 @@ export function upsertNode(
     segment: string;
     kind: string;
     rightSidebar: string | null;
+    agentId?: string | null;
     sortOrder: number;
     ownerKind?: StructureNode["ownerKind"];
     ownerId?: string | null;
@@ -564,7 +565,7 @@ export function upsertNode(
   db.prepare(
     `INSERT OR IGNORE INTO structure_nodes
        (id, parent_id, label, icon, segment, kind, right_sidebar, agent_id, owner_kind, owner_id, built_in, sort_order, tabs_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, 1, ?, ?)`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
   ).run(
     row.id,
     row.parentId,
@@ -573,19 +574,21 @@ export function upsertNode(
     row.segment,
     row.kind,
     row.rightSidebar,
+    row.agentId ?? null,
     ownerKind,
     ownerId,
     row.sortOrder,
     tabsJson
   );
   db.prepare(
-    `UPDATE structure_nodes SET label=?, icon=?, segment=?, kind=?, right_sidebar=?, owner_kind=?, owner_id=?, built_in=1, sort_order=?, tabs_json=COALESCE(?, tabs_json), updated_at=datetime('now') WHERE id=?`
+    `UPDATE structure_nodes SET label=?, icon=?, segment=?, kind=?, right_sidebar=?, agent_id=COALESCE(?, agent_id), owner_kind=?, owner_id=?, built_in=1, sort_order=?, tabs_json=COALESCE(?, tabs_json), updated_at=datetime('now') WHERE id=?`
   ).run(
     row.label,
     row.icon,
     row.segment,
     row.kind,
     row.rightSidebar,
+    row.agentId ?? null,
     ownerKind,
     ownerId,
     row.sortOrder,
