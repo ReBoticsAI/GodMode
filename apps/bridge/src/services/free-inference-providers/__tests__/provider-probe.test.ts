@@ -150,6 +150,7 @@ describe("provider-probe", () => {
     try {
       const result = await probeProvider("cloudflare", {
         fetchImpl: vi.fn() as unknown as typeof fetch,
+        cloudflareAccountId: null,
       });
       expect(result.ok).toBe(false);
       expect(result.error).toMatch(/accountId:apiToken/i);

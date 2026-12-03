@@ -338,7 +338,12 @@ function normalizeModels(payload: unknown): ProbedModel[] {
 
 export async function probeProvider(
   providerId: string,
-  opts?: { fetchImpl?: typeof fetch; timeoutMs?: number }
+  opts?: {
+    fetchImpl?: typeof fetch;
+    timeoutMs?: number;
+    /** Test seam: force the Cloudflare account id, including null for missing. */
+    cloudflareAccountId?: string | null;
+  }
 ): Promise<ProviderProbeResult> {
   const def = getFreeProvider(providerId);
   const label = def?.label ?? providerId;
@@ -430,7 +435,10 @@ export async function probeProvider(
 
   // Cloudflare Workers AI needs Account ID in the path (accountId:apiToken).
   if (providerId === "cloudflare") {
-    const accountId = resolveCloudflareWorkersAiAccountId();
+    const accountId =
+      opts?.cloudflareAccountId !== undefined
+        ? opts.cloudflareAccountId
+        : resolveCloudflareWorkersAiAccountId();
     const cfBase = supplyBaseUrlForProvider("cloudflare");
     const cfModelsUrl = modelsUrlForBase(cfBase);
     if (!key) {
