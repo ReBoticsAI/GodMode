@@ -2,6 +2,17 @@
 
 The signed-in shell is a Discord/Slack-style chat app, not The Graph.
 
+## Visual system
+
+AI Elements is the visual vocabulary for the whole web app: signed-in surfaces, marketing, and public pages. shadcn and Base UI remain the internal primitive layer. Conversions land once in `apps/web/src/components/ui/*` and `apps/web/src/components/ui/surface.tsx`, so pages inherit the same surface, border, radius, and typography tokens.
+
+- Surface family: `Surface`, inset panels, and section headers in `surface.tsx`.
+- Primitives: Button, Badge, Card, Input, Label, Select, Dialog, Tabs, Textarea, Switch, Spinner, Empty, Table, Field, Sheet, Alert, ScrollArea, Separator.
+- Tokens: `rounded-2xl` shells, `border-border/70` dividers, `bg-card/40` surfaces, `text-2xl font-semibold tracking-tight` page titles.
+- Light and dark are both first-class. No TUFFUI, second icon family, or unrelated motion dependency.
+
+Conversion history and the media refresh plan live in [plans/ai-elements-full-app-conversion.md](./plans/ai-elements-full-app-conversion.md).
+
 ## Layout
 
 - Full-width brand header (GodMode, Directory toggle, right sidebar toggle,

@@ -7,9 +7,7 @@ summary: "Primary conversation pane with agent chat, history, model picker, and 
 ---
 # Chat panel
 
-![chat-panel in GodMode](/features/chat-panel.png)
-
-
+![Chat panel screen in GodMode](/features/chat-panel.png)
 
 Architecture: `docs/architecture/chat-first-shell.md`, `docs/architecture/chat-turn-loop.md`. Naming: `docs/NAMING.md`.
 

@@ -7,7 +7,7 @@ summary: "One vault for cloud seats, subscriptions, connections, wallets, market
 ---
 # Vault
 
-![vault in GodMode](/features/vault.png)
+![Vault screen in GodMode](/features/vault.png)
 
 Architecture: `docs/architecture/auth-tenancy.md`, `docs/architecture/inference-router.md`. Naming: `docs/NAMING.md`.
 

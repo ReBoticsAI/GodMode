@@ -7,9 +7,7 @@ summary: "Metadata-driven list/form pages and declared actions for core and plug
 ---
 # ObjectType Records
 
-![objecttype-records in GodMode](/features/objecttype-records.png)
-
-
+![ObjectType Records screen in GodMode](/features/objecttype-records.png)
 
 Architecture: `docs/architecture/metadata-kernel.md`. Naming: `docs/NAMING.md`.
 

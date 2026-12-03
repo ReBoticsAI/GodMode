@@ -7,11 +7,9 @@ summary: "Account, appearance, storage, and session settings. Vault is a separat
 ---
 # Settings
 
-![settings in GodMode](/features/settings.png)
+![Settings screen in GodMode](/features/settings.png)
 
 Architecture: `docs/architecture/chat-first-shell.md`, `docs/architecture/auth-tenancy.md`. Naming: `docs/NAMING.md`.
-
-
 
 Settings covers account, appearance, storage, and session preferences. Cloud, subscriptions, connections, wallets, marketplace, and secrets live on **Vault** (Directory row under your personal plane).
 

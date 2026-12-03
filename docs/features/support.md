@@ -7,10 +7,9 @@ summary: "Agent Support skill: gather then report or offer a Core fix PR; local 
 ---
 # Support
 
-![support in GodMode](/features/support.png)
+![Support screen in GodMode](/features/support.png)
 
 Architecture: `docs/architecture/index.md`. Naming: `docs/NAMING.md`.
-
 
 Support intake is **Agent-first**. Chat Intelligence (or any entitled Agent) and `use_skill('support')`.
 

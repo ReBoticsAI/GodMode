@@ -7,10 +7,8 @@ summary: "Read-only Q&A without tool side effects."
 ---
 # Ask mode
 
-![ask-mode in GodMode](/features/ask-mode.png)
+![Ask mode screen in GodMode](/features/ask-mode.png)
 
 Architecture: `docs/architecture/chat-turn-loop.md`. Naming: `docs/NAMING.md`.
-
-
 
 Ask mode is read-only Q&A without tool side effects.

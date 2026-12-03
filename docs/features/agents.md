@@ -7,9 +7,7 @@ summary: "Agent lineup: Intelligence (platform), Digital You (twin), and special
 ---
 # Agents
 
-![agents in GodMode](/features/agents.png)
-
-
+![Agents screen in GodMode](/features/agents.png)
 
 Architecture: `docs/architecture/agent-system.md`. Naming: `docs/NAMING.md`.
 

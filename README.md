@@ -31,7 +31,8 @@
 - **Marketplace** — install Official and Community packs. Earn by selling to other GodMode users.
 - **Cloud when you want it** — same Command Center, hosted for convenience.
 - **Digital You** — twin stand-in sharing Calendar, Tasks, and Vault.
-- **Chat-first home** — Directory, chat, and one drawer for you, your people, and your agents.
+- **Chat-first home**: Directory, chat, and one drawer for you, your people, and your agents.
+- **AI Elements UI**: one visual system across the signed-in app, marketing, and public pages, with light and dark parity.
 
 ## Get started
 

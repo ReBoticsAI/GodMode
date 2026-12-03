@@ -2,6 +2,8 @@
 
 Complete reference for GodMode shipped in core. The **chat-first shell** is the Command Center: **Directory**, primary chat, and one unified drawer. **Intelligence** is the built-in platform agent that grows that shell from conversation.
 
+Every surface uses the **AI Elements** visual system: shared surfaces, typography, borders, and radii across the signed-in app, marketing, and public pages, in light and dark. See [plans/ai-elements-full-app-conversion.md](plans/ai-elements-full-app-conversion.md).
+
 Canonical per-feature pages (marketing site and platform wiki seed):
 
 ## Hubs

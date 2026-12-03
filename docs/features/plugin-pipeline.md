@@ -7,9 +7,7 @@ summary: "Self-expansion: scaffold_plugin → build_plugin → install_plugin fr
 ---
 # Intelligence plugin pipeline
 
-![plugin-pipeline in GodMode](/features/plugin-pipeline.png)
-
-
+![Intelligence plugin pipeline screen in GodMode](/features/plugin-pipeline.png)
 
 Architecture: `docs/architecture/plugin-platform.md`. Naming: `docs/NAMING.md`.
 

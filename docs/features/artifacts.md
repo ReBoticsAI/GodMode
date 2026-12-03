@@ -7,10 +7,8 @@ summary: "Generated outputs linked to agent work."
 ---
 # Artifacts
 
-![artifacts in GodMode](/features/artifacts.png)
+![Artifacts screen in GodMode](/features/artifacts.png)
 
 Architecture: `docs/architecture/chat-turn-loop.md`. Naming: `docs/NAMING.md`.
-
-
 
 Artifacts are generated outputs linked to agent work (documents, drafts, structured results).

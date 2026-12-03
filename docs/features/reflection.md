@@ -7,10 +7,8 @@ summary: "Queued knowledge proposals and RAG maintenance for review before merge
 ---
 # Reflection
 
-![reflection in GodMode](/features/reflection.png)
+![Reflection screen in GodMode](/features/reflection.png)
 
 Architecture: `docs/architecture/rsi.md`, `docs/architecture/memory-rag.md`. Naming: `docs/NAMING.md`.
-
-
 
 Reflection queues knowledge proposals and RAG maintenance. Review before merging into long-term memory.

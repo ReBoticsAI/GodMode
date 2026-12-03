@@ -7,9 +7,7 @@ summary: "The left Directory tree is the canonical workspace structure. Built-in
 ---
 # Workspace structure
 
-![workspace-structure in GodMode](/features/workspace-structure.png)
-
-
+![Workspace structure screen in GodMode](/features/workspace-structure.png)
 
 Architecture: `docs/architecture/directory-structure.md`. Naming: `docs/NAMING.md`.
 

@@ -7,9 +7,7 @@ summary: "Built-in platform agent: grow the Command Center from chat."
 ---
 # Intelligence
 
-![intelligence in GodMode](/features/intelligence.png)
-
-
+![Intelligence screen in GodMode](/features/intelligence.png)
 
 Architecture: `docs/architecture/agent-system.md`, `docs/architecture/chat-turn-loop.md`. Naming: `docs/NAMING.md`.
 

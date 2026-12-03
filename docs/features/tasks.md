@@ -7,11 +7,9 @@ summary: "Multiple personal kanban boards; optional GitHub Project sync; tag a c
 ---
 # Tasks
 
-![tasks in GodMode](/features/tasks.png)
+![Tasks screen in GodMode](/features/tasks.png)
 
 Architecture: `docs/architecture/automations.md`, `docs/architecture/directory-structure.md`. Naming: `docs/NAMING.md`.
-
-
 
 Tasks are personal Kanban boards with columns, priorities (P0–P3), subtasks, and comments. Create as many boards as you need (personal, family, roadmap, …) under **Directory → Tasks**. Tag a card `auto` to queue autonomous agent work. The board layout scrolls horizontally so every column stays reachable; card detail opens in a side panel.
 
