@@ -1438,6 +1438,11 @@ export const TENANT_BOOT_MIGRATIONS = [
     name: "visitor_guide_attempts_v1",
     up: migrateVisitorGuideAttempts,
   },
+  {
+    version: 58,
+    name: "notebooks_platform_parent_v1",
+    up: migrateNotebooksDirectoryV55,
+  },
 ] as const;
 
 function migrateNotebooksWorkspaceAndDirectory(db: Database.Database): void {

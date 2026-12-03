@@ -581,8 +581,9 @@ export function upsertNode(
     tabsJson
   );
   db.prepare(
-    `UPDATE structure_nodes SET label=?, icon=?, segment=?, kind=?, right_sidebar=?, agent_id=COALESCE(?, agent_id), owner_kind=?, owner_id=?, built_in=1, sort_order=?, tabs_json=COALESCE(?, tabs_json), updated_at=datetime('now') WHERE id=?`
+    `UPDATE structure_nodes SET parent_id=?, label=?, icon=?, segment=?, kind=?, right_sidebar=?, agent_id=COALESCE(?, agent_id), owner_kind=?, owner_id=?, built_in=1, sort_order=?, tabs_json=COALESCE(?, tabs_json), updated_at=datetime('now') WHERE id=?`
   ).run(
+    row.parentId,
     row.label,
     row.icon,
     row.segment,
