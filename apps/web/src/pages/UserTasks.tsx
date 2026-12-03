@@ -48,6 +48,7 @@ import {
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Surface } from "@/components/ui/surface";
 
 const GITHUB_SYNC_LEASE_MS = 10 * 60 * 1000;
 
@@ -503,7 +504,7 @@ export default function UserTasksPage({
         ) : null}
       </div>
 
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-card/30 p-2">
+      <Surface className="min-h-0 flex-1 overflow-hidden p-2">
         {activeBoardId ? (
           <ProjectsBoard
             key={`${activeBoardId}-${boardKey}`}
@@ -518,7 +519,7 @@ export default function UserTasksPage({
             Create a board to get started
           </div>
         )}
-      </div>
+      </Surface>
 
       <Dialog open={newOpen} onOpenChange={setNewOpen}>
         <DialogContent>
@@ -574,7 +575,7 @@ export default function UserTasksPage({
               </div>
             </div>
 
-            <div className="flex flex-col gap-2 rounded-md border p-3">
+            <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-card/40 p-3">
               <div className="flex items-center justify-between gap-2">
                 <Label className="text-xs text-muted-foreground">Columns</Label>
                 <Button
@@ -785,7 +786,7 @@ export default function UserTasksPage({
                 </div>
 
                 {statusOptions.length > 0 ? (
-                  <div className="flex flex-col gap-2 rounded-md border p-3">
+                  <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-card/40 p-3">
                     <Label className="text-xs text-muted-foreground">
                       Column ↔ GitHub Status
                     </Label>
