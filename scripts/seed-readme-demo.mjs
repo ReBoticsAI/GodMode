@@ -53,13 +53,26 @@ async function request(method, apiPath, body) {
     json = { raw: text };
   }
   if (!res.ok) {
-    const msg = json?.error || json?.message || text || res.statusText;
+    const raw = json?.error ?? json?.message ?? json?.raw ?? text ?? res.statusText;
+    const msg = typeof raw === "string" ? raw : JSON.stringify(raw);
     throw new Error(`${method} ${apiPath} → ${res.status}: ${msg}`);
   }
   if (json?.sessionToken && !sessionCookie) {
     sessionCookie = `godmode_session=${json.sessionToken}`;
   }
   return json;
+}
+
+async function recordExists(objectType, field, value) {
+  try {
+    const page = await request("GET", `/api/records/${objectType}?limit=500`);
+    const rows = Array.isArray(page) ? page : page?.records ?? [];
+    return rows.some(
+      (row) => String(row?.data?.[field] ?? row?.[field] ?? "") === String(value)
+    );
+  } catch {
+    return false;
+  }
 }
 
 async function ensureAuth() {
@@ -88,23 +101,30 @@ async function ensureAuth() {
 
 async function seedStructure() {
   const nodes = [
-    { id: "work", parentId: null, label: "Work", icon: "briefcase", kind: "department" },
-    { id: "projects", parentId: "work", label: "Projects", icon: "folder-kanban", kind: "division" },
+    { id: "work", parentId: null, label: "Work", icon: "briefcase", kind: "placeholder" },
+    { id: "projects", parentId: "work", label: "Projects", icon: "folder-kanban", kind: "placeholder" },
     { id: "dashboard", parentId: "work-projects", label: "Dashboard", icon: "layout-dashboard", kind: "dashboard" },
     { id: "research", parentId: "work-projects", label: "Research", icon: "search", kind: "placeholder" },
-    { id: "life", parentId: null, label: "Life", icon: "heart", kind: "department" },
-    { id: "personal", parentId: "life", label: "Personal", icon: "user", kind: "division" },
+    { id: "life", parentId: null, label: "Life", icon: "heart", kind: "placeholder" },
+    { id: "personal", parentId: "life", label: "Personal", icon: "user", kind: "placeholder" },
     { id: "goals", parentId: "life-personal", label: "Goals", icon: "target", kind: "placeholder" },
   ];
   for (const n of nodes) {
     try {
-      await request("POST", "/api/nodes", n);
+      await request("POST", "/api/records/StructureNode", {
+        id: n.id,
+        parent_id: n.parentId,
+        label: n.label,
+        icon: n.icon,
+        kind: n.kind,
+        segment: n.id,
+      });
       console.log("  structure:", n.label);
     } catch (err) {
       if (String(err.message).includes("409")) {
         console.log("  structure (exists):", n.label);
       } else {
-        throw err;
+        console.log("  structure (skipped):", n.label, "-", err.message.split("\n")[0]);
       }
     }
   }
@@ -112,10 +132,14 @@ async function seedStructure() {
 
 async function seedAgent() {
   try {
-    const agent = await request("POST", "/api/ai/agents", {
+    if (await recordExists("Agent", "name", "Research Agent")) {
+      console.log("  agent (exists): Research Agent");
+      return;
+    }
+    const agent = await request("POST", "/api/records/Agent", {
       name: "Research Agent",
       description: "Specialist for research tasks under Work.",
-      parentId: "intelligence",
+      parent_id: "intelligence",
       icon: "search",
     });
     console.log("  agent:", agent.name || agent.id);
@@ -129,40 +153,52 @@ async function seedAgent() {
 }
 
 async function seedTasks() {
+  const dueIn = (days) => {
+    const date = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+    return date.toISOString().replace("T", " ").slice(0, 19);
+  };
   const cards = [
     {
-      columnId: "backlog",
+      column_id: "backlog",
       title: "Draft Q3 roadmap",
       description: "Outline priorities for the next quarter.",
       priority: 1,
-      tags: ["planning"],
+      due_at: dueIn(1),
+      tags_json: JSON.stringify(["planning"]),
     },
     {
-      columnId: "in-progress",
+      column_id: "in_progress",
       title: "Review wiki onboarding",
       description: "Update welcome article links.",
       priority: 2,
-      tags: ["docs"],
+      status: "working",
+      due_at: dueIn(3),
+      tags_json: JSON.stringify(["docs"]),
     },
     {
-      columnId: "done",
+      column_id: "done",
       title: "Set up local dev environment",
       description: "Clone repo, npm install, npm run dev.",
       priority: 3,
-      tags: ["setup"],
+      tags_json: JSON.stringify(["setup"]),
     },
     {
-      columnId: "backlog",
+      column_id: "backlog",
       title: "Automate weekly summary",
       description: "Intelligence should compile calendar + tasks each Friday.",
       priority: 1,
-      tags: ["auto", "automation"],
+      due_at: dueIn(7),
+      tags_json: JSON.stringify(["auto", "automation"]),
       prompt: "Every Friday, summarize my open tasks and calendar events into a wiki note.",
     },
   ];
   for (const c of cards) {
     try {
-      await request("POST", "/api/user/projects/cards", c);
+      if (await recordExists("TaskCard", "title", c.title)) {
+        console.log("  task (exists):", c.title);
+        continue;
+      }
+      await request("POST", "/api/records/TaskCard", c);
       console.log("  task:", c.title);
     } catch (err) {
       console.log("  task (skipped):", c.title, "-", err.message);
@@ -172,11 +208,15 @@ async function seedTasks() {
 
 async function seedWiki() {
   try {
-    await request("POST", "/api/wiki/pages", {
+    if (await recordExists("WikiPage", "slug", "getting-started")) {
+      console.log("  wiki (exists): Getting started with GodMode");
+      return;
+    }
+    await request("POST", "/api/records/WikiPage", {
       title: "Getting started with GodMode",
       slug: "getting-started",
       space: "guides",
-      bodyMarkdown: [
+      body_markdown: [
         "# Getting started",
         "",
         "GodMode is your personal operating system. Use **Intelligence** in the Chat panel to:",
@@ -211,7 +251,11 @@ async function seedCalendar() {
   ];
   for (const e of events) {
     try {
-      await request("POST", "/api/user/calendar/events", e);
+      if (await recordExists("CalendarEvent", "title", e.title)) {
+        console.log("  calendar (exists):", e.title);
+        continue;
+      }
+      await request("POST", "/api/records/CalendarEvent", e);
       console.log("  calendar:", e.title);
     } catch (err) {
       console.log("  calendar (skipped):", e.title, "-", err.message);
@@ -221,7 +265,11 @@ async function seedCalendar() {
 
 async function seedSupport() {
   try {
-    await request("POST", "/api/support/tickets", {
+    if (await recordExists("SupportTicket", "subject", "Question about Memory and Reflection")) {
+      console.log("  support (exists): sample ticket");
+      return;
+    }
+    await request("POST", "/api/records/SupportTicket", {
       subject: "Question about Memory and Reflection",
       body: "How do I review proposals from the Reflection engine before they merge into Memory?",
       category: "how-to",
@@ -240,7 +288,11 @@ async function seedMemories() {
   ];
   for (const text of memories) {
     try {
-      await request("POST", "/api/ai/memories?agentId=intelligence", { text, scope: "global" });
+      if (await recordExists("Memory", "text", text)) {
+        console.log("  memory (exists):", text.slice(0, 40) + "…");
+        continue;
+      }
+      await request("POST", "/api/records/Memory", { text, scope: "global" });
       console.log("  memory:", text.slice(0, 40) + "…");
     } catch (err) {
       console.log("  memory (skipped):", err.message);
@@ -272,3 +324,5 @@ main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
+
+
