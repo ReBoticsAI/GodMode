@@ -31,6 +31,8 @@ export interface RsiAutonomyConfig {
   maxRunsPerDay: number;
   maxApplyPerRun: number;
   allowKinds: RsiApplyKind[];
+  /** Catalog model id for reflection. null means Auto. */
+  modelId: string | null;
   benchSuiteId: string | null;
   fileCapabilityIssues: boolean;
   schedule: RsiSchedule;
@@ -98,6 +100,7 @@ const DEFAULT_CONFIG: RsiAutonomyConfig = {
   maxRunsPerDay: 3,
   maxApplyPerRun: 3,
   allowKinds: ["memory"],
+  modelId: null,
   benchSuiteId: null,
   fileCapabilityIssues: false,
   schedule: {
@@ -170,6 +173,10 @@ function mergeConfig(raw: Partial<RsiAutonomyConfig> | null): RsiAutonomyConfig 
     benchSuiteId:
       typeof raw.benchSuiteId === "string" && raw.benchSuiteId.trim()
         ? raw.benchSuiteId.trim()
+        : null,
+    modelId:
+      typeof raw.modelId === "string" && raw.modelId.trim()
+        ? raw.modelId.trim()
         : null,
     fileCapabilityIssues: raw.fileCapabilityIssues === true,
     schedule: {
@@ -625,6 +632,7 @@ export async function runRsiCycle(
         cloudFallback: true,
         isAdmin: deps.isAdmin,
         userId: deps.userId,
+        modelId: config.modelId,
       },
       agentId,
       "manual"

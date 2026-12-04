@@ -78,9 +78,11 @@ describe("RSI autonomy", () => {
       maxRunsPerDay: 2,
       maxApplyPerRun: 1,
       allowKinds: ["memory"],
+      modelId: "provider:openai_compatible:openrouter:test-model",
     });
     expect(next.mode).toBe("auto");
     expect(next.maxRunsPerDay).toBe(2);
+    expect(next.modelId).toBe("provider:openai_compatible:openrouter:test-model");
     expect(getRsiAutonomy(db).maxApplyPerRun).toBe(1);
     const scheduled = patchRsiAutonomy(db, {
       schedule: { enabled: true, cron: "0 4 * * *", timezone: "UTC" },
@@ -306,9 +308,12 @@ describe("RSI autonomy", () => {
     expect(skillAfter.status).toBe("pending");
   });
 
-  it("passes cloud fallback and the admin plane to reflection", async () => {
+  it("passes cloud fallback, the admin plane, and the selected model to reflection", async () => {
     const db = makeDb();
-    patchRsiAutonomy(db, { mode: "propose" });
+    patchRsiAutonomy(db, {
+      mode: "propose",
+      modelId: "provider:openai_compatible:openrouter:test-model",
+    });
     let captured: Record<string, unknown> | null = null;
     await runRsiCycle({
       db,
@@ -323,6 +328,7 @@ describe("RSI autonomy", () => {
       cloudFallback: true,
       isAdmin: true,
       userId: "admin-1",
+      modelId: "provider:openai_compatible:openrouter:test-model",
     });
   });
 

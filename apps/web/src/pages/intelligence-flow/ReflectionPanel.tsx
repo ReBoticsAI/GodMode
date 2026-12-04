@@ -6,10 +6,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useKnowledgeAgentId } from "@/lib/knowledge-agent";
 import {
   approveReflectionProposal,
   fetchAgentReflection,
+  fetchModelCatalog,
   fetchReflectionProposals,
   fetchRsiAutonomy,
   fetchRsiRuns,
@@ -19,7 +27,9 @@ import {
   rollbackRsiRun,
   runAgentReflection,
   runRsiCycle,
+  selectIntelligenceModel,
   type AgentReflectionConfig,
+  type CatalogModel,
   type ReflectionProposal,
   type RsiAutonomyConfig,
   type RsiRun,
@@ -33,6 +43,7 @@ export function ReflectionPanel() {
   const [rsi, setRsi] = useState<RsiAutonomyConfig | null>(null);
   const [rsiRuns, setRsiRuns] = useState<RsiRun[]>([]);
   const [rsiBusy, setRsiBusy] = useState(false);
+  const [models, setModels] = useState<CatalogModel[]>([]);
 
   const load = useCallback(() => {
     fetchAgentReflection(activeAgentId)
@@ -47,10 +58,37 @@ export function ReflectionPanel() {
     fetchRsiRuns(5)
       .then((r) => setRsiRuns(r.runs))
       .catch(() => setRsiRuns([]));
+    fetchModelCatalog()
+      .then((r) => setModels(r.models))
+      .catch(() => setModels([]));
   }, [activeAgentId]);
 
   const saveRsi = (patch: Partial<RsiAutonomyConfig>) => {
     void patchRsiAutonomy(patch).then((r) => setRsi(r.autonomy));
+  };
+
+  const selectRsiModel = (modelId: string) => {
+    if (!rsi) return;
+    if (modelId === "auto") {
+      setRsi({ ...rsi, modelId: null });
+      saveRsi({ modelId: null });
+      return;
+    }
+    const model = models.find((entry) => entry.id === modelId);
+    if (!model) return;
+    setRsi({ ...rsi, modelId });
+    void selectIntelligenceModel({
+      id: model.id,
+      source: model.source,
+      path: model.path,
+      model: model.model,
+      provider: model.provider,
+      transport: model.transport,
+      endpointId: model.endpointId,
+    }).then(
+      () => saveRsi({ modelId }),
+      () => setRsi((current) => (current ? { ...current, modelId: null } : current))
+    );
   };
 
   const toggleRsiKind = (kind: "memory" | "rule" | "skill", on: boolean) => {
@@ -317,6 +355,34 @@ export function ReflectionPanel() {
                   onBlur={() => saveRsi({ maxApplyPerRun: rsi.maxApplyPerRun })}
                 />
               </div>
+            </div>
+
+            <div>
+              <Label className="text-[10px] text-muted-foreground">
+                Reflection model
+              </Label>
+              <Select
+                value={rsi.modelId ?? "auto"}
+                onValueChange={(value) => selectRsiModel(value ?? "auto")}
+              >
+                <SelectTrigger className="h-8 text-xs">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">
+                    Auto (local, then Inference Auto)
+                  </SelectItem>
+                  {models.map((model) => (
+                    <SelectItem key={model.id} value={model.id}>
+                      {model.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                A specific model uses the same model as chat and updates the
+                Intelligence selection.
+              </p>
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2">

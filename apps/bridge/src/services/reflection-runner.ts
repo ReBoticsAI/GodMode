@@ -45,6 +45,8 @@ export interface ReflectionRunDeps {
   /** Admin workspaces use GodMode Inference Auto; others use User Inference Auto. */
   isAdmin?: boolean;
   userId?: string | null;
+  /** Explicit catalog model id for reflection. null keeps Auto/local behavior. */
+  modelId?: string | null;
 }
 
 export interface ReflectionRunResult {
@@ -101,7 +103,12 @@ function assembleReflectionBrief(db: AppDatabase, agentId: string, watermark: st
   return lines.join("\n");
 }
 
-function cloudProviderAgent(agent: AiAgent, isAdmin: boolean): AiAgent {
+function cloudProviderAgent(
+  agent: AiAgent,
+  isAdmin: boolean,
+  pinned = false
+): AiAgent {
+  if (pinned) return agent;
   return {
     ...agent,
     backend: "provider",
@@ -141,8 +148,13 @@ async function runCloudReflection(opts: {
   tenantId?: string | null;
   userId?: string | null;
   isAdmin?: boolean;
+  pinned?: boolean;
 }): Promise<string> {
-  const agent = cloudProviderAgent(opts.agent, opts.isAdmin === true);
+  const agent = cloudProviderAgent(
+    opts.agent,
+    opts.isAdmin === true,
+    opts.pinned === true
+  );
   const liveDb = opts.tenantId ? getTenantDb(opts.tenantId) : opts.db;
   const toolCtx: ToolExecContext = {
     db: liveDb,
@@ -190,20 +202,39 @@ export async function runReflection(
     };
   }
 
-  if (!llm.isReady() && !deps.cloudFallback) {
+  let agent = resolveAgent(db, agentId, {
+    tenantId: deps.tenantId,
+    action: "reflection",
+  });
+  const pinned = Boolean(deps.modelId?.trim());
+  if (pinned) {
+    const modelAgent = resolveAgent(db, "intelligence", {
+      tenantId: deps.tenantId,
+      action: "reflection",
+    });
+    agent = {
+      ...agent,
+      backend: modelAgent.backend,
+      config: modelAgent.config,
+      sampling: modelAgent.sampling,
+      thinking: modelAgent.thinking,
+    };
+  }
+  const pinnedProvider = pinned && agent.backend === "provider";
+  const pinnedLocal = pinned && agent.backend !== "provider";
+
+  if (!llm.isReady() && !deps.cloudFallback && !pinnedProvider) {
     return {
       ok: false,
       agentId,
       trigger,
       summary: "",
-      error: "Main LLM server not running",
+      error: pinnedLocal
+        ? `Selected model ${deps.modelId} is not running`
+        : "Main LLM server not running",
     };
   }
 
-  const agent = resolveAgent(db, agentId, {
-    tenantId: deps.tenantId,
-    action: "reflection",
-  });
   const watermark = config.watermark ?? "1970-01-01 00:00:00";
   const brief = assembleReflectionBrief(db, agentId, watermark);
   const mode = deps.mode ?? config.mode;
@@ -236,7 +267,8 @@ export async function runReflection(
       },
       { role: "user" as const, content: brief },
     ];
-    const answer = llm.isReady()
+    const useLocal = pinned ? !pinnedProvider : llm.isReady();
+    const answer = useLocal
       ? await runAgentChat({
           baseUrl: llm.getServerBaseUrl(),
           messages,
@@ -276,6 +308,7 @@ export async function runReflection(
           tenantId: deps.tenantId,
           userId: deps.userId,
           isAdmin: deps.isAdmin,
+          pinned: pinnedProvider,
         });
 
     const summary = answer.trim().slice(0, 2000) || "Reflection completed.";
