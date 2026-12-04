@@ -15,6 +15,7 @@ export default defineConfig({
       "apps/bridge/src/services/__tests__/plugin-data-plane.test.ts",
       "apps/bridge/src/services/__tests__/architecture-scaffolds.test.ts",
       "apps/bridge/src/services/__tests__/agent-surface-tools.test.ts",
+      "apps/bridge/src/services/__tests__/agent-capability-proof.test.ts",
       "apps/bridge/src/services/__tests__/workflow-seeds.test.ts",
       "apps/bridge/src/services/__tests__/autonomous-signup-skills.test.ts",
       "apps/bridge/src/services/inference-router/__tests__/mission-score.test.ts",
