@@ -117,6 +117,19 @@ describe("prepareCommunityCatalogSubmission", () => {
       login: "alice",
       id: 1,
     });
+    vi.spyOn(githubContents, "getGithubFileContent").mockResolvedValue({
+      sha: "abc",
+      encoding: "base64",
+      content: Buffer.from(
+        JSON.stringify({
+          id: "my-plugin",
+          version: "1.0.0",
+          name: "My Plugin",
+          bridge: { entry: "dist/bridge/index.js" },
+          capabilities: { tools: { names: ["my_tool"] } },
+        })
+      ).toString("base64"),
+    });
 
     const result = await prepareCommunityCatalogSubmission({
       core: core as never,
@@ -135,6 +148,47 @@ describe("prepareCommunityCatalogSubmission", () => {
 
     expect(result.readyToSubmit).toBe(true);
     expect(result.entry.author).toBe("alice");
+  });
+
+  it("blocks plugins whose ObjectTypes are not declared", async () => {
+    vi.spyOn(gitHostAuth, "resolveCodingGithubAccessToken").mockResolvedValue("token");
+    vi.spyOn(githubContents, "getGithubAuthenticatedUser").mockResolvedValue({
+      login: "alice",
+      id: 1,
+    });
+    vi.spyOn(githubContents, "getGithubFileContent").mockResolvedValue({
+      sha: "abc",
+      encoding: "base64",
+      content: Buffer.from(
+        JSON.stringify({
+          id: "my-plugin",
+          version: "1.0.0",
+          name: "My Plugin",
+          objectTypes: [{ name: "SampleThing" }],
+          capabilities: { records: { names: [] } },
+        })
+      ).toString("base64"),
+    });
+
+    const result = await prepareCommunityCatalogSubmission({
+      core: core as never,
+      userDb,
+      userId: "seller",
+      input: {
+        id: "my-plugin",
+        title: "My Plugin",
+        description: "Does things",
+        installType: "plugin",
+        pluginRepo: "https://github.com/alice/my-plugin",
+        pluginRef: "abc123",
+        ciRunUrl: "https://github.com/alice/my-plugin/actions/runs/1",
+      },
+    });
+
+    expect(result.readyToSubmit).toBe(false);
+    expect(
+      result.blockers.some((b) => b.code === "capabilities_records")
+    ).toBe(true);
   });
 
   it("rejects invalid catalog ids", async () => {
