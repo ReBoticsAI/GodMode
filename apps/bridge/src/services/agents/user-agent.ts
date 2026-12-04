@@ -7,7 +7,10 @@ import {
   userAgentIdForUserId,
 } from "./user-agent-prompt.js";
 import { DEFAULT_REFLECTION_CONFIG } from "../reflection-config.js";
-import { personalDigitalYouToolNames } from "../ai-tools-registry.js";
+import {
+  LEGACY_PERSONAL_DIGITAL_YOU_TOOL_NAMES,
+  personalDigitalYouToolNames,
+} from "../ai-tools-registry.js";
 import { upsertRuleInDb } from "../knowledge-store.js";
 import { isPersonalTenantDb } from "../tenant-kind.js";
 
@@ -37,7 +40,9 @@ function ensurePersonaTwinRule(db: AppDatabase, agentId: string): void {
 function personaToolAllowNeedsRepair(allow: string[] | null | undefined): boolean {
   if (allow === null || allow === undefined) return true;
   if (allow.length === 0) return true;
-  return false;
+  // Older persona defaults had 9 or 10 entries. Once repaired, the list
+  // includes browser or computer tools, so a later user edit no longer matches.
+  return allow.every((name) => LEGACY_PERSONAL_DIGITAL_YOU_TOOL_NAMES.has(name));
 }
 
 function loadProfile(userId: string): CoreUserProfile | undefined {

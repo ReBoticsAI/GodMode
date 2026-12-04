@@ -3679,6 +3679,20 @@ export function departmentToolNames(departmentId: string): string[] {
   return [...core, ...plugin];
 }
 
+/** Persona default before browser and computer handoff tools were granted. */
+export const LEGACY_PERSONAL_DIGITAL_YOU_TOOL_NAMES = new Set<string>([
+  "remember",
+  "list_user_calendar",
+  "create_user_calendar_event",
+  "list_user_tasks",
+  "create_user_task",
+  "list_wiki_pages",
+  "read_wiki_page",
+  "web_search",
+  "fetch_url",
+  "open_surface",
+]);
+
 /** Personal workspaces: tools granted to Digital You by default. */
 export const PERSONAL_DIGITAL_YOU_TOOL_NAMES = [
   "remember",
@@ -3691,7 +3705,11 @@ export const PERSONAL_DIGITAL_YOU_TOOL_NAMES = [
   "web_search",
   "fetch_url",
   "open_surface",
-] as const;
+  "ask_user_choice",
+  "ask_user_secure",
+  ...BROWSER_TOOL_NAMES,
+  ...COMPUTER_TOOL_NAMES,
+];
 
 function allRegisteredTools(): AiToolDef[] {
   const staticTools = effectiveStaticTools();
