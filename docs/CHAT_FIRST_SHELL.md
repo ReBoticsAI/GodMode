@@ -13,6 +13,10 @@ AI Elements is the visual vocabulary for the whole web app: signed-in surfaces, 
 
 Conversion history and the media refresh plan live in [plans/ai-elements-full-app-conversion.md](./plans/ai-elements-full-app-conversion.md).
 
+## Agent navigation
+
+Signed-in agents call `open_surface` to open any Directory surface or Canvas stage (Write, Browser, Computer, Terminal). The client applies the returned `uiAction` and opens the shell drawer or canvas. `force: true` marks an explicit agent request, so it opens even when Visual chat is off. Passenger uses the same path, and phone still shows a tappable toast instead of swapping the surface.
+
 ## Layout
 
 - Full-width brand header (GodMode, Directory toggle, right sidebar toggle,

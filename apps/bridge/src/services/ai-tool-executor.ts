@@ -32,6 +32,7 @@ import {
   resolveUserChoice,
   resolveUserSecure,
 } from "./guide-ui-tools.js";
+import { resolveAgentOpenSurface } from "./agent-surface-tools.js";
 import {
   isVisitorChatToolAllowed,
   visitorBrowserAllowHosts,
@@ -698,6 +699,24 @@ async function executeStaticKernelAlias(
           message: resolved.message,
           uiAction: resolved.uiAction,
         },
+      };
+    }
+    case "open_surface": {
+      const resolved = resolveAgentOpenSurface({
+        surface: value(args, "surface"),
+        vault: value(args, "vault"),
+        sub: value(args, "sub"),
+        label: value(args, "label"),
+      });
+      return {
+        handled: true,
+        result: resolved.ok
+          ? {
+              ok: true,
+              message: resolved.message,
+              uiAction: resolved.uiAction,
+            }
+          : resolved,
       };
     }
     case "focus_graph_node": {
