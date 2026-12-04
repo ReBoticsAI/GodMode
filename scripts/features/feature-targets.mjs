@@ -116,6 +116,7 @@ export const TARGETS = [
     route: "/home",
     clickText: ["Intelligence"],
     readyBefore: ["Digital Demo"],
+    closeDrawer: true,
     type: "How do I report a bug?",
   },
   { name: "automations", route: "/home?tab=workflows", ready: ["Workflows"] },
