@@ -2438,11 +2438,153 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   // --- Notebook (grant-scoped research session) ---
   {
-    name: "list_notebook_sources",
+    name: "list_notebooks",
     description:
-      "List sources granted to the active notebook. Only these sources may be read or cited.",
+      "List the signed-in user's notebooks. Notebooks hold grant-scoped sources, notes, and research chat.",
     mode: "auto",
     parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "get_notebook",
+    description:
+      "Get one notebook with its granted sources and notes. Defaults to the active notebook.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+      },
+    },
+  },
+  {
+    name: "create_notebook",
+    description: "Create a notebook binder for grant-scoped research.",
+    mode: "auto",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Notebook title." },
+      },
+      required: ["title"],
+    },
+  },
+  {
+    name: "update_notebook",
+    description: "Rename a notebook binder. Defaults to the active notebook.",
+    mode: "auto",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        title: { type: "string", description: "New title." },
+      },
+      required: ["title"],
+    },
+  },
+  {
+    name: "delete_notebook",
+    description:
+      "Delete a notebook binder. Requires confirmation. Defaults to the active notebook.",
+    mode: "confirm",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+      },
+    },
+  },
+  {
+    name: "add_notebook_source",
+    description:
+      "Grant a wiki page, vault item, record, or plugin source to a notebook. Only granted sources can be read or cited.",
+    mode: "auto",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        sourceKind: {
+          type: "string",
+          enum: ["wiki_page", "vault_secret", "record", "plugin"],
+        },
+        sourceId: { type: "string" },
+        label: { type: "string", description: "Optional display label." },
+      },
+      required: ["sourceKind", "sourceId"],
+    },
+  },
+  {
+    name: "remove_notebook_source",
+    description:
+      "Revoke a notebook source grant. Pass sourceRowId, or sourceKind + sourceId. Requires confirmation.",
+    mode: "confirm",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        sourceRowId: { type: "string" },
+        sourceKind: {
+          type: "string",
+          enum: ["wiki_page", "vault_secret", "record", "plugin"],
+        },
+        sourceId: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "notebook_chat",
+    description:
+      "Read grant-scoped notebook context for a question and return the sources and excerpts to cite. Use this instead of global wiki search when the user asks about a notebook.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        query: { type: "string", description: "Question or search query." },
+        maxChars: {
+          type: "integer",
+          description: "Optional excerpt budget. Defaults to the notebook service limit.",
+        },
+      },
+      required: ["query"],
+    },
+  },
+  {
+    name: "list_notebook_sources",
+    description:
+      "List sources granted to a notebook. Only these sources may be read or cited. Defaults to the active notebook.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+      },
+    },
   },
   {
     name: "read_granted_source",
@@ -2452,6 +2594,10 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     parameters: {
       type: "object",
       properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
         sourceKind: {
           type: "string",
           enum: ["wiki_page", "vault_secret", "record", "plugin"],
@@ -2464,11 +2610,15 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "search_notebook",
     description:
-      "Search granted notebook wiki sources only. Does not search the global wiki.",
+      "Search granted notebook wiki sources only. Does not search the global wiki. Defaults to the active notebook.",
     mode: "auto",
     parameters: {
       type: "object",
       properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
         q: { type: "string", description: "Search query" },
       },
       required: ["q"],
@@ -2482,6 +2632,10 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     parameters: {
       type: "object",
       properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
         citations: {
           type: "array",
           items: {
@@ -2503,12 +2657,16 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   {
     name: "write_notebook_note",
-    description: "Create a notebook-local note (not a Wiki page).",
+    description: "Create a notebook-local note (not a Wiki page). Defaults to the active notebook.",
     mode: "auto",
     write: true,
     parameters: {
       type: "object",
       properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
         title: { type: "string" },
         bodyMarkdown: { type: "string" },
       },

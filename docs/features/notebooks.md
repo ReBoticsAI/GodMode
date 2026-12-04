@@ -18,9 +18,12 @@ Wiki remains the durable knowledge base (Platform Directory, spaces, hybrid RAG 
 ## Grants and scoped chat
 
 - Only granted sources are injected into notebook chat (hard filter; no ungranted wiki or global memory leakage).
-- Tools: `list_notebook_sources`, `read_granted_source`, `search_notebook`, `cite_sources`, `write_notebook_note`.
+- Lifecycle tools: `list_notebooks`, `get_notebook`, `create_notebook`, `update_notebook`, `delete_notebook`.
+- Grant tools: `add_notebook_source`, `remove_notebook_source`, `list_notebook_sources`.
+- Research tools: `notebook_chat`, `read_granted_source`, `search_notebook`, `cite_sources`, `write_notebook_note`.
+- `notebook_chat` returns grant-scoped excerpts for the agent to answer from; `cite_sources` rejects anything not granted.
 - Vault grants expose item metadata for grounding; secret values stay Vault-gated.
 
 ## Where to find it
 
-Directory under your personal plane (peer of Vault and Canvas) → **Notebooks**. Opens in the chat shell drawer.
+Directory under **Platform**, above Wiki → **Notebooks**. Opens in the chat shell drawer.

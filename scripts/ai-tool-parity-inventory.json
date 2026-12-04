@@ -258,6 +258,26 @@
       "class": "infra_coding",
       "rationale": "Coding-stage filesystem write; not a domain ObjectType mutation."
     },
+    "create_notebook": {
+      "class": "protocol_exception",
+      "rationale": "Directory Notebooks binder create on Workspace SQLite; shared notebook-service with the HTTP route pending ObjectType cutover."
+    },
+    "update_notebook": {
+      "class": "protocol_exception",
+      "rationale": "Notebook binder rename on Workspace SQLite; shared notebook-service with the HTTP route pending ObjectType cutover."
+    },
+    "delete_notebook": {
+      "class": "protocol_exception",
+      "rationale": "Notebook binder delete on Workspace SQLite; shared notebook-service with the HTTP route pending ObjectType cutover."
+    },
+    "add_notebook_source": {
+      "class": "protocol_exception",
+      "rationale": "Notebook source grant on Workspace SQLite; grant-scoped ACL enforced by notebook-service."
+    },
+    "remove_notebook_source": {
+      "class": "protocol_exception",
+      "rationale": "Notebook source revoke on Workspace SQLite; grant-scoped ACL enforced by notebook-service."
+    },
     "write_notebook_note": {
       "class": "protocol_exception",
       "rationale": "Directory Notebooks Phase 1 local note create on binder SoR; HTTP routes are protocol-excepted pending ObjectType cutover."
