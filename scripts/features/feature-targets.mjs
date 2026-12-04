@@ -8,9 +8,24 @@ export const TARGETS = [
   { name: "home-hub", route: "/home", ready: ["Draft Q3 roadmap", "Team sync"] },
   { name: "chat-panel", route: "/home", closeDrawer: true },
   { name: "intelligence", route: "/home", clickText: ["Intelligence"] },
-  { name: "agent-mode", route: "/home", closeDrawer: true },
-  { name: "ask-mode", route: "/home", closeDrawer: true },
-  { name: "plan-mode", route: "/home", closeDrawer: true },
+  {
+    name: "agent-mode",
+    route: "/home",
+    closeDrawer: true,
+    type: "Create a task to review the launch checklist for tomorrow.",
+  },
+  {
+    name: "ask-mode",
+    route: "/home",
+    closeDrawer: true,
+    type: "What does the Systems-1 Prompt Router do?",
+  },
+  {
+    name: "plan-mode",
+    route: "/home",
+    closeDrawer: true,
+    type: "Plan my week around the Q3 roadmap.",
+  },
   {
     name: "model-picker",
     route: "/home",
