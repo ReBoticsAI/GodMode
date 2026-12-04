@@ -37,6 +37,10 @@ const BROWSER = [
   "browser_session_pause",
   "browser_session_takeover",
   "browser_session_resume",
+  // Capability awareness belongs in the common tools pack. Without these the
+  // model cannot report a missing tool or start the build-that path.
+  "report_capability_gap",
+  "build_capability",
 ] as const;
 
 const FILESYSTEM = [
