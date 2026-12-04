@@ -1,6 +1,6 @@
 # AI Elements Full App Conversion
 
-Status: surface conversion complete on `feat/chat-first-shell`. Docs refreshed. Feature images pending. Video assets tracked in a separate issue.
+Status: surface conversion complete on `feat/chat-first-shell`. Docs, feature images, and WebM/GIF demo media refreshed. MP4 is skipped by decision.
 
 Epic: #905
 Base: `feat/chat-first-shell`
@@ -84,18 +84,22 @@ Decisions for this phase:
 
 - Docs and captions land before images, so wording does not block on capture.
 - Screenshots use seeded demo content, not the empty local workspace.
-- The 46 feature images are regenerated with a scripted, repeatable capture at a fixed viewport.
-- README demo GIF/MP4 and the marketing hero video are deferred to a separate issue because MP4 encoding needs a recorder and ffmpeg on the build host.
+- The committed feature and shared images (52 PNGs) are regenerated with a scripted, repeatable capture at a fixed viewport.
+- README demo GIF/WebM and the marketing hero video shipped in #948. MP4 is skipped by decision because ffmpeg is not installed on the build host.
 
-Remaining steps:
+Completed:
 
-- Regenerate all 46 feature images after the final visual pass.
-- Replace `docs/assets/features/*` and `apps/web/public/features/*` together so docs and the app never diverge.
-- Update every `docs/features/*.md` screenshot reference and caption.
-- Update marketing pages that show product screenshots or recordings.
-- Update release notes and any onboarding screenshots.
-- Add useful alt text and keep stable file names.
-- Remove stale old-UI assets; do not leave both versions.
+- [x] Regenerate every committed feature and shared image after the final visual pass (#917).
+- [x] Replace `docs/assets/features/*` and `apps/web/public/features/*` together so docs and the app never diverge.
+- [x] Update every `docs/features/*.md` screenshot reference and caption.
+- [x] Update marketing pages that show product screenshots or recordings.
+- [x] Refresh the README demo and marketing hero media (#948).
+- [x] Add useful alt text and keep stable file names.
+- [x] Remove stale old-UI assets; do not leave both versions.
+
+Remaining before the launch PR:
+
+- [ ] Update release notes and any onboarding screenshots.
 
 ## Missing AI Elements components
 
@@ -136,18 +140,20 @@ Build these once in `apps/web/src/components/ui` and reuse them:
 | Marketing pages | AI Elements surfaces, type, and spacing |
 | Public legal and support | AI Elements type and surfaces |
 
-## Docs and media refresh
+## Visual QA sweep
 
-The epic is not complete until the old UI is gone from every asset.
+Light and dark browser sweep on `feat/chat-first-shell`:
 
-- Regenerate all 46 feature images after the final visual pass.
-- Replace `docs/assets/features/*` and `apps/web/public/features/*` together so docs and the app never diverge.
-- Regenerate the README demo GIF and MP4, and the marketing hero video.
-- Update every `docs/features/*.md` screenshot reference and caption.
-- Update marketing pages that show product screenshots or recordings.
-- Update release notes and any onboarding screenshots.
-- Add useful alt text and keep stable file names.
-- Remove stale old-UI assets; do not leave both versions.
+- 19 signed-in drawer surfaces: Dashboard, Tasks, Calendar, Contacts, Vault, Platform Vault, Vault API keys, Notebooks, Wiki, Marketplace, Settings, Benchmarks, Knowledge, Agents, Profile, Releases, Inference supply, Workflows, Records.
+- 7 utility surfaces: Shared, Bank, Admin, Hooks, Schedules, Events, Notifications.
+- 7 Canvas targets: Write, Image, Video, Audio, Browser, Computer, Terminal.
+- Public resources: Overview, Features, Pricing, Downloads, Marketplace, Security, Contact, Privacy, Terms, Refunds, GitHub.
+- Every surface opened from the same `open_surface` and `open_public_resource` actions.
+
+Fixes from the sweep:
+
+- #954: `open_public_resource` now has a shell listener.
+- #955: neutral badges use semantic tokens instead of fixed slate colors.
 
 ## Acceptance
 
@@ -164,9 +170,9 @@ Surface conversion:
 Docs and media:
 
 - [x] Plan, conversion log, and feature copy reflect the chat-first shell and AI Elements.
-- [ ] 46 feature images regenerated from seeded demo content.
-- [ ] README demo GIF/MP4 and marketing hero video regenerated (separate issue).
-- [ ] Stale old-UI assets removed.
+- [x] All committed feature and shared images (52 PNGs) regenerated from seeded demo content (#917).
+- [x] README demo GIF/WebM and marketing hero regenerated (#948). MP4 is skipped by decision.
+- [x] Stale old-UI assets removed.
 
 ## Original first PR scope
 
