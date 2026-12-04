@@ -1118,7 +1118,7 @@ export function BenchmarksPanel({ agentId }: { agentId?: string } = {}) {
     ? isUserPlane
       ? "Dogfood free catalog models keyed in your Vault. Scores stay private and feed only Intelligence User Auto. Each run writes a real bench:… chat."
       : "Platform free-catalog dogfood (keyed providers). Scores drive Intelligence Admin Auto routing priors."
-    : `Missions owned by ${agentLabel}. Scores feed only this agent's Auto prior (never Intelligence). Possess another agent to switch benches.`;
+    : `Missions owned by ${agentLabel === "Your persona" ? "your persona" : agentLabel}. Scores feed only this agent's Auto prior (never Intelligence). Possess another agent to switch benches.`;
   const catalogCount = catalogFree.length;
   const selectingSubset =
     catalogCount > 0 &&

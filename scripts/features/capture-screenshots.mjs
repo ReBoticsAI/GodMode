@@ -145,6 +145,10 @@ for (const target of selected) {
     await page.goto(`${baseUrl}${target.route}`, { waitUntil: "domcontentloaded" });
     await settle();
 
+    for (const text of target.readyBefore ?? []) {
+      await waitForText(text);
+    }
+
     if (target.clickText) {
       for (const text of target.clickText) await clickText(text);
     }
