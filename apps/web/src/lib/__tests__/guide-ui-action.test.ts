@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyGuideUiAction,
   guideUiActionFromToolResult,
+  listenForPublicResourceOpen,
   playGraphTour,
 } from "../guide-ui-action";
 import { PHONE_OPEN_SURFACE_REQUEST_EVENT } from "../phone-surface-stack";
@@ -150,6 +151,36 @@ describe("applyGuideUiAction", () => {
       "godmode:focus-graph-node",
       "godmode:open-intelligence-chat",
     ]);
+    vi.unstubAllGlobals();
+  });
+
+  it("forwards public resource events until unsubscribed", () => {
+    const target = new EventTarget();
+    vi.stubGlobal("window", {
+      addEventListener: target.addEventListener.bind(target),
+      removeEventListener: target.removeEventListener.bind(target),
+      dispatchEvent: target.dispatchEvent.bind(target),
+    });
+    const opened: string[] = [];
+    const stop = listenForPublicResourceOpen((id) => opened.push(id));
+    target.dispatchEvent(
+      new CustomEvent("godmode:open-public-resource", {
+        detail: { resourceId: "site:pricing" },
+      })
+    );
+    target.dispatchEvent(
+      new CustomEvent("godmode:open-public-resource", {
+        detail: { resourceId: "  " },
+      })
+    );
+    expect(opened).toEqual(["site:pricing"]);
+    stop();
+    target.dispatchEvent(
+      new CustomEvent("godmode:open-public-resource", {
+        detail: { resourceId: "site:features" },
+      })
+    );
+    expect(opened).toEqual(["site:pricing"]);
     vi.unstubAllGlobals();
   });
 

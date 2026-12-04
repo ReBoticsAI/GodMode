@@ -324,6 +324,21 @@ export function promptPhoneOpenSurface(action: {
  * Dispatch Graph chrome events for a guide uiAction.
  * On phone, open_surface becomes a tappable toast (no auto window swap).
  */
+/** Subscribe to `open_public_resource` UI actions. Returns an unsubscribe. */
+export function listenForPublicResourceOpen(
+  handler: (resourceId: string) => void
+): () => void {
+  if (typeof window === "undefined") return () => {};
+  const listener: EventListener = (ev) => {
+    const detail = (ev as CustomEvent<{ resourceId?: unknown }>).detail;
+    const resourceId =
+      typeof detail?.resourceId === "string" ? detail.resourceId.trim() : "";
+    if (resourceId) handler(resourceId);
+  };
+  window.addEventListener(OPEN_PUBLIC_RESOURCE_EVENT, listener);
+  return () => window.removeEventListener(OPEN_PUBLIC_RESOURCE_EVENT, listener);
+}
+
 export function applyGuideUiAction(action: GuideUiAction): void {
   if (typeof window === "undefined") return;
   if (action.type === "graph_tour") {
