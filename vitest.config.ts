@@ -26,6 +26,7 @@ export default defineConfig({
       "apps/bridge/src/services/__tests__/structure-shell-surfaces.test.ts",
       "apps/bridge/src/services/__tests__/notebook-workspace.test.ts",
       "apps/bridge/src/services/__tests__/notebook-agent-tools.test.ts",
+      "apps/bridge/src/services/__tests__/training-agent-tools.test.ts",
       "apps/bridge/src/services/__tests__/workflow-run-tools-659.test.ts",
       "apps/bridge/src/services/__tests__/workflow-install-idempotency-669.test.ts",
       "apps/bridge/src/services/__tests__/plugin-install-prefer-tools-670.test.ts",

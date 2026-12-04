@@ -211,12 +211,5 @@
       "tool": "wiki_proposal_reject"
     }
   },
-  "knownGaps": [
-    {
-      "feature": "training",
-      "missing": ["start_training", "cancel_training", "training_status"],
-      "issue": 926,
-      "note": "Core has read-only training routes; startJob has no caller. Execution is owned by godmode-plugin-train."
-    }
-  ]
+  "knownGaps": []
 }

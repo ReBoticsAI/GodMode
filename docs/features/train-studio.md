@@ -24,8 +24,8 @@ Wiki Notebook stays core Directory (not this pack).
 
 | Layer | Owns |
 |-------|------|
-| Bridge host | `AiTrainingManager`, `TrainerBackend` registry, datasets, adapters, `ai_research_runs`, LoRA serve |
-| This pack | Studio UI, Directory Train → Studio structure, Phase 1 dry-run backends, tools |
+| Bridge host | `AiTrainingManager`, `TrainerBackend` registry, datasets, adapters, `ai_research_runs`, LoRA serve, and the agent lifecycle tools |
+| This pack | Studio UI, Directory Train → Studio structure, Phase 1 dry-run backends, backend-specific tools |
 
 Public OSS core does not import Unsloth. Optional Local `unsloth_qlora` shells
 `scripts/ai/unsloth-train.py` when present. See [LOCAL_LLM.md](../LOCAL_LLM.md#train--lora-studio-plugin).
@@ -50,6 +50,21 @@ Without step 2 the host APIs still work; the studio chrome never appears.
 | `peft_qlora` | Pack dry-run for LoRA enqueue dogfood (replace with real PEFT/TRL later) |
 | `scratch_budget` | Autoresearch dry-run with wall-clock budget + `metrics.json` |
 | `unsloth_qlora` | Host optional Local script when `scripts/ai/unsloth-train.py` exists |
+
+## Agent tools
+
+Core agents control training through these tools:
+
+- `list_training_backends` and `list_training_datasets` before starting.
+- `start_training` (confirmation) with `adapterName` plus `datasetId` or `datasetPath`.
+- `list_training_jobs`, `get_training_job`, and `cancel_training` for status and cancellation.
+
+Rules:
+
+- One trainer runs at a time. `start_training` rejects an unavailable backend before creating a job.
+- `start_training` and `cancel_training` require confirmation.
+- Plugins register a `TrainerBackend`; they do not duplicate the lifecycle tools.
+- Pack-specific tools must still declare their capability in the Marketplace manifest.
 
 ## Related
 
