@@ -26,6 +26,16 @@ const PROGRESS_CEILINGS = {
   staticGeneratedCollisions: 0,
 };
 
+/**
+ * Static tools that intentionally shadow generated ObjectType tool names.
+ * TrainingJob's generated list/get would return raw rows; the static tools
+ * return the richer job summary the agent contract documents.
+ */
+const INTENTIONAL_STATIC_COLLISIONS = new Set([
+  "get_training_job",
+  "list_training_jobs",
+]);
+
 const errors = [];
 const { routes, allRoutes, errors: routeErrors } = discoverMutationRoutes(repoRoot);
 const { callers, errors: callerErrors } = discoverMutationCallers(repoRoot);
@@ -141,7 +151,9 @@ if (duplicateGeneratedTools.length) {
 const staticSet = new Set(tools.staticNames);
 const staticGeneratedCollisions = [
   ...new Set(
-    [...tools.genericNames, ...tools.generatedCandidates].filter((name) => staticSet.has(name))
+    [...tools.genericNames, ...tools.generatedCandidates].filter(
+      (name) => staticSet.has(name) && !INTENTIONAL_STATIC_COLLISIONS.has(name)
+    )
   ),
 ].sort();
 

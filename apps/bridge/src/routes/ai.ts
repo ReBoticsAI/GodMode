@@ -131,10 +131,6 @@ import {
   getRsiAutonomy,
   listRsiCapabilityGaps,
   listRsiRuns,
-  patchRsiAutonomy,
-  recordRsiCapabilityGap,
-  rollbackRsiRun,
-  runRsiCycle,
 } from "../services/rsi-autonomy.js";
 import {
   listHarnessComponents,
@@ -1423,66 +1419,13 @@ export function createAiRouter(
     res.json({ autonomy: getRsiAutonomy(tdb(req)) });
   });
 
-  router.patch("/rsi/autonomy", (req, res) => {
-    const body = req.body && typeof req.body === "object" ? req.body : {};
-    const autonomy = patchRsiAutonomy(tdb(req), body);
-    reflection?.reload();
-    res.json({ autonomy });
-  });
-
   router.get("/rsi/runs", (req, res) => {
     res.json({ runs: listRsiRuns(tdb(req), Number(req.query.limit ?? 20)) });
-  });
-
-  router.post("/rsi/run", async (req, res) => {
-    try {
-      const result = await runRsiCycle(
-        {
-          db: tdb(req),
-          llm,
-          tenantId: req.tenantId ?? null,
-          bus,
-          agentId:
-            typeof req.body?.agentId === "string" && req.body.agentId.trim()
-              ? req.body.agentId.trim()
-              : "intelligence",
-          userId: req.user?.id,
-          isAdmin: Boolean(req.user?.isAdmin),
-        },
-        "manual"
-      );
-      res.json(result);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      console.error("[rsi] run failed:", message);
-      res.status(500).json({ error: message });
-    }
-  });
-
-  router.post("/rsi/runs/:id/rollback", (req, res) => {
-    res.json(rollbackRsiRun(tdb(req), req.params.id));
   });
 
   router.get("/rsi/capability-gaps", (req, res) => {
     res.json({
       gaps: listRsiCapabilityGaps(tdb(req), Number(req.query.limit ?? 50)),
-    });
-  });
-
-  router.post("/rsi/capability-gaps", async (req, res) => {
-    const feature = String(req.body?.feature ?? "").trim();
-    const action = String(req.body?.action ?? "").trim();
-    if (!feature || !action) {
-      res.status(400).json({ error: "feature and action required" });
-      return;
-    }
-    res.json({
-      gap: await recordRsiCapabilityGap(tdb(req), {
-        feature,
-        action,
-        detail:
-          typeof req.body?.detail === "string" ? req.body.detail : undefined,
-      }),
     });
   });
 
