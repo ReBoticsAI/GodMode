@@ -14,6 +14,7 @@ import {
   type GraphFloatingSurface,
   type ShellSurfaceDetail,
 } from "@/lib/graph-floating-surfaces";
+import { listenForPublicResourceOpen } from "@/lib/guide-ui-action";
 import { useIntelligence } from "@/lib/intelligence-context";
 import { HOME_PATH } from "@/lib/navigation";
 import { resolveShellDeepLink } from "@/lib/shell-resources";
@@ -325,14 +326,18 @@ export function ChatShellSurfaceHost() {
       window.addEventListener(event, fn);
       handlers.push({ event, fn });
     }
+    const stopPublicResource = listenForPublicResourceOpen(
+      openPublicResourceDrawer
+    );
     window.addEventListener(DASHBOARD_SURFACE_EVENT, openDashboardSurface);
     return () => {
+      stopPublicResource();
       for (const h of handlers) {
         window.removeEventListener(h.event, h.fn);
       }
       window.removeEventListener(DASHBOARD_SURFACE_EVENT, openDashboardSurface);
     };
-  }, [openDashboardSurface, openSurface]);
+  }, [openDashboardSurface, openPublicResourceDrawer, openSurface]);
 
   useEffect(() => {
     if (drawer?.kind === "app") return;
