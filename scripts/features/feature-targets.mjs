@@ -78,9 +78,14 @@ export const TARGETS = [
   {
     name: "cursor-cloud",
     route: "/home?tab=personal-vault",
-    clickText: ["Cursor Cloud"],
+    clickRole: [
+      { role: "tab", name: "Inference" },
+      { role: "tab", name: "Advanced subscriptions" },
+    ],
+    ready: ["Cursor subscription"],
   },
   { name: "support", route: "/home", closeDrawer: true },
+  { name: "automations", route: "/home?tab=workflows", ready: ["Workflows"] },
   { name: "connector", route: "/www/downloads" },
   { name: "desktop", route: "/www/downloads" },
   { name: "godmode-overview", route: "/?resource=site:overview" },
@@ -102,7 +107,7 @@ export const TARGETS = [
   {
     name: "model-harness-profiles",
     route: "/home?tab=agents",
-    clickRole: [{ role: "tab", name: "Pipeline" }],
+    clickText: ["Pipeline"],
   },
   {
     name: "artifacts",
