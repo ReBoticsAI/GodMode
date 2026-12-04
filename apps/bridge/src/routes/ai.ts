@@ -3247,7 +3247,7 @@ export function createAiRouter(
         // classifies the message as plain chat.
         if (
           toolSet === "none" &&
-          /(nonexistent|does not exist|doesn't exist|missing (tool|capability)|not available|cannot|can't|report_capability_gap|build the capability)/i.test(
+          /(nonexistent|does not exist|doesn't exist|missing (tool|capability)|not available|cannot|can't|report_capability_gap|build the capability|harness library|similar task)/i.test(
             message ?? ""
           )
         ) {

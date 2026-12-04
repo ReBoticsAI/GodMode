@@ -41,6 +41,7 @@ const BROWSER = [
   // model cannot report a missing tool or start the build-that path.
   "report_capability_gap",
   "build_capability",
+  "search_harness_library",
 ] as const;
 
 const FILESYSTEM = [
