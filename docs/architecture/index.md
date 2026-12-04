@@ -110,6 +110,7 @@ sequenceDiagram
 ### Agents and knowledge
 
 - [Agent system](agent-system.md)
+- [Agent capability path](agent-capability-path.md)
 - [Digital You](digital-you.md)
 - [Memory and RAG](memory-rag.md) (detail: [AGENT_MEMORY.md](../AGENT_MEMORY.md))
 
