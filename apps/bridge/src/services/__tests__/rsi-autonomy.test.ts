@@ -217,6 +217,26 @@ describe("RSI autonomy", () => {
     expect(skillAfter.status).toBe("pending");
   });
 
+  it("passes cloud fallback and the admin plane to reflection", async () => {
+    const db = makeDb();
+    patchRsiAutonomy(db, { mode: "propose" });
+    let captured: Record<string, unknown> | null = null;
+    await runRsiCycle({
+      db,
+      isAdmin: true,
+      userId: "admin-1",
+      reflectionRunner: async (deps) => {
+        captured = deps as unknown as Record<string, unknown>;
+        return { ok: true, agentId: "intelligence", trigger: "manual", summary: "cloud" };
+      },
+    });
+    expect(captured).toMatchObject({
+      cloudFallback: true,
+      isAdmin: true,
+      userId: "admin-1",
+    });
+  });
+
   it("records bench score delta in the run summary", async () => {
     const db = makeDb();
     patchRsiAutonomy(db, {

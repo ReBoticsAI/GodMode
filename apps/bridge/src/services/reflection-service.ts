@@ -10,6 +10,7 @@ import {
   type ReflectionTrigger,
 } from "./reflection-config.js";
 import { getRsiAutonomy, runRsiCycle } from "./rsi-autonomy.js";
+import { isOperatorTenantDb } from "./tenant-kind.js";
 
 /**
  * Schedules per-agent reflection passes (cron + idle + manual enqueue) across
@@ -90,7 +91,13 @@ export class ReflectionService {
             rsi.schedule.cron,
             () => {
               void runRsiCycle(
-                { db, llm: this.llm, bus: this.bus, tenantId },
+                {
+                  db,
+                  llm: this.llm,
+                  bus: this.bus,
+                  tenantId,
+                  isAdmin: isOperatorTenantDb(db),
+                },
                 "scheduled"
               ).catch((err) => {
                 console.warn(

@@ -74,6 +74,8 @@ export interface RsiRunDeps {
   bus?: ReflectionRunDeps["bus"];
   embedder?: EmbeddingClient | null;
   agentId?: string;
+  userId?: string | null;
+  isAdmin?: boolean;
   /** Test seam. Defaults to runReflection. */
   reflectionRunner?: typeof runReflection;
 }
@@ -130,6 +132,11 @@ export function ensureRsiSchema(db: AppDatabase): void {
     CREATE INDEX IF NOT EXISTS ai_rsi_capability_gaps_created_idx
       ON ai_rsi_capability_gaps(created_at DESC);
   `);
+  db.prepare(
+    `UPDATE ai_rsi_runs
+        SET status = 'error', error = 'Run interrupted', finished_at = datetime('now')
+      WHERE status = 'running' AND started_at < datetime('now', '-5 minutes')`
+  ).run();
 }
 
 function mergeConfig(raw: Partial<RsiAutonomyConfig> | null): RsiAutonomyConfig {
@@ -498,7 +505,7 @@ export async function runRsiCycle(
   const runner = deps.reflectionRunner ?? runReflection;
   let reflection: ReflectionRunResult;
   try {
-    reflection = await runner(
+    const reflectionPromise = runner(
       {
         db,
         llm: deps.llm!,
@@ -507,10 +514,25 @@ export async function runRsiCycle(
         embedder: deps.embedder ?? null,
         mode: "approval",
         force: true,
+        cloudFallback: true,
+        isAdmin: deps.isAdmin,
+        userId: deps.userId,
       },
       agentId,
       "manual"
     );
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timeout = setTimeout(
+        () => reject(new Error("RSI reflection timed out after 120s")),
+        120_000
+      );
+    });
+    try {
+      reflection = await Promise.race([reflectionPromise, timeoutPromise]);
+    } finally {
+      if (timeout) clearTimeout(timeout);
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     db.prepare(

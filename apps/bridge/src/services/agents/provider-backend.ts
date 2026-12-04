@@ -487,13 +487,13 @@ async function executeOneTool(
       result = { error: "User declined tool execution" };
     } else {
       try {
-        result = await executeTool(fnName, args, {
+        const execCtx = {
           ...toolCtx,
           confirmationApproved: true,
           activeToolCallId: tc.id,
           abortSignal: req.abortSignal ?? toolCtx.abortSignal,
           onTerminalOutput: req.onTerminalOutput
-            ? (chunk) =>
+            ? (chunk: { stream: "stdout" | "stderr"; text: string }) =>
                 req.onTerminalOutput!(tc.id, {
                   ...chunk,
                   text: budgetAndScrubToolResult(chunk.text, {
@@ -504,7 +504,7 @@ async function executeOneTool(
                 })
             : toolCtx.onTerminalOutput,
           onTerminalMonitor: req.onTerminalMonitor
-            ? (chunk) =>
+            ? (chunk: { sessionId: string; text: string }) =>
                 req.onTerminalMonitor!(tc.id, {
                   ...chunk,
                   text: budgetAndScrubToolResult(chunk.text, {
@@ -514,7 +514,10 @@ async function executeOneTool(
                   }),
                 })
             : toolCtx.onTerminalMonitor,
-        });
+        };
+        result = req.toolExecutor
+          ? await req.toolExecutor(fnName, args, execCtx)
+          : await executeTool(fnName, args, execCtx);
       } catch (err) {
         result = { error: err instanceof Error ? err.message : String(err) };
       }

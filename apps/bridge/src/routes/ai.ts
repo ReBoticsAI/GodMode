@@ -1445,6 +1445,8 @@ export function createAiRouter(
           typeof req.body?.agentId === "string" && req.body.agentId.trim()
             ? req.body.agentId.trim()
             : "intelligence",
+        userId: req.user?.id,
+        isAdmin: Boolean(req.user?.isAdmin),
       },
       "manual"
     );

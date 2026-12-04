@@ -42,6 +42,15 @@ export interface AgentRunRequest {
    * Visitor guide turns use this so a weak free model opens the inferred page.
    */
   forceFirstTool?: string;
+  /**
+   * Optional tool executor. Backends that support it use this instead of the
+   * normal registry executor (for example RSI reflection tools on cloud).
+   */
+  toolExecutor?: (
+    name: string,
+    args: Record<string, unknown>,
+    toolCtx: ToolExecContext
+  ) => Promise<unknown>;
   delegationDepth?: number;
   onToken?: (chunk: string) => void;
   onToolCall?: (
