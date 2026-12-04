@@ -18,6 +18,7 @@ export default defineConfig({
       "apps/bridge/src/services/__tests__/agent-capability-proof.test.ts",
       "apps/bridge/src/services/__tests__/persona-tool-allow.test.ts",
       "apps/bridge/src/services/__tests__/harness-loop.test.ts",
+      "apps/bridge/src/services/__tests__/build-capability.test.ts",
       "apps/bridge/src/services/__tests__/workflow-seeds.test.ts",
       "apps/bridge/src/services/__tests__/autonomous-signup-skills.test.ts",
       "apps/bridge/src/services/inference-router/__tests__/mission-score.test.ts",

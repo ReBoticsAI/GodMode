@@ -2820,6 +2820,54 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     },
   },
   {
+    name: "build_capability",
+    description:
+      "Start the build-that path after a missing capability. Runs the bounded harness Propose/Probe/Compose loop with a default tool-guidance candidate, adopts the best edit, and opens Knowledge. Call when the user chooses Build the capability now.",
+    mode: "confirm",
+    write: true,
+    category: "platform",
+    parameters: {
+      type: "object",
+      required: ["feature", "action"],
+      properties: {
+        feature: { type: "string", description: "Feature or surface name." },
+        action: {
+          type: "string",
+          description: "What the agent needed to do but could not.",
+        },
+        detail: { type: "string", description: "Reproduction or context." },
+        agentId: { type: "string" },
+        gapId: { type: "string" },
+        candidates: {
+          type: "array",
+          description:
+            "Optional 1-3 harness candidates. Defaults to one tool-guidance edit from feature/action/detail.",
+          minItems: 1,
+          maxItems: 3,
+          items: {
+            type: "object",
+            required: ["componentId", "content"],
+            properties: {
+              componentId: {
+                type: "string",
+                enum: [
+                  "system_prompt",
+                  "guardrails",
+                  "memory",
+                  "skills",
+                  "tool_guidance",
+                  "scripts",
+                ],
+              },
+              content: { type: "string" },
+              title: { type: "string" },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
     name: "cancel_training",
     description:
       "Cancel the active training job. Requires confirmation. Returns cancelled=false when no job is running.",
