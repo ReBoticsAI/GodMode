@@ -48,9 +48,9 @@ export const RSI_SPECS: BuiltinSpec[] = [
     fields: [
       "id",
       "mode",
-      "kill_switch",
-      "max_runs_per_day",
-      "max_apply_per_run",
+      ["kill_switch", "Check"],
+      ["max_runs_per_day", "Int"],
+      ["max_apply_per_run", "Int"],
       ["allow_kinds", "JSON"],
       "model_id",
       "bench_suite_id",
