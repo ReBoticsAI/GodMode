@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CheckIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { CheckIcon, PlayIcon, RotateCwIcon, Undo2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,11 +11,18 @@ import {
   approveReflectionProposal,
   fetchAgentReflection,
   fetchReflectionProposals,
+  fetchRsiAutonomy,
+  fetchRsiRuns,
   patchAgentReflection,
+  patchRsiAutonomy,
   rejectReflectionProposal,
+  rollbackRsiRun,
   runAgentReflection,
+  runRsiCycle,
   type AgentReflectionConfig,
   type ReflectionProposal,
+  type RsiAutonomyConfig,
+  type RsiRun,
 } from "@/api";
 
 export function ReflectionPanel() {
@@ -23,6 +30,9 @@ export function ReflectionPanel() {
   const [config, setConfig] = useState<AgentReflectionConfig | null>(null);
   const [proposals, setProposals] = useState<ReflectionProposal[]>([]);
   const [running, setRunning] = useState(false);
+  const [rsi, setRsi] = useState<RsiAutonomyConfig | null>(null);
+  const [rsiRuns, setRsiRuns] = useState<RsiRun[]>([]);
+  const [rsiBusy, setRsiBusy] = useState(false);
 
   const load = useCallback(() => {
     fetchAgentReflection(activeAgentId)
@@ -31,7 +41,37 @@ export function ReflectionPanel() {
     fetchReflectionProposals(activeAgentId, "pending")
       .then((r) => setProposals(r.proposals))
       .catch(() => setProposals([]));
+    fetchRsiAutonomy()
+      .then((r) => setRsi(r.autonomy))
+      .catch(() => setRsi(null));
+    fetchRsiRuns(5)
+      .then((r) => setRsiRuns(r.runs))
+      .catch(() => setRsiRuns([]));
   }, [activeAgentId]);
+
+  const saveRsi = (patch: Partial<RsiAutonomyConfig>) => {
+    void patchRsiAutonomy(patch).then((r) => setRsi(r.autonomy));
+  };
+
+  const runRsi = () => {
+    setRsiBusy(true);
+    void runRsiCycle()
+      .then(() => {
+        load();
+      })
+      .finally(() => setRsiBusy(false));
+  };
+
+  const rollbackLatest = () => {
+    const latest = rsiRuns.find(
+      (run) => run.status === "ok" || run.status === "partial"
+    );
+    if (!latest) return;
+    setRsiBusy(true);
+    void rollbackRsiRun(latest.id)
+      .then(() => load())
+      .finally(() => setRsiBusy(false));
+  };
 
   useEffect(() => {
     load();
@@ -187,6 +227,144 @@ export function ReflectionPanel() {
           )}
         </CardContent>
       </Card>
+
+      {rsi && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm">RSI autonomy</CardTitle>
+            <CardDescription className="text-[11px]">
+              Workspace self-improvement loop. Auto mode runs reflection, applies
+              allowlisted changes, and records an auditable run. Kill switch and daily
+              budget apply to every run.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3">
+            <div className="flex flex-wrap gap-2">
+              {(["off", "propose", "auto"] as const).map((mode) => (
+                <Button
+                  key={mode}
+                  type="button"
+                  size="sm"
+                  variant={rsi.mode === mode ? "default" : "outline"}
+                  className="text-xs capitalize"
+                  onClick={() => {
+                    setRsi({ ...rsi, mode });
+                    saveRsi({ mode });
+                  }}
+                >
+                  {mode}
+                </Button>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="rsi-kill" className="text-xs">
+                Kill switch
+              </Label>
+              <Switch
+                id="rsi-kill"
+                checked={rsi.killSwitch}
+                onCheckedChange={(v) => {
+                  setRsi({ ...rsi, killSwitch: v });
+                  saveRsi({ killSwitch: v });
+                }}
+              />
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div>
+                <Label className="text-[10px] text-muted-foreground">
+                  Max runs per day
+                </Label>
+                <Input
+                  type="number"
+                  className="h-8 text-xs"
+                  value={rsi.maxRunsPerDay}
+                  onChange={(e) =>
+                    setRsi({
+                      ...rsi,
+                      maxRunsPerDay: Number(e.target.value) || 1,
+                    })
+                  }
+                  onBlur={() => saveRsi({ maxRunsPerDay: rsi.maxRunsPerDay })}
+                />
+              </div>
+              <div>
+                <Label className="text-[10px] text-muted-foreground">
+                  Max applies per run
+                </Label>
+                <Input
+                  type="number"
+                  className="h-8 text-xs"
+                  value={rsi.maxApplyPerRun}
+                  onChange={(e) =>
+                    setRsi({
+                      ...rsi,
+                      maxApplyPerRun: Number(e.target.value) || 0,
+                    })
+                  }
+                  onBlur={() => saveRsi({ maxApplyPerRun: rsi.maxApplyPerRun })}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="rsi-file-issues" className="text-xs">
+                File capability-gap issues
+              </Label>
+              <Switch
+                id="rsi-file-issues"
+                checked={rsi.fileCapabilityIssues}
+                onCheckedChange={(v) => {
+                  setRsi({ ...rsi, fileCapabilityIssues: v });
+                  saveRsi({ fileCapabilityIssues: v });
+                }}
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" size="sm" disabled={rsiBusy} onClick={runRsi}>
+                <PlayIcon className="size-3.5" /> Run cycle
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={rsiBusy || !rsiRuns.length}
+                onClick={rollbackLatest}
+              >
+                <Undo2Icon className="size-3.5" /> Rollback latest
+              </Button>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              {rsiRuns.length === 0 && (
+                <p className="text-xs text-muted-foreground">No RSI runs yet.</p>
+              )}
+              {rsiRuns.map((run) => (
+                <div
+                  key={run.id}
+                  className="flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1 text-[10px]"
+                >
+                  <Badge variant="outline">{run.status}</Badge>
+                  <span className="text-muted-foreground">{run.started_at}</span>
+                  <span>{run.applied_count} applied</span>
+                  <span>{run.proposal_count} proposed</span>
+                  {run.error && (
+                    <span className="text-destructive">{run.error.slice(0, 80)}</span>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {rsi.lastRunAt && (
+              <p className="text-[10px] text-muted-foreground">
+                Last run: {rsi.lastRunAt}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {config.mode === "approval" && (
         <Card>

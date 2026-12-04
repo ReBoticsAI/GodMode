@@ -2,6 +2,10 @@
   "version": 1,
   "policy": "Every static AI_TOOL_REGISTRY tool with write:true must appear here before merge. Classes: kernel_generated | protocol_exception | infra_coding | infra_llm | infra_search | legacy_gap. See docs/AI_TOOL_KERNEL_PARITY.md and docs/OBJECTTYPE_KERNEL.md UI and agent parity.",
   "tools": {
+    "report_capability_gap": {
+      "class": "protocol_exception",
+      "rationale": "Writes an RSI capability-gap audit row and optionally files a GitHub issue; not an ObjectType domain mutation."
+    },
     "start_training": {
       "class": "infra_llm",
       "rationale": "Spawns a Local trainer process through AiTrainingManager; process control, not ObjectType Record CRUD."

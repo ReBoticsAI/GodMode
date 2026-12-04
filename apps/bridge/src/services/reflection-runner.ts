@@ -23,6 +23,10 @@ export interface ReflectionRunDeps {
   tenantId?: string | null;
   bus?: EventEmitter;
   embedder?: EmbeddingClient | null;
+  /** Override the stored reflection mode for this run (RSI autonomy). */
+  mode?: "approval" | "auto";
+  /** Run even when reflection is disabled for the agent. */
+  force?: boolean;
 }
 
 export interface ReflectionRunResult {
@@ -86,7 +90,7 @@ export async function runReflection(
 ): Promise<ReflectionRunResult> {
   const { db, llm, bus } = deps;
   const config = getReflectionConfig(db, agentId);
-  if (!config.enabled && trigger !== "manual") {
+  if (!config.enabled && trigger !== "manual" && !deps.force) {
     return {
       ok: false,
       agentId,
@@ -112,6 +116,7 @@ export async function runReflection(
   });
   const watermark = config.watermark ?? "1970-01-01 00:00:00";
   const brief = assembleReflectionBrief(db, agentId, watermark);
+  const mode = deps.mode ?? config.mode;
 
   const systemExtra = isUserAgentId(agentId)
     ? [
@@ -119,7 +124,7 @@ export async function runReflection(
         "Review recent chats and extract durable facts about the user: preferences, goals, values, communication style, and personal context.",
         "Use propose_user_profile_update for profile fields and propose_user_memory for free-form personal context.",
         "Be conservative — only propose high-confidence facts.",
-        config.mode === "approval"
+        mode === "approval"
           ? "All changes are staged for user approval."
           : "Changes apply immediately — still be conservative.",
       ].join("\n")
@@ -128,7 +133,7 @@ export async function runReflection(
         "Review recent activity and decide whether to create, update, or delete Rules, Memories, Skills, Artifacts, or Workflows.",
         "Skills must be PLAYBOOKS: named procedures with clear steps (\"when X, do Y\") — never chat transcripts or unstructured notes.",
         "Use the provided tools only. Do not invent ids — read knowledge first.",
-        config.mode === "approval"
+        mode === "approval"
           ? "Changes are staged for user approval unless they are new pending drafts."
           : "Changes apply immediately — still be conservative.",
       ].join("\n");
@@ -163,7 +168,7 @@ export async function runReflection(
         db,
         llm,
         activeAgentId: agentId,
-        reflectionMode: config.mode,
+        reflectionMode: mode,
         reflectionWatermark: watermark,
         embedder: deps.embedder ?? undefined,
       },

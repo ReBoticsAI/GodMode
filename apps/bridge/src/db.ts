@@ -1443,7 +1443,45 @@ export const TENANT_BOOT_MIGRATIONS = [
     name: "notebooks_platform_parent_v1",
     up: migrateNotebooksDirectoryV55,
   },
+  {
+    version: 59,
+    name: "rsi_autonomy_v1",
+    up: migrateRsiAutonomy,
+  },
 ] as const;
+
+function migrateRsiAutonomy(db: Database.Database): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ai_rsi_runs (
+      id TEXT PRIMARY KEY,
+      mode TEXT NOT NULL,
+      trigger TEXT NOT NULL,
+      status TEXT NOT NULL,
+      started_at TEXT NOT NULL DEFAULT (datetime('now')),
+      finished_at TEXT,
+      proposal_count INTEGER NOT NULL DEFAULT 0,
+      applied_count INTEGER NOT NULL DEFAULT 0,
+      summary_json TEXT NOT NULL DEFAULT '{}',
+      error TEXT,
+      rolled_back_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ai_rsi_runs_started_idx
+      ON ai_rsi_runs(started_at DESC);
+    CREATE TABLE IF NOT EXISTS ai_rsi_capability_gaps (
+      id TEXT PRIMARY KEY,
+      feature TEXT NOT NULL,
+      action TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'draft',
+      issue_number INTEGER,
+      issue_url TEXT,
+      error TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS ai_rsi_capability_gaps_created_idx
+      ON ai_rsi_capability_gaps(created_at DESC);
+  `);
+}
 
 function migrateNotebooksWorkspaceAndDirectory(db: Database.Database): void {
   migrateNotebookWorkspaceSchema(db);
