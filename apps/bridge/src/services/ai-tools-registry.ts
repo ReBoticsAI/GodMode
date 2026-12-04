@@ -1040,6 +1040,24 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     },
   },
   {
+    name: "search_harness_library",
+    description:
+      "Search adopted harness edits and evidence-backed lessons from prior Propose/Probe/Compose runs (INDEX and EXPERIENCE). Use before reinventing a fix for a similar blocked task.",
+    mode: "auto",
+    category: "platform",
+    parameters: {
+      type: "object",
+      properties: {
+        task: {
+          type: "string",
+          description:
+            "The current task or blocked capability, used for keyword matching.",
+        },
+        limit: { type: "integer", minimum: 1, maximum: 10 },
+      },
+    },
+  },
+  {
     name: "todo_write",
     description:
       "Create or update your Active Work plan for this chat. Items nest under the host-run card by default (do not create_project_card a parallel parent). Persist as Kanban cards (pending→Backlog, in_progress→In Progress, completed/cancelled→Done) and as a live in-chat checklist. For multi-step work: ONE parent with nested subtasks (exactly one in_progress); pass the FULL nested list each time with updated statuses so cards update in place. Parent items with nested subtasks are auto-tagged for the autonomous executor. Optional maxTaskTicks (default 200) on the parent or top level for long runs.",
