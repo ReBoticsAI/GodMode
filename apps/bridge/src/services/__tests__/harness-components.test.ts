@@ -46,13 +46,15 @@ function memoryDb(): AppDatabase {
     );
     CREATE TABLE ai_rules (
       id TEXT PRIMARY KEY,
+      agent_id TEXT,
       description TEXT,
       body TEXT,
       always_apply INTEGER DEFAULT 1,
       globs_json TEXT,
       departments_json TEXT,
       priority INTEGER DEFAULT 0,
-      enabled INTEGER DEFAULT 1
+      enabled INTEGER DEFAULT 1,
+      status TEXT DEFAULT 'active'
     );
     CREATE TABLE ai_agent_rule_state (
       agent_id TEXT NOT NULL,
@@ -65,11 +67,13 @@ function memoryDb(): AppDatabase {
     );
     CREATE TABLE ai_skills (
       id TEXT PRIMARY KEY,
+      agent_id TEXT,
       name TEXT,
       description TEXT,
       body TEXT,
       tools_json TEXT,
-      departments_json TEXT
+      departments_json TEXT,
+      status TEXT DEFAULT 'active'
     );
     CREATE TABLE ai_agent_skill_state (
       agent_id TEXT NOT NULL,
@@ -212,5 +216,45 @@ describe("harness-components (#863)", () => {
     const db = memoryDb();
     const detail = readHarnessComponent(db, "intelligence", "system_prompt");
     expect(detail?.content).toContain("BASE_PROMPT_MARKER");
+  });
+
+  it("reads every harness component", () => {
+    const db = memoryDb();
+    for (const id of HARNESS_COMPONENT_IDS) {
+      const detail = readHarnessComponent(db, "intelligence", id);
+      expect(detail?.id).toBe(id);
+      expect(typeof detail?.content).toBe("string");
+      expect(detail?.readSummary.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("stages memory, skills, and scripts as Reflection proposals", () => {
+    const db = memoryDb();
+    for (const id of ["memory", "skills", "scripts"] as const) {
+      const result = proposeHarnessEdit(db, {
+        agentId: "intelligence",
+        componentId: id,
+        content: `${id} body`,
+      });
+      expect(result.ok).toBe(true);
+      expect(result.proposalId).toBeTruthy();
+    }
+    const rows = db
+      .prepare(`SELECT kind FROM ai_reflection_proposals ORDER BY created_at`)
+      .all() as Array<{ kind: string }>;
+    expect(rows.map((row) => row.kind)).toEqual(["memory", "skill", "skill"]);
+  });
+
+  it("routes subagents and middleware to the existing tools", () => {
+    const db = memoryDb();
+    for (const id of ["subagents", "middleware_plugins"] as const) {
+      const result = proposeHarnessEdit(db, {
+        agentId: "intelligence",
+        componentId: id,
+      });
+      expect(result.ok).toBe(true);
+      expect(result.editPath).toBe("existing_tools");
+      expect(result.next).toMatch(/Use /);
+    }
   });
 });
