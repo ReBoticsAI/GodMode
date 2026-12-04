@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "policy": "Every shell surface and Canvas kind must be openable through open_surface. Every kernel action must resolve to its generated tool or run_record_action. knownGaps must link an issue.",
+  "surfaces": {
+    "admin": {
+      "path": "open_surface"
+    },
+    "agents": {
+      "path": "open_surface"
+    },
+    "api-keys": {
+      "path": "open_surface"
+    },
+    "audio": {
+      "path": "open_surface"
+    },
+    "bank": {
+      "path": "open_surface"
+    },
+    "benchmarks": {
+      "path": "open_surface"
+    },
+    "browser": {
+      "path": "open_surface"
+    },
+    "calendar": {
+      "path": "open_surface"
+    },
+    "chat": {
+      "path": "open_surface"
+    },
+    "computer": {
+      "path": "open_surface"
+    },
+    "contacts": {
+      "path": "open_surface"
+    },
+    "dashboard": {
+      "path": "open_surface"
+    },
+    "events": {
+      "path": "open_surface"
+    },
+    "hooks": {
+      "path": "open_surface"
+    },
+    "image": {
+      "path": "open_surface"
+    },
+    "inference-supply": {
+      "path": "open_surface"
+    },
+    "knowledge": {
+      "path": "open_surface"
+    },
+    "marketplace": {
+      "path": "open_surface"
+    },
+    "notebooks": {
+      "path": "open_surface"
+    },
+    "notifications": {
+      "path": "open_surface"
+    },
+    "personal-vault": {
+      "path": "open_surface"
+    },
+    "platform-vault": {
+      "path": "open_surface"
+    },
+    "records": {
+      "path": "open_surface"
+    },
+    "releases": {
+      "path": "open_surface"
+    },
+    "schedules": {
+      "path": "open_surface"
+    },
+    "settings": {
+      "path": "open_surface"
+    },
+    "shared": {
+      "path": "open_surface"
+    },
+    "tasks": {
+      "path": "open_surface"
+    },
+    "terminal": {
+      "path": "open_surface"
+    },
+    "users": {
+      "path": "open_surface"
+    },
+    "video": {
+      "path": "open_surface"
+    },
+    "wiki": {
+      "path": "open_surface"
+    },
+    "workflows": {
+      "path": "open_surface"
+    },
+    "write": {
+      "path": "open_surface"
+    }
+  },
+  "kernelActions": {
+    "CalendarEvent.transition": {
+      "path": "generated",
+      "tool": "calendar_event_transition"
+    },
+    "Memory.approve": {
+      "path": "generated",
+      "tool": "memory_approve"
+    },
+    "Memory.reject": {
+      "path": "generated",
+      "tool": "memory_reject"
+    },
+    "Notification.clear": {
+      "path": "generated",
+      "tool": "notification_clear"
+    },
+    "Notification.mark_all_read": {
+      "path": "generated",
+      "tool": "notification_mark_all_read"
+    },
+    "Notification.mark_read": {
+      "path": "generated",
+      "tool": "notification_mark_read"
+    },
+    "OperationRun.cancel": {
+      "path": "generated",
+      "tool": "operation_run_cancel"
+    },
+    "ReflectionProposal.approve": {
+      "path": "generated",
+      "tool": "reflection_proposal_approve"
+    },
+    "ReflectionProposal.reject": {
+      "path": "generated",
+      "tool": "reflection_proposal_reject"
+    },
+    "Rule.approve": {
+      "path": "generated",
+      "tool": "rule_approve"
+    },
+    "Rule.reject": {
+      "path": "generated",
+      "tool": "rule_reject"
+    },
+    "Skill.approve": {
+      "path": "generated",
+      "tool": "skill_approve"
+    },
+    "Skill.reject": {
+      "path": "generated",
+      "tool": "skill_reject"
+    },
+    "TaskCard.add_comment": {
+      "path": "generated",
+      "tool": "task_card_add_comment"
+    },
+    "TaskCard.archive_from_project": {
+      "path": "generated",
+      "tool": "task_card_archive_from_project"
+    },
+    "TaskCard.assign": {
+      "path": "generated",
+      "tool": "task_card_assign"
+    },
+    "TaskCard.move": {
+      "path": "generated",
+      "tool": "task_card_move"
+    },
+    "TaskCard.transition": {
+      "path": "generated",
+      "tool": "task_card_transition"
+    },
+    "Unlockable.checkout_skip": {
+      "path": "generated",
+      "tool": "unlockable_checkout_skip"
+    },
+    "Unlockable.complete_tutorial": {
+      "path": "generated",
+      "tool": "unlockable_complete_tutorial"
+    },
+    "Unlockable.mark_tutorial_step": {
+      "path": "generated",
+      "tool": "unlockable_mark_tutorial_step"
+    },
+    "Unlockable.start_tutorial": {
+      "path": "generated",
+      "tool": "unlockable_start_tutorial"
+    },
+    "UnlockTransaction.complete": {
+      "path": "generated",
+      "tool": "unlock_transaction_complete"
+    },
+    "UnlockTransaction.fail": {
+      "path": "generated",
+      "tool": "unlock_transaction_fail"
+    },
+    "WikiProposal.approve": {
+      "path": "generated",
+      "tool": "wiki_proposal_approve"
+    },
+    "WikiProposal.reject": {
+      "path": "generated",
+      "tool": "wiki_proposal_reject"
+    }
+  },
+  "knownGaps": [
+    {
+      "feature": "notebooks",
+      "missing": [
+        "create_notebook",
+        "update_notebook",
+        "delete_notebook",
+        "add_notebook_source",
+        "remove_notebook_source",
+        "notebook_chat"
+      ],
+      "issue": 927,
+      "note": "Binder CRUD and grants are protocol exceptions; only source read/search and note write tools exist."
+    },
+    {
+      "feature": "training",
+      "missing": ["start_training", "cancel_training", "training_status"],
+      "issue": 926,
+      "note": "Core has read-only training routes; startJob has no caller. Execution is owned by godmode-plugin-train."
+    }
+  ]
+}

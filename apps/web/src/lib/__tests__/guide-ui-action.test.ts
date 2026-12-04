@@ -275,6 +275,12 @@ describe("applyGuideUiAction", () => {
       label: "Terminal",
       force: true,
     });
+    applyGuideUiAction({
+      type: "open_surface",
+      tab: "image",
+      label: "Image",
+      force: true,
+    });
     const names = dispatchEvent.mock.calls.map(
       (c) => (c[0] as CustomEvent).type
     );
@@ -282,7 +288,10 @@ describe("applyGuideUiAction", () => {
       "godmode:open-dashboard",
       "godmode:open-computer-canvas",
       "godmode:open-terminal-canvas",
+      "godmode:open-canvas",
     ]);
+    const canvasDetail = (dispatchEvent.mock.calls[3][0] as CustomEvent).detail;
+    expect(canvasDetail).toEqual({ kind: "image" });
     vi.unstubAllGlobals();
   });
 
