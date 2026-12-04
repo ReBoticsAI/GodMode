@@ -2219,28 +2219,68 @@ export interface RsiRun {
   rolled_back_at: string | null;
 }
 
-export const fetchRsiAutonomy = () =>
-  api<{ autonomy: RsiAutonomyConfig }>("/ai/rsi/autonomy");
+function rsiAutonomyDto(row: RecordRowClient): RsiAutonomyConfig {
+  const data = row.data ?? {};
+  return {
+    mode: (data.mode as RsiAutonomyConfig["mode"]) ?? "off",
+    killSwitch: Boolean(data.kill_switch),
+    maxRunsPerDay: Number(data.max_runs_per_day ?? 3),
+    maxApplyPerRun: Number(data.max_apply_per_run ?? 3),
+    allowKinds: Array.isArray(data.allow_kinds)
+      ? (data.allow_kinds as RsiAutonomyConfig["allowKinds"])
+      : ["memory"],
+    modelId: data.model_id ? String(data.model_id) : null,
+    benchSuiteId: data.bench_suite_id ? String(data.bench_suite_id) : null,
+    benchRegressionTolerance: Number(data.bench_regression_tolerance ?? 0.05),
+    fileCapabilityIssues: Boolean(data.file_capability_issues),
+    schedule:
+      data.schedule && typeof data.schedule === "object"
+        ? (data.schedule as RsiAutonomyConfig["schedule"])
+        : {
+            enabled: false,
+            cron: "0 3 * * *",
+            timezone: "America/Denver",
+          },
+    lastRunAt: data.last_run_at ? String(data.last_run_at) : null,
+  };
+}
 
-export const patchRsiAutonomy = (patch: Partial<RsiAutonomyConfig>) =>
-  api<{ autonomy: RsiAutonomyConfig }>("/ai/rsi/autonomy", {
-    method: "PATCH",
-    body: JSON.stringify(patch),
-  });
+export const fetchRsiAutonomy = () =>
+  api<RecordRowClient>("/records/RsiAutonomy/rsi").then((row) => ({
+    autonomy: rsiAutonomyDto(row),
+  }));
+
+export const patchRsiAutonomy = (patch: Partial<RsiAutonomyConfig>) => {
+  const data: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(patch)) {
+    data[key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)] = value;
+  }
+  return updateDto<RecordRowClient>("RsiAutonomy", "rsi", data).then(
+    (row) => ({ autonomy: rsiAutonomyDto(row) })
+  );
+};
 
 export const fetchRsiRuns = (limit = 10) =>
-  api<{ runs: RsiRun[] }>(`/ai/rsi/runs?limit=${limit}`);
+  api<{ records: RecordRowClient[] }>(
+    `/records/RsiRun?limit=${limit}&direction=desc`
+  ).then((page) => ({ runs: page.records.map((row) => rowDto<RsiRun>(row)) }));
 
 export const runRsiCycle = () =>
-  api<{ status: string; run: RsiRun; applied: unknown[]; reason?: string }>(
-    "/ai/rsi/run",
-    { method: "POST", body: "{}" }
+  actionDto<{ status: string; run: RsiRun; applied: unknown[]; reason?: string }>(
+    "RsiAutonomy",
+    "run_cycle",
+    {},
+    "rsi",
+    true
   );
 
 export const rollbackRsiRun = (id: string) =>
-  api<{ ok: boolean; restored: number; errors: string[] }>(
-    `/ai/rsi/runs/${id}/rollback`,
-    { method: "POST", body: "{}" }
+  actionDto<{ ok: boolean; restored: number; errors: string[] }>(
+    "RsiRun",
+    "rollback",
+    {},
+    id,
+    true
   );
 
 export type AiAssignmentRole = "viewer" | "editor" | "owner";

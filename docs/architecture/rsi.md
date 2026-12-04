@@ -49,4 +49,4 @@ Inference fallback: when the local LLM server is not ready, reflection uses the 
 
 Model selection: `modelId` stores a catalog model chosen from the same picker as chat. `null` keeps Auto and the local-first behavior. A pinned provider model uses the Intelligence model config even when a local model is running; a pinned local model must be the running local model or the run records a clear error. Selecting a model in the Reflection panel also updates the Intelligence chat model.
 
-API: `GET/PATCH /api/ai/rsi/autonomy`, `GET /api/ai/rsi/runs`, `POST /api/ai/rsi/run`, `POST /api/ai/rsi/runs/:id/rollback`, `GET/POST /api/ai/rsi/capability-gaps`. UI lives with Reflection in the agent drawer.
+API: kernel `RsiAutonomy` (get/update, `run_cycle`), `RsiRun` (list/get, `rollback`), and `RsiCapabilityGap` (list/get/create). Legacy GET routes remain for compatibility; mutation routes are kernel actions. UI lives with Reflection in the agent drawer.

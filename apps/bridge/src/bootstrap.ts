@@ -91,6 +91,7 @@ import {
   createFinancialServices,
 } from "./routes/financial.js";
 import { LlmManager } from "./services/llm-manager.js";
+import { setRsiRuntime } from "./services/rsi-runtime.js";
 import { EmbeddingManager } from "./services/embeddings/embedding-manager.js";
 import { AiQueueWorker } from "./services/ai-queue-worker.js";
 import { AiScheduler, registerAiScheduler } from "./services/ai-scheduler.js";
@@ -321,6 +322,7 @@ void initTimeseriesStore().then(async () => {
 });
 
 const llmManager = new LlmManager(db);
+setRsiRuntime({ llm: llmManager, bus });
 
 // Embedding engine: a single CPU-pinned llama-server (embedder) powering
 // semantic (RAG) memory retrieval. Feature-flagged and fully optional ? when

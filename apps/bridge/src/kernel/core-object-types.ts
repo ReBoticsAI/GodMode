@@ -48,6 +48,7 @@ import { MARKETPLACE_SPECS } from "./domains/marketplace.js";
 import { PLATFORM_SPECS } from "./domains/platform.js";
 import { PRODUCTIVITY_SPECS } from "./domains/productivity.js";
 import { RUNTIME_SPECS } from "./domains/runtime.js";
+import { RSI_SPECS } from "./domains/rsi.js";
 import {
   buildFields,
   READ_PERMISSIONS,
@@ -55,6 +56,7 @@ import {
   type BuiltinSpec,
 } from "./domains/shared.js";
 import { runtimeAdapters } from "./adapters/runtime.js";
+import { rsiAdapters } from "./adapters/rsi.js";
 import { structureNodeAdapter } from "./adapters/structure-node.js";
 import { listObjectTypes, registerObjectType } from "./registry.js";
 
@@ -69,6 +71,7 @@ const DOMAIN_SPECS: BuiltinSpec[] = [
   ...FINANCE_SPECS,
   ...CONNECTIVITY_SUPPORT_SPECS,
   ...RUNTIME_SPECS,
+  ...RSI_SPECS,
 ];
 
 export const CORE_OBJECT_TYPE_NAMES = [
@@ -154,6 +157,9 @@ export const CORE_OBJECT_TYPE_NAMES = [
   "ResearchRun",
   "InferenceRuntime",
   "IntegrationRuntime",
+  "RsiAutonomy",
+  "RsiRun",
+  "RsiCapabilityGap",
 ] as const;
 
 const SPECS_BY_NAME = new Map(DOMAIN_SPECS.map((spec) => [spec.name, spec]));
@@ -202,6 +208,7 @@ const SERVICE_ADAPTERS = new Map(
     ...platformConfigAdapters,
     ...platformActionAdapters,
     ...runtimeAdapters,
+    ...rsiAdapters,
     ...chatUnlockAdapters,
   ].map((adapter) => [adapter.id, adapter])
 );
