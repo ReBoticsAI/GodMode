@@ -1,0 +1,628 @@
+import { randomUUID } from "node:crypto";
+import type { AppDatabase } from "../db.js";
+import {
+  approveReflectionProposal,
+  listReflectionProposals,
+  type ReflectionProposal,
+} from "./reflection-proposals.js";
+import {
+  runReflection,
+  type ReflectionRunDeps,
+  type ReflectionRunResult,
+} from "./reflection-runner.js";
+import { indexMemory } from "./embeddings/memory-embeddings.js";
+import type { EmbeddingClient } from "./embeddings/embedding-client.js";
+import { githubAppConfigured } from "./github-app.js";
+import { createCoreGithubIssue } from "./github-app-issues.js";
+
+export type RsiAutonomyMode = "off" | "propose" | "auto";
+export type RsiApplyKind = "memory" | "rule" | "skill";
+
+export interface RsiAutonomyConfig {
+  mode: RsiAutonomyMode;
+  killSwitch: boolean;
+  maxRunsPerDay: number;
+  maxApplyPerRun: number;
+  allowKinds: RsiApplyKind[];
+  benchSuiteId: string | null;
+  fileCapabilityIssues: boolean;
+  lastRunAt: string | null;
+}
+
+export interface RsiRunRow {
+  id: string;
+  mode: string;
+  trigger: string;
+  status: string;
+  started_at: string;
+  finished_at: string | null;
+  proposal_count: number;
+  applied_count: number;
+  summary_json: string;
+  error: string | null;
+  rolled_back_at: string | null;
+}
+
+export interface RsiAppliedChange {
+  type: "memory_activation" | "proposal_memory";
+  memoryId: string;
+  proposalId?: string;
+  before: {
+    status?: string;
+    enabled?: number;
+    text?: string;
+    category?: string | null;
+  };
+}
+
+export interface RsiRunDeps {
+  db: AppDatabase;
+  llm?: ReflectionRunDeps["llm"];
+  tenantId?: string | null;
+  bus?: ReflectionRunDeps["bus"];
+  embedder?: EmbeddingClient | null;
+  agentId?: string;
+  /** Test seam. Defaults to runReflection. */
+  reflectionRunner?: typeof runReflection;
+}
+
+const CONFIG_KEY = "rsi.autonomy";
+const DEFAULT_CONFIG: RsiAutonomyConfig = {
+  mode: "off",
+  killSwitch: false,
+  maxRunsPerDay: 3,
+  maxApplyPerRun: 3,
+  allowKinds: ["memory"],
+  benchSuiteId: null,
+  fileCapabilityIssues: false,
+  lastRunAt: null,
+};
+
+function nowSql(db: AppDatabase): string {
+  return (db.prepare(`SELECT datetime('now') AS t`).get() as { t: string }).t;
+}
+
+export function ensureRsiSchema(db: AppDatabase): void {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS ai_rsi_runs (
+      id TEXT PRIMARY KEY,
+      mode TEXT NOT NULL,
+      trigger TEXT NOT NULL,
+      status TEXT NOT NULL,
+      started_at TEXT NOT NULL DEFAULT (datetime('now')),
+      finished_at TEXT,
+      proposal_count INTEGER NOT NULL DEFAULT 0,
+      applied_count INTEGER NOT NULL DEFAULT 0,
+      summary_json TEXT NOT NULL DEFAULT '{}',
+      error TEXT,
+      rolled_back_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS ai_rsi_runs_started_idx
+      ON ai_rsi_runs(started_at DESC);
+    CREATE TABLE IF NOT EXISTS ai_rsi_capability_gaps (
+      id TEXT PRIMARY KEY,
+      feature TEXT NOT NULL,
+      action TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'draft',
+      issue_number INTEGER,
+      issue_url TEXT,
+      error TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS ai_rsi_capability_gaps_created_idx
+      ON ai_rsi_capability_gaps(created_at DESC);
+  `);
+}
+
+function mergeConfig(raw: Partial<RsiAutonomyConfig> | null): RsiAutonomyConfig {
+  const base = DEFAULT_CONFIG;
+  if (!raw) return { ...base, allowKinds: [...base.allowKinds] };
+  const mode: RsiAutonomyMode =
+    raw.mode === "auto" ? "auto" : raw.mode === "propose" ? "propose" : "off";
+  const allowKinds = Array.isArray(raw.allowKinds)
+    ? raw.allowKinds.filter(
+        (kind): kind is RsiApplyKind =>
+          kind === "memory" || kind === "rule" || kind === "skill"
+      )
+    : [...base.allowKinds];
+  return {
+    mode,
+    killSwitch: raw.killSwitch === true,
+    maxRunsPerDay: clampInt(raw.maxRunsPerDay, 1, 24, base.maxRunsPerDay),
+    maxApplyPerRun: clampInt(raw.maxApplyPerRun, 0, 20, base.maxApplyPerRun),
+    allowKinds: allowKinds.length ? allowKinds : ["memory"],
+    benchSuiteId:
+      typeof raw.benchSuiteId === "string" && raw.benchSuiteId.trim()
+        ? raw.benchSuiteId.trim()
+        : null,
+    fileCapabilityIssues: raw.fileCapabilityIssues === true,
+    lastRunAt: typeof raw.lastRunAt === "string" ? raw.lastRunAt : null,
+  };
+}
+
+function clampInt(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return fallback;
+  return Math.min(max, Math.max(min, Math.floor(num)));
+}
+
+export function getRsiAutonomy(db: AppDatabase): RsiAutonomyConfig {
+  ensureRsiSchema(db);
+  const row = db
+    .prepare(`SELECT value FROM ai_settings WHERE key = ?`)
+    .get(CONFIG_KEY) as { value: string } | undefined;
+  if (!row) return mergeConfig(null);
+  try {
+    return mergeConfig(JSON.parse(row.value) as Partial<RsiAutonomyConfig>);
+  } catch {
+    return mergeConfig(null);
+  }
+}
+
+export function patchRsiAutonomy(
+  db: AppDatabase,
+  patch: Partial<RsiAutonomyConfig>
+): RsiAutonomyConfig {
+  const current = getRsiAutonomy(db);
+  const next = mergeConfig({ ...current, ...patch });
+  db.prepare(
+    `INSERT INTO ai_settings (key, value) VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+  ).run(CONFIG_KEY, JSON.stringify(next));
+  return next;
+}
+
+export function listRsiRuns(db: AppDatabase, limit = 20): RsiRunRow[] {
+  ensureRsiSchema(db);
+  return db
+    .prepare(
+      `SELECT * FROM ai_rsi_runs ORDER BY started_at DESC LIMIT ?`
+    )
+    .all(clampInt(limit, 1, 100, 20)) as RsiRunRow[];
+}
+
+export function getRsiRun(db: AppDatabase, id: string): RsiRunRow | null {
+  ensureRsiSchema(db);
+  return (
+    (db.prepare(`SELECT * FROM ai_rsi_runs WHERE id = ?`).get(id) as
+      | RsiRunRow
+      | undefined) ?? null
+  );
+}
+
+function runsInLastDay(db: AppDatabase): number {
+  return (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM ai_rsi_runs
+          WHERE started_at >= datetime('now', '-1 day')
+            AND status IN ('ok', 'partial', 'error')`
+      )
+      .get() as { n: number }
+  ).n;
+}
+
+function skipRun(
+  db: AppDatabase,
+  mode: RsiAutonomyMode,
+  trigger: string,
+  reason: string
+): { run: RsiRunRow; status: "skipped"; reason: string } {
+  const id = randomUUID();
+  const startedAt = nowSql(db);
+  db.prepare(
+    `INSERT INTO ai_rsi_runs
+       (id, mode, trigger, status, started_at, finished_at, summary_json)
+     VALUES (?, ?, ?, 'skipped', ?, ?, ?)`
+  ).run(id, mode, trigger, startedAt, startedAt, JSON.stringify({ reason }));
+  return { run: getRsiRun(db, id)!, status: "skipped", reason };
+}
+
+function beforePendingProposalIds(
+  db: AppDatabase,
+  agentId: string
+): Set<string> {
+  return new Set(
+    listReflectionProposals(db, agentId, "pending").map((row) => row.id)
+  );
+}
+
+function beforePendingMemoryIds(db: AppDatabase, agentId: string): Set<string> {
+  const rows = db
+    .prepare(
+      `SELECT id FROM ai_memories WHERE agent_id = ? AND status = 'pending'`
+    )
+    .all(agentId) as Array<{ id: string }>;
+  return new Set(rows.map((row) => row.id));
+}
+
+function applyMemoryActivations(
+  db: AppDatabase,
+  agentId: string,
+  beforeIds: Set<string>,
+  limit: number,
+  embedder?: EmbeddingClient | null
+): RsiAppliedChange[] {
+  const rows = db
+    .prepare(
+      `SELECT id, text, status, enabled FROM ai_memories
+        WHERE agent_id = ? AND status = 'pending' ORDER BY created_at ASC`
+    )
+    .all(agentId) as Array<{
+    id: string;
+    text: string;
+    status: string;
+    enabled: number;
+  }>;
+  const applied: RsiAppliedChange[] = [];
+  for (const row of rows) {
+    if (applied.length >= limit) break;
+    if (beforeIds.has(row.id)) continue;
+    db.prepare(
+      `UPDATE ai_memories SET status = 'active', enabled = 1, updated_at = datetime('now')
+        WHERE id = ? AND agent_id = ?`
+    ).run(row.id, agentId);
+    indexMemory(db, embedder, row.id, row.text);
+    applied.push({
+      type: "memory_activation",
+      memoryId: row.id,
+      before: { status: row.status, enabled: row.enabled },
+    });
+  }
+  return applied;
+}
+
+function memorySnapshot(
+  db: AppDatabase,
+  id: string,
+  agentId: string
+): RsiAppliedChange["before"] | null {
+  const row = db
+    .prepare(
+      `SELECT text, category, enabled, status FROM ai_memories
+        WHERE id = ? AND agent_id = ?`
+    )
+    .get(id, agentId) as
+    | { text: string; category: string | null; enabled: number; status: string }
+    | undefined;
+  if (!row) return null;
+  return {
+    text: row.text,
+    category: row.category,
+    enabled: row.enabled,
+    status: row.status,
+  };
+}
+
+function applyProposals(
+  db: AppDatabase,
+  agentId: string,
+  candidates: ReflectionProposal[],
+  allowKinds: RsiApplyKind[],
+  limit: number
+): RsiAppliedChange[] {
+  const applied: RsiAppliedChange[] = [];
+  for (const proposal of candidates) {
+    if (applied.length >= limit) break;
+    if (proposal.kind !== "memory") continue;
+    if (!allowKinds.includes("memory")) continue;
+    if (proposal.action !== "update" || !proposal.target_id) continue;
+    const before = memorySnapshot(db, proposal.target_id, agentId);
+    if (!before) continue;
+    if (!approveReflectionProposal(db, proposal.id)) continue;
+    applied.push({
+      type: "proposal_memory",
+      memoryId: proposal.target_id,
+      proposalId: proposal.id,
+      before,
+    });
+  }
+  return applied;
+}
+
+export async function runRsiCycle(
+  deps: RsiRunDeps,
+  trigger = "manual"
+): Promise<{
+  status: "skipped" | "ok" | "partial" | "error";
+  run: RsiRunRow;
+  reflection?: ReflectionRunResult;
+  applied: RsiAppliedChange[];
+  reason?: string;
+}> {
+  const { db } = deps;
+  ensureRsiSchema(db);
+  const config = getRsiAutonomy(db);
+  const agentId = deps.agentId?.trim() || "intelligence";
+  if (config.mode === "off") {
+    return { ...skipRun(db, config.mode, trigger, "RSI autonomy is off"), applied: [] };
+  }
+  if (config.killSwitch) {
+    return {
+      ...skipRun(db, config.mode, trigger, "RSI kill switch is on"),
+      applied: [],
+    };
+  }
+  if (runsInLastDay(db) >= config.maxRunsPerDay) {
+    return {
+      ...skipRun(db, config.mode, trigger, "RSI daily run budget reached"),
+      applied: [],
+    };
+  }
+  if (!deps.reflectionRunner && !deps.llm) {
+    return {
+      ...skipRun(db, config.mode, trigger, "LLM manager is unavailable"),
+      applied: [],
+    };
+  }
+
+  const id = randomUUID();
+  const startedAt = nowSql(db);
+  db.prepare(
+    `INSERT INTO ai_rsi_runs (id, mode, trigger, status, started_at)
+     VALUES (?, ?, ?, 'running', ?)`
+  ).run(id, config.mode, trigger, startedAt);
+
+  const beforeProposals = beforePendingProposalIds(db, agentId);
+  const beforeMemories = beforePendingMemoryIds(db, agentId);
+  let benchResult: unknown = null;
+  if (config.benchSuiteId) {
+    try {
+      const { runBenchSuite } = await import(
+        "./inference-router/bench-runner.js"
+      );
+      benchResult = await runBenchSuite({
+        suiteId: config.benchSuiteId as never,
+      });
+    } catch (err) {
+      benchResult = { error: err instanceof Error ? err.message : String(err) };
+    }
+  }
+
+  const runner = deps.reflectionRunner ?? runReflection;
+  let reflection: ReflectionRunResult;
+  try {
+    reflection = await runner(
+      {
+        db,
+        llm: deps.llm!,
+        tenantId: deps.tenantId,
+        bus: deps.bus,
+        embedder: deps.embedder ?? null,
+        mode: "approval",
+        force: true,
+      },
+      agentId,
+      "manual"
+    );
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    db.prepare(
+      `UPDATE ai_rsi_runs SET status = 'error', finished_at = datetime('now'), error = ? WHERE id = ?`
+    ).run(message, id);
+    return {
+      status: "error",
+      run: getRsiRun(db, id)!,
+      applied: [],
+      reason: message,
+    };
+  }
+
+  if (!reflection.ok) {
+    db.prepare(
+      `UPDATE ai_rsi_runs SET status = 'error', finished_at = datetime('now'), error = ? WHERE id = ?`
+    ).run(reflection.error ?? "Reflection failed", id);
+    return {
+      status: "error",
+      run: getRsiRun(db, id)!,
+      reflection,
+      applied: [],
+      reason: reflection.error,
+    };
+  }
+
+  const newProposals = listReflectionProposals(db, agentId, "pending").filter(
+    (proposal) => !beforeProposals.has(proposal.id)
+  );
+  let applied: RsiAppliedChange[] = [];
+  if (config.mode === "auto") {
+    applied = applyProposals(
+      db,
+      agentId,
+      newProposals,
+      config.allowKinds,
+      config.maxApplyPerRun
+    );
+    if (config.allowKinds.includes("memory")) {
+      const remaining = Math.max(0, config.maxApplyPerRun - applied.length);
+      applied = applied.concat(
+        applyMemoryActivations(
+          db,
+          agentId,
+          beforeMemories,
+          remaining,
+          deps.embedder ?? null
+        )
+      );
+    }
+  }
+
+  const pendingMemories = (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM ai_memories WHERE agent_id = ? AND status = 'pending'`
+      )
+      .get(agentId) as { n: number }
+  ).n;
+
+  const status =
+    config.mode === "auto" && applied.length === 0 && newProposals.length > 0
+      ? "partial"
+      : "ok";
+  const summary = {
+    agentId,
+    mode: config.mode,
+    reflectionSummary: reflection.summary,
+    pendingProposals: newProposals.map((proposal) => ({
+      id: proposal.id,
+      kind: proposal.kind,
+      action: proposal.action,
+      targetId: proposal.target_id,
+    })),
+    pendingMemories,
+    applied,
+    bench: benchResult,
+  };
+  db.prepare(
+    `UPDATE ai_rsi_runs
+        SET status = ?, finished_at = datetime('now'),
+            proposal_count = ?, applied_count = ?, summary_json = ?
+      WHERE id = ?`
+  ).run(
+    status,
+    newProposals.length,
+    applied.length,
+    JSON.stringify(summary),
+    id
+  );
+  patchRsiAutonomy(db, { lastRunAt: startedAt });
+  return {
+    status,
+    run: getRsiRun(db, id)!,
+    reflection,
+    applied,
+  };
+}
+
+export function rollbackRsiRun(
+  db: AppDatabase,
+  runId: string
+): { ok: boolean; restored: number; errors: string[] } {
+  ensureRsiSchema(db);
+  const run = getRsiRun(db, runId);
+  if (!run) return { ok: false, restored: 0, errors: ["RSI run not found"] };
+  if (run.rolled_back_at) {
+    return { ok: false, restored: 0, errors: ["RSI run already rolled back"] };
+  }
+  let summary: { applied?: RsiAppliedChange[] } = {};
+  try {
+    summary = JSON.parse(run.summary_json || "{}") as {
+      applied?: RsiAppliedChange[];
+    };
+  } catch {
+    return { ok: false, restored: 0, errors: ["RSI run summary is invalid"] };
+  }
+  const applied = summary.applied ?? [];
+  const errors: string[] = [];
+  let restored = 0;
+  for (const change of [...applied].reverse()) {
+    if (change.type === "memory_activation") {
+      try {
+        db.prepare(
+          `UPDATE ai_memories SET status = ?, enabled = ?, updated_at = datetime('now')
+            WHERE id = ?`
+        ).run(
+          change.before.status ?? "pending",
+          change.before.enabled ?? 1,
+          change.memoryId
+        );
+        restored += 1;
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
+      continue;
+    }
+    if (change.type === "proposal_memory") {
+      try {
+        db.prepare(
+          `UPDATE ai_memories SET text = ?, category = ?, enabled = ?, status = ?,
+                  updated_at = datetime('now')
+            WHERE id = ?`
+        ).run(
+          change.before.text ?? "",
+          change.before.category ?? null,
+          change.before.enabled ?? 1,
+          change.before.status ?? "active",
+          change.memoryId
+        );
+        restored += 1;
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
+    }
+  }
+  db.prepare(
+    `UPDATE ai_rsi_runs SET status = 'rolled_back', rolled_back_at = datetime('now') WHERE id = ?`
+  ).run(runId);
+  return { ok: errors.length === 0, restored, errors };
+}
+
+export function listRsiCapabilityGaps(db: AppDatabase, limit = 50) {
+  ensureRsiSchema(db);
+  return db
+    .prepare(
+      `SELECT * FROM ai_rsi_capability_gaps ORDER BY created_at DESC LIMIT ?`
+    )
+    .all(clampInt(limit, 1, 200, 50));
+}
+
+export async function recordRsiCapabilityGap(
+  db: AppDatabase,
+  input: { feature: string; action: string; detail?: string }
+): Promise<{
+  id: string;
+  status: string;
+  issueNumber?: number;
+  issueUrl?: string;
+  error?: string;
+}> {
+  ensureRsiSchema(db);
+  const config = getRsiAutonomy(db);
+  const id = randomUUID();
+  db.prepare(
+    `INSERT INTO ai_rsi_capability_gaps (id, feature, action, detail, status)
+     VALUES (?, ?, ?, ?, 'draft')`
+  ).run(id, input.feature.trim(), input.action.trim(), input.detail ?? "");
+  if (!config.fileCapabilityIssues || !githubAppConfigured()) {
+    return { id, status: "draft" };
+  }
+  try {
+    const issue = await createCoreGithubIssue({
+      title: `[Agent capability] ${input.feature}: ${input.action}`,
+      body: [
+        "## Capability gap",
+        "",
+        `Feature: ${input.feature}`,
+        `Action: ${input.action}`,
+        "",
+        input.detail || "(no detail provided)",
+        "",
+        "Reported by the RSI capability loop.",
+      ].join("\n"),
+      labels: ["agent-reported"],
+    });
+    db.prepare(
+      `UPDATE ai_rsi_capability_gaps
+          SET status = 'filed', issue_number = ?, issue_url = ?
+        WHERE id = ?`
+    ).run(issue.number, issue.htmlUrl, id);
+    return {
+      id,
+      status: "filed",
+      issueNumber: issue.number,
+      issueUrl: issue.htmlUrl,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    db.prepare(
+      `UPDATE ai_rsi_capability_gaps SET status = 'error', error = ? WHERE id = ?`
+    ).run(message, id);
+    return { id, status: "error", error: message };
+  }
+}

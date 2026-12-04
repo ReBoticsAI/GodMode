@@ -2188,6 +2188,57 @@ export const approveReflectionProposal = (id: string) =>
 export const rejectReflectionProposal = (id: string) =>
   actionDto<{ ok: boolean }>("ReflectionProposal", "reject", {}, id, true);
 
+export type RsiAutonomyMode = "off" | "propose" | "auto";
+
+export interface RsiAutonomyConfig {
+  mode: RsiAutonomyMode;
+  killSwitch: boolean;
+  maxRunsPerDay: number;
+  maxApplyPerRun: number;
+  allowKinds: Array<"memory" | "rule" | "skill">;
+  benchSuiteId: string | null;
+  fileCapabilityIssues: boolean;
+  lastRunAt: string | null;
+}
+
+export interface RsiRun {
+  id: string;
+  mode: string;
+  trigger: string;
+  status: string;
+  started_at: string;
+  finished_at: string | null;
+  proposal_count: number;
+  applied_count: number;
+  summary_json: string;
+  error: string | null;
+  rolled_back_at: string | null;
+}
+
+export const fetchRsiAutonomy = () =>
+  api<{ autonomy: RsiAutonomyConfig }>("/ai/rsi/autonomy");
+
+export const patchRsiAutonomy = (patch: Partial<RsiAutonomyConfig>) =>
+  api<{ autonomy: RsiAutonomyConfig }>("/ai/rsi/autonomy", {
+    method: "PATCH",
+    body: JSON.stringify(patch),
+  });
+
+export const fetchRsiRuns = (limit = 10) =>
+  api<{ runs: RsiRun[] }>(`/ai/rsi/runs?limit=${limit}`);
+
+export const runRsiCycle = () =>
+  api<{ status: string; run: RsiRun; applied: unknown[]; reason?: string }>(
+    "/ai/rsi/run",
+    { method: "POST", body: "{}" }
+  );
+
+export const rollbackRsiRun = (id: string) =>
+  api<{ ok: boolean; restored: number; errors: string[] }>(
+    `/ai/rsi/runs/${id}/rollback`,
+    { method: "POST", body: "{}" }
+  );
+
 export type AiAssignmentRole = "viewer" | "editor" | "owner";
 export interface AiAgentAssignment {
   scope_type: "department" | "division" | "page";

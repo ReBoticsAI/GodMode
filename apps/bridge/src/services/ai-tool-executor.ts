@@ -289,6 +289,7 @@ import {
 } from "./notebook-service.js";
 import { getAiTrainingManager } from "./ai-training-manager.js";
 import { AiDatasetBuilder } from "./ai-dataset-builder.js";
+import { recordRsiCapabilityGap } from "./rsi-autonomy.js";
 import {
   getConversationForUser,
   listConversationsForUser,
@@ -4640,6 +4641,17 @@ export async function executeTool(
       if (args.id) return getPageById(String(args.id), wikiDb);
       if (args.slug) return getPageBySlug(String(args.slug), wikiScope(ctx));
       throw new Error("id or slug required");
+    }
+
+    case "report_capability_gap": {
+      const feature = String(args.feature ?? "").trim();
+      const action = String(args.action ?? "").trim();
+      if (!feature || !action) throw new Error("feature and action required");
+      return recordRsiCapabilityGap(ctx.db, {
+        feature,
+        action,
+        detail: typeof args.detail === "string" ? args.detail : undefined,
+      });
     }
 
     case "list_training_backends": {

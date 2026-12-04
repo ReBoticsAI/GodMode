@@ -128,6 +128,15 @@ import {
   rejectReflectionProposal,
 } from "../services/reflection-proposals.js";
 import {
+  getRsiAutonomy,
+  listRsiCapabilityGaps,
+  listRsiRuns,
+  patchRsiAutonomy,
+  recordRsiCapabilityGap,
+  rollbackRsiRun,
+  runRsiCycle,
+} from "../services/rsi-autonomy.js";
+import {
   listHarnessComponents,
   proposeHarnessEdit,
   readHarnessComponent,
@@ -1407,6 +1416,64 @@ export function createAiRouter(
       | "rejected"
       | "all";
     res.json({ proposals: listReflectionProposals(scope.db, req.params.id, status) });
+  });
+
+  /** Workspace RSI autonomy policy and audit. */
+  router.get("/rsi/autonomy", (req, res) => {
+    res.json({ autonomy: getRsiAutonomy(tdb(req)) });
+  });
+
+  router.patch("/rsi/autonomy", (req, res) => {
+    const body = req.body && typeof req.body === "object" ? req.body : {};
+    res.json({ autonomy: patchRsiAutonomy(tdb(req), body) });
+  });
+
+  router.get("/rsi/runs", (req, res) => {
+    res.json({ runs: listRsiRuns(tdb(req), Number(req.query.limit ?? 20)) });
+  });
+
+  router.post("/rsi/run", async (req, res) => {
+    const result = await runRsiCycle(
+      {
+        db: tdb(req),
+        llm,
+        tenantId: req.tenantId ?? null,
+        bus,
+        agentId:
+          typeof req.body?.agentId === "string" && req.body.agentId.trim()
+            ? req.body.agentId.trim()
+            : "intelligence",
+      },
+      "manual"
+    );
+    res.json(result);
+  });
+
+  router.post("/rsi/runs/:id/rollback", (req, res) => {
+    res.json(rollbackRsiRun(tdb(req), req.params.id));
+  });
+
+  router.get("/rsi/capability-gaps", (req, res) => {
+    res.json({
+      gaps: listRsiCapabilityGaps(tdb(req), Number(req.query.limit ?? 50)),
+    });
+  });
+
+  router.post("/rsi/capability-gaps", async (req, res) => {
+    const feature = String(req.body?.feature ?? "").trim();
+    const action = String(req.body?.action ?? "").trim();
+    if (!feature || !action) {
+      res.status(400).json({ error: "feature and action required" });
+      return;
+    }
+    res.json({
+      gap: await recordRsiCapabilityGap(tdb(req), {
+        feature,
+        action,
+        detail:
+          typeof req.body?.detail === "string" ? req.body.detail : undefined,
+      }),
+    });
   });
 
   /** Harness2 editable components catalog (#863). */

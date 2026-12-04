@@ -2783,6 +2783,25 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     },
   },
   {
+    name: "report_capability_gap",
+    description:
+      "Record a missing GodMode capability (surface, action, or tool) for the RSI loop. Use when you cannot complete a user request because no tool or UI action exists.",
+    mode: "auto",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        feature: { type: "string", description: "Feature or surface name." },
+        action: {
+          type: "string",
+          description: "What the agent needed to do but could not.",
+        },
+        detail: { type: "string", description: "Reproduction or context." },
+      },
+      required: ["feature", "action"],
+    },
+  },
+  {
     name: "cancel_training",
     description:
       "Cancel the active training job. Requires confirmation. Returns cancelled=false when no job is running.",
