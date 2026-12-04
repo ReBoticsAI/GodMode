@@ -56,7 +56,9 @@ export interface RsiAppliedChange {
     | "memory_activation"
     | "proposal_memory"
     | "rule_activation"
-    | "skill_activation";
+    | "skill_activation"
+    | "proposal_rule"
+    | "proposal_skill";
   memoryId?: string;
   targetId?: string;
   proposalId?: string;
@@ -65,6 +67,14 @@ export interface RsiAppliedChange {
     enabled?: number;
     text?: string;
     category?: string | null;
+    description?: string;
+    body?: string;
+    name?: string;
+    alwaysApply?: number;
+    globsJson?: string | null;
+    departmentsJson?: string | null;
+    priority?: number;
+    toolsJson?: string | null;
   };
 }
 
@@ -394,6 +404,76 @@ function memorySnapshot(
   };
 }
 
+function ruleSnapshot(
+  db: AppDatabase,
+  id: string,
+  agentId: string
+): RsiAppliedChange["before"] | null {
+  const row = db
+    .prepare(
+      `SELECT description, body, always_apply, globs_json, departments_json,
+              priority, enabled, status
+         FROM ai_rules WHERE id = ? AND agent_id = ?`
+    )
+    .get(id, agentId) as
+    | {
+        description: string;
+        body: string;
+        always_apply: number;
+        globs_json: string | null;
+        departments_json: string | null;
+        priority: number;
+        enabled: number;
+        status: string;
+      }
+    | undefined;
+  if (!row) return null;
+  return {
+    description: row.description,
+    body: row.body,
+    alwaysApply: row.always_apply,
+    globsJson: row.globs_json,
+    departmentsJson: row.departments_json,
+    priority: row.priority,
+    enabled: row.enabled,
+    status: row.status,
+  };
+}
+
+function skillSnapshot(
+  db: AppDatabase,
+  id: string,
+  agentId: string
+): RsiAppliedChange["before"] | null {
+  const row = db
+    .prepare(
+      `SELECT name, description, body, tools_json, departments_json,
+              enabled, status
+         FROM ai_skills WHERE id = ? AND agent_id = ?`
+    )
+    .get(id, agentId) as
+    | {
+        name: string;
+        description: string | null;
+        body: string;
+        tools_json: string | null;
+        departments_json: string | null;
+        enabled: number;
+        status: string;
+      }
+    | undefined;
+  if (!row) return null;
+  return {
+    name: row.name,
+    description: row.description ?? "",
+    body: row.body,
+    toolsJson: row.tools_json,
+    departmentsJson: row.departments_json,
+    enabled: row.enabled,
+    status: row.status,
+  };
+}
+
 function applyProposals(
   db: AppDatabase,
   agentId: string,
@@ -404,18 +484,45 @@ function applyProposals(
   const applied: RsiAppliedChange[] = [];
   for (const proposal of candidates) {
     if (applied.length >= limit) break;
-    if (proposal.kind !== "memory") continue;
-    if (!allowKinds.includes("memory")) continue;
     if (proposal.action !== "update" || !proposal.target_id) continue;
-    const before = memorySnapshot(db, proposal.target_id, agentId);
-    if (!before) continue;
-    if (!approveReflectionProposal(db, proposal.id)) continue;
-    applied.push({
-      type: "proposal_memory",
-      memoryId: proposal.target_id,
-      proposalId: proposal.id,
-      before,
-    });
+
+    if (proposal.kind === "memory" && allowKinds.includes("memory")) {
+      const before = memorySnapshot(db, proposal.target_id, agentId);
+      if (!before) continue;
+      if (!approveReflectionProposal(db, proposal.id)) continue;
+      applied.push({
+        type: "proposal_memory",
+        memoryId: proposal.target_id,
+        proposalId: proposal.id,
+        before,
+      });
+      continue;
+    }
+
+    if (proposal.kind === "rule" && allowKinds.includes("rule")) {
+      const before = ruleSnapshot(db, proposal.target_id, agentId);
+      if (!before) continue;
+      if (!approveReflectionProposal(db, proposal.id)) continue;
+      applied.push({
+        type: "proposal_rule",
+        targetId: proposal.target_id,
+        proposalId: proposal.id,
+        before,
+      });
+      continue;
+    }
+
+    if (proposal.kind === "skill" && allowKinds.includes("skill")) {
+      const before = skillSnapshot(db, proposal.target_id, agentId);
+      if (!before) continue;
+      if (!approveReflectionProposal(db, proposal.id)) continue;
+      applied.push({
+        type: "proposal_skill",
+        targetId: proposal.target_id,
+        proposalId: proposal.id,
+        before,
+      });
+    }
   }
   return applied;
 }
@@ -726,6 +833,49 @@ export function rollbackRsiRun(
         db.prepare(
           `UPDATE ${table} SET status = ?, updated_at = datetime('now') WHERE id = ?`
         ).run(change.before.status ?? "pending", targetId);
+        restored += 1;
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
+      continue;
+    }
+    if (change.type === "proposal_rule" || change.type === "proposal_skill") {
+      const table = change.type === "proposal_rule" ? "ai_rules" : "ai_skills";
+      try {
+        if (change.type === "proposal_rule") {
+          db.prepare(
+            `UPDATE ai_rules SET description = ?, body = ?, always_apply = ?,
+                    globs_json = ?, departments_json = ?, priority = ?,
+                    enabled = ?, status = ?, updated_at = datetime('now')
+              WHERE id = ?`
+          ).run(
+            change.before.description ?? "",
+            change.before.body ?? "",
+            change.before.alwaysApply ?? 0,
+            change.before.globsJson ?? null,
+            change.before.departmentsJson ?? null,
+            change.before.priority ?? 50,
+            change.before.enabled ?? 1,
+            change.before.status ?? "active",
+            targetId
+          );
+        } else {
+          db.prepare(
+            `UPDATE ai_skills SET name = ?, description = ?, body = ?,
+                    tools_json = ?, departments_json = ?, enabled = ?,
+                    status = ?, updated_at = datetime('now')
+              WHERE id = ?`
+          ).run(
+            change.before.name ?? targetId,
+            change.before.description ?? "",
+            change.before.body ?? "",
+            change.before.toolsJson ?? null,
+            change.before.departmentsJson ?? null,
+            change.before.enabled ?? 1,
+            change.before.status ?? "active",
+            targetId
+          );
+        }
         restored += 1;
       } catch (err) {
         errors.push(err instanceof Error ? err.message : String(err));

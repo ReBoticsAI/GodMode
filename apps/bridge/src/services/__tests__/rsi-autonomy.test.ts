@@ -55,6 +55,20 @@ function seedPendingMemory(db: AppDatabase, id = "mem-pending") {
   ).run(id);
 }
 
+function seedRule(db: AppDatabase, id = "rule-1") {
+  db.prepare(
+    `INSERT INTO ai_rules (id, agent_id, description, body, priority, enabled, status)
+     VALUES (?, 'intelligence', 'Old rule', 'Old rule body', 10, 1, 'active')`
+  ).run(id);
+}
+
+function seedSkill(db: AppDatabase, id = "skill-1") {
+  db.prepare(
+    `INSERT INTO ai_skills (id, agent_id, name, description, body, enabled, status)
+     VALUES (?, 'intelligence', 'Old skill', 'Old description', 'Old skill body', 1, 'active')`
+  ).run(id);
+}
+
 describe("RSI autonomy", () => {
   it("defaults to off and persists policy changes", () => {
     const db = makeDb();
@@ -168,6 +182,81 @@ describe("RSI autonomy", () => {
       .prepare(`SELECT text FROM ai_memories WHERE id = 'mem-1'`)
       .get() as { text: string };
     expect(restored.text).toBe("old");
+  });
+
+  it("auto mode applies rule and skill updates and restores the previous content", async () => {
+    const db = makeDb();
+    seedRule(db);
+    seedSkill(db);
+    patchRsiAutonomy(db, {
+      mode: "auto",
+      allowKinds: ["rule", "skill"],
+      maxApplyPerRun: 5,
+    });
+    const result = await runRsiCycle({
+      db,
+      reflectionRunner: async (deps) => {
+        createReflectionProposal(deps.db, {
+          agentId: "intelligence",
+          kind: "rule",
+          targetId: "rule-1",
+          action: "update",
+          payload: { description: "New rule", body: "New rule body", priority: 90 },
+        });
+        createReflectionProposal(deps.db, {
+          agentId: "intelligence",
+          kind: "skill",
+          targetId: "skill-1",
+          action: "update",
+          payload: {
+            name: "New skill",
+            description: "New description",
+            body: "New skill body",
+          },
+        });
+        return { ok: true, agentId: "intelligence", trigger: "manual", summary: "updated" };
+      },
+    });
+    expect(result.applied).toHaveLength(2);
+    expect(result.applied.map((change) => change.type).sort()).toEqual([
+      "proposal_rule",
+      "proposal_skill",
+    ]);
+    const rule = db
+      .prepare(`SELECT description, body, priority FROM ai_rules WHERE id = 'rule-1'`)
+      .get() as { description: string; body: string; priority: number };
+    expect(rule).toEqual({
+      description: "New rule",
+      body: "New rule body",
+      priority: 90,
+    });
+    const skill = db
+      .prepare(`SELECT name, description, body FROM ai_skills WHERE id = 'skill-1'`)
+      .get() as { name: string; description: string; body: string };
+    expect(skill).toEqual({
+      name: "New skill",
+      description: "New description",
+      body: "New skill body",
+    });
+
+    const rolled = rollbackRsiRun(db, result.run.id);
+    expect(rolled.restored).toBe(2);
+    const ruleAfter = db
+      .prepare(`SELECT description, body, priority FROM ai_rules WHERE id = 'rule-1'`)
+      .get() as { description: string; body: string; priority: number };
+    expect(ruleAfter).toEqual({
+      description: "Old rule",
+      body: "Old rule body",
+      priority: 10,
+    });
+    const skillAfter = db
+      .prepare(`SELECT name, description, body FROM ai_skills WHERE id = 'skill-1'`)
+      .get() as { name: string; description: string; body: string };
+    expect(skillAfter).toEqual({
+      name: "Old skill",
+      description: "Old description",
+      body: "Old skill body",
+    });
   });
 
   it("auto mode activates new pending rules and skills and rolls them back", async () => {
