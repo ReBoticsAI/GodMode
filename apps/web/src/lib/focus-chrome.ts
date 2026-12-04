@@ -147,6 +147,7 @@ export function isAgentScopedLeftTab(tab: LeftRailTab): boolean {
 export function fallbackAgentLabel(agentId: string): string {
   if (agentId === "intelligence") return "Intelligence";
   if (agentId === "digital-you") return "Digital You";
+  if (agentId.startsWith("user-")) return "Your persona";
   if (agentId.startsWith("channel-")) {
     return `#${agentId.slice("channel-".length)}`;
   }

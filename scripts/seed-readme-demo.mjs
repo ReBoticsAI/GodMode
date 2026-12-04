@@ -391,16 +391,42 @@ async function seedPersonaKnowledge() {
   try {
     if (await recordExists("Artifact", "name", "Launch checklist", agentId)) {
       console.log("  persona artifact (exists): Launch checklist");
-      return;
+    } else {
+      await request("POST", `/api/records/Artifact?agentId=${encodeURIComponent(agentId)}`, {
+        name: "Launch checklist",
+        kind: "note",
+        content: "Dashboard, tasks, calendar, wiki, notebooks, and agents verified.",
+      });
+      console.log("  persona artifact: Launch checklist");
     }
-    await request("POST", `/api/records/Artifact?agentId=${encodeURIComponent(agentId)}`, {
-      name: "Launch checklist",
-      kind: "note",
-      content: "Dashboard, tasks, calendar, wiki, notebooks, and agents verified.",
-    });
-    console.log("  persona artifact: Launch checklist");
   } catch (err) {
     console.log("  persona artifact (skipped):", err.message);
+  }
+
+  try {
+    if (await recordExists("Workflow", "name", "Weekly review", agentId)) {
+      console.log("  persona workflow (exists): Weekly review");
+      return;
+    }
+    await request("POST", `/api/records/Workflow?agentId=${encodeURIComponent(agentId)}`, {
+      name: "Weekly review",
+      enabled: true,
+      config_json: {
+        nodes: [
+          { id: "start", type: "trigger", label: "Friday 4pm" },
+          { id: "collect", type: "skill", label: "Weekly review" },
+          { id: "write", type: "tool", label: "Write wiki note" },
+        ],
+        edges: [
+          { source: "start", target: "collect" },
+          { source: "collect", target: "write" },
+        ],
+        triggers: [{ kind: "schedule", cron: "0 16 * * 5" }],
+      },
+    });
+    console.log("  persona workflow: Weekly review");
+  } catch (err) {
+    console.log("  persona workflow (skipped):", err.message);
   }
 }
 
