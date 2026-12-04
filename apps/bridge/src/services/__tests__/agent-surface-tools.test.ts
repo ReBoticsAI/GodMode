@@ -86,9 +86,17 @@ describe("agent open_surface", () => {
     const registered = new Set(
       [...web.matchAll(/^\s+tab: "([^"]+)"/gm)].map((match) => match[1])
     );
-    // Dashboard, chat, and the Computer/Terminal Canvas stages are handled by
-    // dedicated events rather than GRAPH_FLOATING_SURFACES.
-    const dedicated = new Set(["dashboard", "chat", "computer", "terminal"]);
+    // Dashboard, chat, and the Canvas stages are handled by dedicated events
+    // rather than GRAPH_FLOATING_SURFACES.
+    const dedicated = new Set([
+      "dashboard",
+      "chat",
+      "computer",
+      "terminal",
+      "image",
+      "video",
+      "audio",
+    ]);
     for (const id of AGENT_OPEN_SURFACE_IDS) {
       if (dedicated.has(id)) continue;
       expect(registered.has(id), `${id} has no shell surface event`).toBe(true);

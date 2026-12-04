@@ -441,6 +441,20 @@ export function applyGuideUiAction(action: GuideUiAction): void {
     return;
   }
 
+  if (
+    action.tab === "image" ||
+    action.tab === "video" ||
+    action.tab === "audio"
+  ) {
+    window.dispatchEvent(
+      new CustomEvent("godmode:open-canvas", {
+        detail: { kind: action.tab },
+      })
+    );
+    if (action.label) toast.message(`Opened ${action.label}`);
+    return;
+  }
+
   const eventName = `godmode:open-${action.tab}` as const;
   const vaultSurface =
     action.tab === "platform-vault" ||

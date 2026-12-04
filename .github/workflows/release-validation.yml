@@ -42,6 +42,7 @@ jobs:
       - name: Enforce architecture and OSS boundaries
         run: |
           npm run audit:kernel:strict
+          npm run audit:agent-capability
           npm run audit:oss
           npm run test:audit
       - name: Install bubblewrap for Layer 3 terminal sandbox tests
