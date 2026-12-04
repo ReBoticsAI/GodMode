@@ -2199,6 +2199,7 @@ export interface RsiAutonomyConfig {
   /** Catalog model id for reflection. null keeps Auto. */
   modelId: string | null;
   benchSuiteId: string | null;
+  benchRegressionTolerance: number;
   fileCapabilityIssues: boolean;
   schedule: { enabled: boolean; cron: string; timezone: string };
   lastRunAt: string | null;
