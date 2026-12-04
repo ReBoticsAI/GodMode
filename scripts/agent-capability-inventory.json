@@ -213,19 +213,6 @@
   },
   "knownGaps": [
     {
-      "feature": "notebooks",
-      "missing": [
-        "create_notebook",
-        "update_notebook",
-        "delete_notebook",
-        "add_notebook_source",
-        "remove_notebook_source",
-        "notebook_chat"
-      ],
-      "issue": 927,
-      "note": "Binder CRUD and grants are protocol exceptions; only source read/search and note write tools exist."
-    },
-    {
       "feature": "training",
       "missing": ["start_training", "cancel_training", "training_status"],
       "issue": 926,

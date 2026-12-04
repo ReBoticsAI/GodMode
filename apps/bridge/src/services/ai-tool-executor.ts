@@ -272,11 +272,19 @@ import {
   type WikiScope,
 } from "./wiki-service.js";
 import {
+  addNotebookSource,
+  createNotebook,
   createNotebookNote,
+  deleteNotebook,
+  getNotebook,
   getNotebookWikiOverride,
+  listNotebooks,
+  listNotebookNotes,
   listNotebookSources,
   NotebookError,
+  removeNotebookSource,
   resolveGrantedSource,
+  updateNotebook,
   type NotebookSourceKind,
 } from "./notebook-service.js";
 import {
@@ -1553,6 +1561,24 @@ function hookScope(ctx: ToolExecContext): HookOwnerScope {
 function wikiScope(ctx: ToolExecContext): WikiScope {
   if (!ctx.tenantId) return { tenantIds: [] };
   return { tenantIds: [ctx.tenantId] };
+}
+
+/** Notebook id from the tool args, falling back to the active notebook session. */
+function notebookScope(
+  ctx: ToolExecContext,
+  args: Record<string, unknown>
+): { notebookId: string; tenantId: string; userId: string } {
+  if (!ctx.userId || !ctx.tenantId) {
+    throw new Error("Notebook tools require a signed-in user and workspace.");
+  }
+  const raw = typeof args.notebookId === "string" ? args.notebookId.trim() : "";
+  const notebookId = raw || ctx.notebookId || "";
+  if (!notebookId) {
+    throw new Error(
+      "notebookId is required when no notebook is active. Call list_notebooks first."
+    );
+  }
+  return { notebookId, tenantId: ctx.tenantId, userId: ctx.userId };
 }
 
 function isPlatformAdmin(userId?: string): boolean {
@@ -4591,25 +4617,127 @@ export async function executeTool(
       throw new Error("id or slug required");
     }
 
-    case "list_notebook_sources": {
-      if (!ctx.notebookId || !ctx.userId || !ctx.tenantId) {
-        throw new Error("list_notebook_sources requires an active notebook session");
+    case "list_notebooks": {
+      if (!ctx.userId || !ctx.tenantId) {
+        throw new Error("Notebook tools require a signed-in user and workspace.");
       }
-      return listNotebookSources(ctx.db, ctx.notebookId, {
+      return listNotebooks(ctx.db, {
         tenantId: ctx.tenantId,
         userId: ctx.userId,
       });
     }
 
-    case "read_granted_source": {
-      if (!ctx.notebookId || !ctx.userId) {
-        throw new Error("read_granted_source requires an active notebook session");
+    case "get_notebook": {
+      const scope = notebookScope(ctx, args);
+      return {
+        notebook: getNotebook(ctx.db, scope.notebookId, scope),
+        sources: listNotebookSources(ctx.db, scope.notebookId, scope),
+        notes: listNotebookNotes(ctx.db, scope.notebookId, scope),
+      };
+    }
+
+    case "create_notebook": {
+      if (!ctx.userId || !ctx.tenantId) {
+        throw new Error("Notebook tools require a signed-in user and workspace.");
       }
+      return createNotebook(ctx.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        title: String(args.title ?? ""),
+      });
+    }
+
+    case "update_notebook": {
+      const scope = notebookScope(ctx, args);
+      return updateNotebook(ctx.db, scope.notebookId, {
+        ...scope,
+        title: String(args.title ?? ""),
+      });
+    }
+
+    case "delete_notebook": {
+      const scope = notebookScope(ctx, args);
+      deleteNotebook(ctx.db, scope.notebookId, scope);
+      return { ok: true, notebookId: scope.notebookId };
+    }
+
+    case "add_notebook_source": {
+      const scope = notebookScope(ctx, args);
+      const sourceKind = String(args.sourceKind ?? "") as NotebookSourceKind;
+      if (!["wiki_page", "vault_secret", "record", "plugin"].includes(sourceKind)) {
+        throw new Error("Invalid sourceKind");
+      }
+      const sourceId = String(args.sourceId ?? "").trim();
+      if (!sourceId) throw new Error("sourceId required");
       try {
-        return resolveGrantedSource(ctx.db, ctx.notebookId, {
+        return addNotebookSource(ctx.db, scope.notebookId, {
+          ...scope,
+          sourceKind,
+          sourceId,
+          label: typeof args.label === "string" ? args.label : null,
+          wikiScope: wikiScope(ctx),
+        });
+      } catch (err) {
+        if (err instanceof NotebookError) throw new Error(err.message);
+        throw err;
+      }
+    }
+
+    case "remove_notebook_source": {
+      const scope = notebookScope(ctx, args);
+      let sourceRowId =
+        typeof args.sourceRowId === "string" ? args.sourceRowId.trim() : "";
+      if (!sourceRowId) {
+        const sourceKind = String(args.sourceKind ?? "");
+        const sourceId = String(args.sourceId ?? "");
+        const match = listNotebookSources(ctx.db, scope.notebookId, scope).find(
+          (source) =>
+            source.source_kind === sourceKind && source.source_id === sourceId
+        );
+        if (!match) throw new Error("Notebook source not found");
+        sourceRowId = match.id;
+      }
+      removeNotebookSource(ctx.db, scope.notebookId, sourceRowId, scope);
+      return { ok: true, notebookId: scope.notebookId, sourceRowId };
+    }
+
+    case "notebook_chat": {
+      const scope = notebookScope(ctx, args);
+      const notebook = getNotebook(ctx.db, scope.notebookId, scope);
+      const sources = listNotebookSources(ctx.db, scope.notebookId, scope);
+      const notes = listNotebookNotes(ctx.db, scope.notebookId, scope);
+      const query = String(args.query ?? "").trim();
+      if (!query) throw new Error("query required");
+      const maxCharsRaw = Number(args.maxChars);
+      const maxChars =
+        Number.isFinite(maxCharsRaw) && maxCharsRaw > 0
+          ? Math.min(24_000, Math.floor(maxCharsRaw))
+          : undefined;
+      return {
+        notebook,
+        sources,
+        notes,
+        context: getNotebookWikiOverride(
+          ctx.db,
+          scope.notebookId,
+          query,
+          maxChars ? { maxChars } : undefined
+        ),
+      };
+    }
+
+    case "list_notebook_sources": {
+      const scope = notebookScope(ctx, args);
+      return listNotebookSources(ctx.db, scope.notebookId, scope);
+    }
+
+    case "read_granted_source": {
+      const scope = notebookScope(ctx, args);
+      try {
+        return resolveGrantedSource(ctx.db, scope.notebookId, {
           sourceKind: String(args.sourceKind ?? "") as NotebookSourceKind,
           sourceId: String(args.sourceId ?? ""),
-          userId: ctx.userId,
+          userId: scope.userId,
           wikiScope: wikiScope(ctx),
         });
       } catch (err) {
@@ -4619,27 +4747,20 @@ export async function executeTool(
     }
 
     case "search_notebook": {
-      if (!ctx.notebookId) {
-        throw new Error("search_notebook requires an active notebook session");
-      }
+      const scope = notebookScope(ctx, args);
       return {
         text: getNotebookWikiOverride(
           ctx.db,
-          ctx.notebookId,
+          scope.notebookId,
           String(args.q ?? "")
         ),
       };
     }
 
     case "cite_sources": {
-      if (!ctx.notebookId || !ctx.userId) {
-        throw new Error("cite_sources requires an active notebook session");
-      }
+      const scope = notebookScope(ctx, args);
       const raw = Array.isArray(args.citations) ? args.citations : [];
-      const sources = listNotebookSources(ctx.db, ctx.notebookId, {
-        tenantId: ctx.tenantId!,
-        userId: ctx.userId,
-      });
+      const sources = listNotebookSources(ctx.db, scope.notebookId, scope);
       const granted = new Set(
         sources.map((s) => `${s.source_kind}:${s.source_id}`)
       );
@@ -4667,13 +4788,11 @@ export async function executeTool(
     }
 
     case "write_notebook_note": {
-      if (!ctx.notebookId || !ctx.userId || !ctx.tenantId) {
-        throw new Error("write_notebook_note requires an active notebook session");
-      }
+      const scope = notebookScope(ctx, args);
       try {
-        return createNotebookNote(ctx.db, ctx.notebookId, {
-          tenantId: ctx.tenantId,
-          userId: ctx.userId,
+        return createNotebookNote(ctx.db, scope.notebookId, {
+          tenantId: scope.tenantId,
+          userId: scope.userId,
           title: String(args.title ?? ""),
           bodyMarkdown: args.bodyMarkdown
             ? String(args.bodyMarkdown)
