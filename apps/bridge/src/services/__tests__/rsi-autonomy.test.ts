@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { migrateTenantDb } from "../../db.js";
 import type { AppDatabase } from "../../db.js";
 import { createReflectionProposal } from "../reflection-proposals.js";
@@ -11,6 +11,29 @@ import {
   rollbackRsiRun,
   runRsiCycle,
 } from "../rsi-autonomy.js";
+
+vi.mock("../inference-router/bench-runner.js", () => ({
+  runBenchSuite: async () => ({
+    suiteId: "bench-router-trivial",
+    ranAt: "2026-12-04T01:00:00.000Z",
+    records: [
+      {
+        rosterId: "roster-1",
+        provider: "test",
+        model: "test-model",
+        score: 0.8,
+        ok: true,
+        error: null,
+      },
+    ],
+  }),
+}));
+
+vi.mock("../inference-router/bench-scores.js", () => ({
+  listBenchScores: () => [
+    { rosterId: "roster-1", suiteId: "bench-router-trivial", score: 0.4 },
+  ],
+}));
 
 function makeDb(): AppDatabase {
   const db = new Database(":memory:") as unknown as AppDatabase;
@@ -45,6 +68,14 @@ describe("RSI autonomy", () => {
     expect(next.mode).toBe("auto");
     expect(next.maxRunsPerDay).toBe(2);
     expect(getRsiAutonomy(db).maxApplyPerRun).toBe(1);
+    const scheduled = patchRsiAutonomy(db, {
+      schedule: { enabled: true, cron: "0 4 * * *", timezone: "UTC" },
+    });
+    expect(scheduled.schedule).toEqual({
+      enabled: true,
+      cron: "0 4 * * *",
+      timezone: "UTC",
+    });
   });
 
   it("skips when off, killed, or over budget", async () => {
@@ -137,6 +168,76 @@ describe("RSI autonomy", () => {
       .prepare(`SELECT text FROM ai_memories WHERE id = 'mem-1'`)
       .get() as { text: string };
     expect(restored.text).toBe("old");
+  });
+
+  it("auto mode activates new pending rules and skills and rolls them back", async () => {
+    const db = makeDb();
+    patchRsiAutonomy(db, {
+      mode: "auto",
+      allowKinds: ["rule", "skill"],
+      maxApplyPerRun: 5,
+    });
+    const result = await runRsiCycle({
+      db,
+      reflectionRunner: async (deps) => {
+        deps.db
+          .prepare(
+            `INSERT INTO ai_rules (id, agent_id, description, body, status)
+             VALUES ('rule-pending', 'intelligence', 'Rule', 'Body', 'pending')`
+          )
+          .run();
+        deps.db
+          .prepare(
+            `INSERT INTO ai_skills (id, agent_id, name, description, body, status)
+             VALUES ('skill-pending', 'intelligence', 'Skill', 'Desc', 'Body', 'pending')`
+          )
+          .run();
+        return { ok: true, agentId: "intelligence", trigger: "manual", summary: "staged" };
+      },
+    });
+    expect(result.applied).toHaveLength(2);
+    const rule = db
+      .prepare(`SELECT status FROM ai_rules WHERE id = 'rule-pending'`)
+      .get() as { status: string };
+    const skill = db
+      .prepare(`SELECT status FROM ai_skills WHERE id = 'skill-pending'`)
+      .get() as { status: string };
+    expect(rule.status).toBe("active");
+    expect(skill.status).toBe("active");
+
+    const rolled = rollbackRsiRun(db, result.run.id);
+    expect(rolled.restored).toBe(2);
+    const ruleAfter = db
+      .prepare(`SELECT status FROM ai_rules WHERE id = 'rule-pending'`)
+      .get() as { status: string };
+    const skillAfter = db
+      .prepare(`SELECT status FROM ai_skills WHERE id = 'skill-pending'`)
+      .get() as { status: string };
+    expect(ruleAfter.status).toBe("pending");
+    expect(skillAfter.status).toBe("pending");
+  });
+
+  it("records bench score delta in the run summary", async () => {
+    const db = makeDb();
+    patchRsiAutonomy(db, {
+      mode: "propose",
+      benchSuiteId: "bench-router-trivial",
+    });
+    const result = await runRsiCycle({
+      db,
+      reflectionRunner: async () => ({
+        ok: true,
+        agentId: "intelligence",
+        trigger: "manual",
+        summary: "bench",
+      }),
+    });
+    const summary = JSON.parse(result.run.summary_json) as {
+      bench?: { beforeAvg?: number; afterAvg?: number; delta?: number };
+    };
+    expect(summary.bench?.beforeAvg).toBeCloseTo(0.4);
+    expect(summary.bench?.afterAvg).toBeCloseTo(0.8);
+    expect(summary.bench?.delta).toBeCloseTo(0.4);
   });
 
   it("records capability gaps without filing when no GitHub App is configured", async () => {

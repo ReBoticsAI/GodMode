@@ -53,6 +53,16 @@ export function ReflectionPanel() {
     void patchRsiAutonomy(patch).then((r) => setRsi(r.autonomy));
   };
 
+  const toggleRsiKind = (kind: "memory" | "rule" | "skill", on: boolean) => {
+    if (!rsi) return;
+    const allowKinds = on
+      ? Array.from(new Set([...rsi.allowKinds, kind]))
+      : rsi.allowKinds.filter((value) => value !== kind);
+    const next = allowKinds.length ? allowKinds : (["memory"] as const);
+    setRsi({ ...rsi, allowKinds: [...next] });
+    saveRsi({ allowKinds: [...next] });
+  };
+
   const runRsi = () => {
     setRsiBusy(true);
     void runRsiCycle()
@@ -304,6 +314,86 @@ export function ReflectionPanel() {
                     })
                   }
                   onBlur={() => saveRsi({ maxApplyPerRun: rsi.maxApplyPerRun })}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-2 sm:grid-cols-2">
+              <div>
+                <Label className="text-[10px] text-muted-foreground">
+                  Bench suite id
+                </Label>
+                <Input
+                  className="h-8 font-mono text-xs"
+                  placeholder="bench-router-trivial"
+                  value={rsi.benchSuiteId ?? ""}
+                  onChange={(e) =>
+                    setRsi({
+                      ...rsi,
+                      benchSuiteId: e.target.value.trim() || null,
+                    })
+                  }
+                  onBlur={() => saveRsi({ benchSuiteId: rsi.benchSuiteId })}
+                />
+              </div>
+              <div>
+                <Label className="text-[10px] text-muted-foreground">
+                  Auto-apply kinds
+                </Label>
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {(["memory", "rule", "skill"] as const).map((kind) => (
+                    <label
+                      key={kind}
+                      className="flex items-center gap-1 text-[10px] capitalize text-muted-foreground"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={rsi.allowKinds.includes(kind)}
+                        onChange={(e) => toggleRsiKind(kind, e.target.checked)}
+                      />
+                      {kind}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-lg border p-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="rsi-schedule" className="text-xs">
+                  Scheduled run
+                </Label>
+                <Switch
+                  id="rsi-schedule"
+                  checked={rsi.schedule.enabled}
+                  onCheckedChange={(v) => {
+                    setRsi({ ...rsi, schedule: { ...rsi.schedule, enabled: v } });
+                    saveRsi({ schedule: { ...rsi.schedule, enabled: v } });
+                  }}
+                />
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <Input
+                  className="h-8 font-mono text-xs"
+                  value={rsi.schedule.cron}
+                  onChange={(e) =>
+                    setRsi({
+                      ...rsi,
+                      schedule: { ...rsi.schedule, cron: e.target.value },
+                    })
+                  }
+                  onBlur={() => saveRsi({ schedule: rsi.schedule })}
+                />
+                <Input
+                  className="h-8 text-xs"
+                  value={rsi.schedule.timezone}
+                  onChange={(e) =>
+                    setRsi({
+                      ...rsi,
+                      schedule: { ...rsi.schedule, timezone: e.target.value },
+                    })
+                  }
+                  onBlur={() => saveRsi({ schedule: rsi.schedule })}
                 />
               </div>
             </div>
