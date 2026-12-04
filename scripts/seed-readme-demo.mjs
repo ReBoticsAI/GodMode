@@ -31,6 +31,7 @@ if (!PASSWORD) {
 }
 
 let sessionCookie = "";
+let currentUserId = "";
 
 async function request(method, apiPath, body) {
   const res = await fetch(`${BRIDGE}${apiPath}`, {
@@ -63,9 +64,10 @@ async function request(method, apiPath, body) {
   return json;
 }
 
-async function recordExists(objectType, field, value) {
+async function recordExists(objectType, field, value, agentId) {
   try {
-    const page = await request("GET", `/api/records/${objectType}?limit=500`);
+    const suffix = agentId ? `&agentId=${encodeURIComponent(agentId)}` : "";
+    const page = await request("GET", `/api/records/${objectType}?limit=500${suffix}`);
     const rows = Array.isArray(page) ? page : page?.records ?? [];
     return rows.some(
       (row) => String(row?.data?.[field] ?? row?.[field] ?? "") === String(value)
@@ -77,16 +79,18 @@ async function recordExists(objectType, field, value) {
 
 async function ensureAuth() {
   try {
-    await request("POST", "/api/auth/login", { email: EMAIL, password: PASSWORD });
+    const session = await request("POST", "/api/auth/login", { email: EMAIL, password: PASSWORD });
+    currentUserId = session?.user?.id ?? "";
     console.log("Logged in as", EMAIL);
     return;
   } catch (loginErr) {
     try {
-      await request("POST", "/api/auth/signup", {
+      const session = await request("POST", "/api/auth/signup", {
         email: EMAIL,
         password: PASSWORD,
         name: NAME,
       });
+      currentUserId = session?.user?.id ?? "";
       console.log("Signed up as", EMAIL);
     } catch (signupErr) {
       if (String(signupErr.message).includes("409")) {
@@ -300,6 +304,106 @@ async function seedMemories() {
   }
 }
 
+async function seedPersonaKnowledge() {
+  if (!currentUserId) {
+    console.log("  persona (skipped): no user id");
+    return;
+  }
+  const agentId = `user-${currentUserId}`;
+  const memories = [
+    "Summaries should stay short and action-oriented.",
+    "Prefer calendar blocks in the afternoon for focused work.",
+    "Keep client updates factual, warm, and free of filler.",
+  ];
+  for (const text of memories) {
+    try {
+      if (await recordExists("Memory", "text", text, agentId)) {
+        console.log("  persona memory (exists):", text.slice(0, 34) + "…");
+        continue;
+      }
+      await request("POST", `/api/records/Memory?agentId=${encodeURIComponent(agentId)}`, {
+        text,
+        scope: "global",
+        status: "active",
+      });
+      console.log("  persona memory:", text.slice(0, 34) + "…");
+    } catch (err) {
+      console.log("  persona memory (skipped):", err.message);
+    }
+  }
+
+  const rules = [
+    {
+      description: "Concise weekly updates",
+      body: "Keep status updates to three bullets: shipped, next, blocked.",
+    },
+    {
+      description: "Confirm destructive changes",
+      body: "Ask before deleting records, pages, or calendar events.",
+    },
+  ];
+  for (const rule of rules) {
+    try {
+      if (await recordExists("Rule", "description", rule.description, agentId)) {
+        console.log("  persona rule (exists):", rule.description);
+        continue;
+      }
+      await request("POST", `/api/records/Rule?agentId=${encodeURIComponent(agentId)}`, {
+        ...rule,
+        status: "active",
+        enabled: true,
+      });
+      console.log("  persona rule:", rule.description);
+    } catch (err) {
+      console.log("  persona rule (skipped):", err.message);
+    }
+  }
+
+  const skills = [
+    {
+      name: "Weekly review",
+      description: "Compile open tasks and calendar events into a weekly note.",
+      body: "1. List open tasks.\n2. List next week's events.\n3. Write a short summary with blockers.",
+    },
+    {
+      name: "Inbox triage",
+      description: "Sort new messages into reply now, delegate, or archive.",
+      body: "1. Classify each message.\n2. Draft replies for reply-now items.\n3. Summarize the rest.",
+    },
+  ];
+  for (const skill of skills) {
+    try {
+      if (await recordExists("Skill", "name", skill.name, agentId)) {
+        console.log("  persona skill (exists):", skill.name);
+        continue;
+      }
+      await request("POST", `/api/records/Skill?agentId=${encodeURIComponent(agentId)}`, {
+        ...skill,
+        status: "active",
+        enabled: true,
+      });
+      console.log("  persona skill:", skill.name);
+    } catch (err) {
+      console.log("  persona skill (skipped):", err.message);
+    }
+  }
+
+  try {
+    if (await recordExists("Artifact", "name", "Launch checklist", agentId)) {
+      console.log("  persona artifact (exists): Launch checklist");
+      return;
+    }
+    await request("POST", `/api/records/Artifact?agentId=${encodeURIComponent(agentId)}`, {
+      name: "Launch checklist",
+      kind: "note",
+      content: "Dashboard, tasks, calendar, wiki, notebooks, and agents verified.",
+    });
+    console.log("  persona artifact: Launch checklist");
+  } catch (err) {
+    console.log("  persona artifact (skipped):", err.message);
+  }
+}
+
 async function main() {
   console.log("Seeding demo workspace via", BRIDGE);
   await ensureAuth();
@@ -317,6 +421,8 @@ async function main() {
   await seedSupport();
   console.log("Memories:");
   await seedMemories();
+  console.log("Persona knowledge:");
+  await seedPersonaKnowledge();
   console.log("Done. Log in at http://localhost:5173 as", EMAIL);
 }
 

@@ -35,8 +35,22 @@ node scripts/features/capture-screenshots.mjs
 
 Images are written to `artifacts/feature-shots/<name>.png` at 1600x1000. Nothing is copied into `docs/assets/features` automatically. Review a batch, then sync it with `scripts/features/sync-feature-screenshots.mjs`.
 
+## Manifest
+
+`scripts/features/feature-targets.mjs` maps each image name to a route and an optional recipe:
+
+- `ready`: text that only appears after real data loads.
+- `clickText`: click visible text in order.
+- `clickRole`: click an accessibility role, such as a Knowledge tab.
+- `closeDrawer`: close the right drawer to show the Directory tree and chat.
+- `drawerWidth`: 25, 50, or 75 percent.
+- `visitor`: clear cookies for public-visitor captures.
+- `preClickText`: click before navigation when a surface needs a prior selection.
+
+The demo seed also creates persona-scoped memories, rules, skills, and an artifact so Knowledge tabs show real content instead of empty states.
+
 ## Current limits
 
-- Some targets share a route and still need an interaction recipe (chat modes, model picker, slash commands, structure).
-- `READY_TEXT` waits for real data before capture; add entries as new batches are tuned.
-- Admin-only surfaces need an admin demo account or a promoted demo user.
+- Admin-only surfaces need the signed-in admin browser session. Sensitive values should be blocked before publishing.
+- Chat modes (Agent / Ask / Plan) are deferred while the Systems-1 Prompt Router owns mode selection.
+- A few shared-route images still need per-surface polish (Support, DMs, overview video poster).
