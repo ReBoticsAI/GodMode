@@ -12,7 +12,11 @@ import {
 } from "./reflection-runner.js";
 import { indexMemory } from "./embeddings/memory-embeddings.js";
 import type { EmbeddingClient } from "./embeddings/embedding-client.js";
-import { getTenantDb } from "../tenant-registry.js";
+import {
+  getTenantDb,
+  pinTenantDb,
+  unpinTenantDb,
+} from "../tenant-registry.js";
 import { githubAppConfigured } from "./github-app.js";
 import { createCoreGithubIssue } from "./github-app-issues.js";
 
@@ -574,6 +578,19 @@ function applyProposals(
   return applied;
 }
 
+/**
+ * Long RSI awaits (bench, reflection) can overlap background tenant scans.
+ * Under the tenant LRU cap those scans may evict this workspace DB, closing
+ * the handle a run still holds. Pin it across each await.
+ */
+function pinForRun(deps: RsiRunDeps): () => void {
+  const tenantId = deps.tenantId?.trim();
+  if (!tenantId) return () => {};
+  getTenantDb(tenantId);
+  pinTenantDb(tenantId);
+  return () => unpinTenantDb(tenantId);
+}
+
 export async function runRsiCycle(
   deps: RsiRunDeps,
   trigger = "manual"
@@ -624,6 +641,7 @@ export async function runRsiCycle(
   let benchResult: unknown = null;
   let benchBeforeAvg: number | null = null;
   if (config.benchSuiteId) {
+    const release = pinForRun(deps);
     try {
       const { runBenchSuite } = await import(
         "./inference-router/bench-runner.js"
@@ -641,11 +659,14 @@ export async function runRsiCycle(
       );
     } catch (err) {
       benchResult = { error: err instanceof Error ? err.message : String(err) };
+    } finally {
+      release();
     }
   }
 
   const runner = deps.reflectionRunner ?? runReflection;
   let reflection: ReflectionRunResult;
+  const releaseReflection = pinForRun(deps);
   try {
     const reflectionPromise = runner(
       {
@@ -688,6 +709,8 @@ export async function runRsiCycle(
       applied: [],
       reason: message,
     };
+  } finally {
+    releaseReflection();
   }
 
   // Reflection can take minutes on a cloud provider. The tenant registry may
@@ -760,6 +783,7 @@ export async function runRsiCycle(
   let benchRegressionDelta: number | null = null;
   let benchRegressionTriggered = false;
   if (applied.length > 0 && config.benchSuiteId && benchBeforeAvg != null) {
+    const release = pinForRun(deps);
     try {
       const { runBenchSuite } = await import(
         "./inference-router/bench-runner.js"
@@ -787,6 +811,8 @@ export async function runRsiCycle(
           : {}),
         postError: err instanceof Error ? err.message : String(err),
       };
+    } finally {
+      release();
     }
   }
 

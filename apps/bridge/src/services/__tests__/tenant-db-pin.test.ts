@@ -43,6 +43,24 @@ import {
   TENANT_DB_MAX_OPEN,
   unpinTenantDb,
 } from "../../tenant-registry.js";
+import { patchRsiAutonomy, runRsiCycle } from "../rsi-autonomy.js";
+
+vi.mock("../inference-router/bench-runner.js", () => ({
+  runBenchSuite: async () => ({
+    suiteId: "bench-router-trivial",
+    ranAt: "2026-12-04T01:00:00.000Z",
+    records: [
+      {
+        rosterId: "roster-1",
+        provider: "test",
+        model: "test-model",
+        score: 1,
+        ok: true,
+        error: null,
+      },
+    ],
+  }),
+}));
 
 function seedUser(userId: string): void {
   getCloudDb()
@@ -143,6 +161,48 @@ describe("tenant DB pin / live resolve (#738)", () => {
     },
     20_000
   );
+
+  it("pins the tenant DB across an RSI cycle", async () => {
+    const owner = "rsi-owner";
+    seedUser(owner);
+    const tenantId = "tenant-rsi-pin";
+    tenantIds.push(tenantId);
+    seedTenant(tenantId, owner);
+    const db = getTenantDb(tenantId);
+    patchRsiAutonomy(db, {
+      mode: "auto",
+      allowKinds: ["memory"],
+      maxApplyPerRun: 1,
+      benchSuiteId: "bench-router-trivial",
+    });
+
+    let pinnedInReflection = 0;
+    const result = await runRsiCycle({
+      db,
+      tenantId,
+      reflectionRunner: async (deps) => {
+        pinnedInReflection = getTenantDbPinCount(tenantId);
+        deps.db
+          .prepare(
+            `INSERT INTO ai_memories (id, scope, chat_id, agent_id, text, category, source, status, enabled)
+             VALUES ('mem-rsi-pin', 'global', NULL, 'intelligence', 'pin test', 'preference', 'reflection', 'pending', 0)`
+          )
+          .run();
+        return {
+          ok: true,
+          agentId: "intelligence",
+          trigger: "manual",
+          summary: "pin",
+        };
+      },
+    });
+
+    expect(result.status).toBe("ok");
+    expect(result.applied).toHaveLength(1);
+    expect(pinnedInReflection).toBeGreaterThan(0);
+    expect(getTenantDbPinCount(tenantId)).toBe(0);
+    expect(db.open).toBe(true);
+  });
 
   it("live getter reopens after forced eviction", () => {
     const owner = "owner-user";
