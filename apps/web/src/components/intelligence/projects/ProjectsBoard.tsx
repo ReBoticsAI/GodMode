@@ -151,7 +151,7 @@ const PRIORITY_META: Record<number, { label: string; badge: string }> = {
   0: { label: "P0", badge: "bg-red-500/20 text-red-400 border-red-500/40" },
   1: { label: "P1", badge: "bg-orange-500/20 text-orange-400 border-orange-500/40" },
   2: { label: "P2", badge: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
-  3: { label: "P3", badge: "bg-slate-500/20 text-slate-400 border-slate-500/40" },
+  3: { label: "P3", badge: "bg-muted text-muted-foreground border-border" },
 };
 
 function priorityMeta(p: number | null | undefined) {

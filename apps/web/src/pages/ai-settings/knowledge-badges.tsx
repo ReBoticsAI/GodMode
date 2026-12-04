@@ -32,7 +32,7 @@ export function SourceBadge({
   const label = sourceBadgeLabel(sourcePluginId, userEdited);
   const tone =
     label === "Native"
-      ? "border-slate-500/40 text-slate-600"
+      ? "border-border text-muted-foreground"
       : label === "Plugin"
         ? "border-orange-500/40 text-orange-600"
         : label === "Workspace (edited)"
