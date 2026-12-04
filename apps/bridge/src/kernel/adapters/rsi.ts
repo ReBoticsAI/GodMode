@@ -17,6 +17,11 @@ import {
   runRsiCycle,
   type RsiAutonomyConfig,
 } from "../../services/rsi-autonomy.js";
+import type { HarnessComponentId } from "../../services/harness-components.js";
+import {
+  runHarnessLoop,
+  type HarnessLoopCandidateInput,
+} from "../../services/harness-loop.js";
 import { getRsiRuntime } from "../../services/rsi-runtime.js";
 import type { RecordAdapter, RecordQuery } from "../adapter-registry.js";
 
@@ -116,6 +121,44 @@ const rsiAutonomyAdapter: RecordAdapter = {
         },
         "manual"
       );
+    },
+    run_harness_loop: async (db, _def, id, input, ctx) => {
+      if (id !== "rsi") throw new Error("RsiAutonomy is a singleton");
+      const rawCandidates = Array.isArray(input.candidates)
+        ? input.candidates
+        : [];
+      const candidates: HarnessLoopCandidateInput[] = rawCandidates
+        .filter(
+          (candidate): candidate is Record<string, unknown> =>
+            candidate != null && typeof candidate === "object"
+        )
+        .map((candidate) => ({
+          componentId: String(
+            candidate.componentId ?? ""
+          ) as HarnessComponentId,
+          content: String(candidate.content ?? ""),
+          ...(typeof candidate.title === "string"
+            ? { title: candidate.title }
+            : {}),
+          ...(typeof candidate.description === "string"
+            ? { description: candidate.description }
+            : {}),
+          ...(typeof candidate.targetId === "string"
+            ? { targetId: candidate.targetId }
+            : {}),
+        }));
+      return runHarnessLoop(db, {
+        agentId:
+          typeof input.agentId === "string" && input.agentId.trim()
+            ? input.agentId.trim()
+            : (ctx.agentId ?? "intelligence"),
+        task: String(input.task ?? ""),
+        ...(typeof input.gapId === "string" ? { gapId: input.gapId } : {}),
+        ...(input.maxProbes != null
+          ? { maxProbes: Number(input.maxProbes) }
+          : {}),
+        candidates,
+      });
     },
   },
 };
