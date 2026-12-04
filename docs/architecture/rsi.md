@@ -34,11 +34,15 @@ RSI has a workspace policy stored in `ai_settings.rsi.autonomy`:
 Guardrails:
 
 - `killSwitch` stops the loop immediately.
-- `maxRunsPerDay` and `maxApplyPerRun` cap every cycle.
+- `maxRunsPerDay` and `maxApplyPerRun` cap every cycle; the budget counts completed, partial, and error runs.
 - Every run writes `ai_rsi_runs` with status, counts, summary, error, and applied changes.
-- `rollbackRsiRun` restores the previous memory state for auto-applied changes.
+- `rollbackRsiRun` restores the previous memory, rule, or skill state for auto-applied changes.
 - Capability gaps write `ai_rsi_capability_gaps`; when the GitHub App is configured and `fileCapabilityIssues` is on, the gap is filed as an `agent-reported` issue.
 
-Current v1 auto applies **memory** changes only. Rules and skills remain staged until their activation path is enabled. The loop still requires the main LLM to be ready; a missing LLM produces an audited `error` run instead of a silent failure.
+Bench step: set `benchSuiteId` to a suite such as `bench-router-trivial`. The run summary records `beforeAvg`, `afterAvg`, and `delta` from the bench score store. A bench error is recorded in the run summary and does not corrupt the reflection step.
+
+Scheduling: `schedule.enabled` with a cron and timezone schedules the loop through `ReflectionService.reload()`. Changing autonomy settings reloads the scheduler.
+
+Current auto apply covers new pending memories, rules, and skills, plus memory update proposals. Rule and skill update proposals still go through the normal approval/staged path. The loop requires the main LLM to be ready; a missing LLM produces an audited `error` run instead of a silent failure. Cloud-inference RSI remains a decision.
 
 API: `GET/PATCH /api/ai/rsi/autonomy`, `GET /api/ai/rsi/runs`, `POST /api/ai/rsi/run`, `POST /api/ai/rsi/runs/:id/rollback`, `GET/POST /api/ai/rsi/capability-gaps`. UI lives with Reflection in the agent drawer.

@@ -18,6 +18,12 @@ import { createCoreGithubIssue } from "./github-app-issues.js";
 export type RsiAutonomyMode = "off" | "propose" | "auto";
 export type RsiApplyKind = "memory" | "rule" | "skill";
 
+export interface RsiSchedule {
+  enabled: boolean;
+  cron: string;
+  timezone: string;
+}
+
 export interface RsiAutonomyConfig {
   mode: RsiAutonomyMode;
   killSwitch: boolean;
@@ -26,6 +32,7 @@ export interface RsiAutonomyConfig {
   allowKinds: RsiApplyKind[];
   benchSuiteId: string | null;
   fileCapabilityIssues: boolean;
+  schedule: RsiSchedule;
   lastRunAt: string | null;
 }
 
@@ -44,8 +51,13 @@ export interface RsiRunRow {
 }
 
 export interface RsiAppliedChange {
-  type: "memory_activation" | "proposal_memory";
-  memoryId: string;
+  type:
+    | "memory_activation"
+    | "proposal_memory"
+    | "rule_activation"
+    | "skill_activation";
+  memoryId?: string;
+  targetId?: string;
   proposalId?: string;
   before: {
     status?: string;
@@ -75,6 +87,11 @@ const DEFAULT_CONFIG: RsiAutonomyConfig = {
   allowKinds: ["memory"],
   benchSuiteId: null,
   fileCapabilityIssues: false,
+  schedule: {
+    enabled: false,
+    cron: "0 3 * * *",
+    timezone: "America/Denver",
+  },
   lastRunAt: null,
 };
 
@@ -137,6 +154,17 @@ function mergeConfig(raw: Partial<RsiAutonomyConfig> | null): RsiAutonomyConfig 
         ? raw.benchSuiteId.trim()
         : null,
     fileCapabilityIssues: raw.fileCapabilityIssues === true,
+    schedule: {
+      enabled: raw.schedule?.enabled === true,
+      cron:
+        typeof raw.schedule?.cron === "string" && raw.schedule.cron.trim()
+          ? raw.schedule.cron.trim()
+          : "0 3 * * *",
+      timezone:
+        typeof raw.schedule?.timezone === "string" && raw.schedule.timezone.trim()
+          ? raw.schedule.timezone.trim()
+          : "America/Denver",
+    },
     lastRunAt: typeof raw.lastRunAt === "string" ? raw.lastRunAt : null,
   };
 }
@@ -208,6 +236,17 @@ function runsInLastDay(db: AppDatabase): number {
   ).n;
 }
 
+function benchAverage(
+  records: Array<{ score?: number; error?: string | null }>
+): number | null {
+  const usable = records.filter(
+    (record) => !record.error && Number.isFinite(Number(record.score))
+  );
+  if (!usable.length) return null;
+  const sum = usable.reduce((total, record) => total + Number(record.score), 0);
+  return sum / usable.length;
+}
+
 function skipRun(
   db: AppDatabase,
   mode: RsiAutonomyMode,
@@ -242,6 +281,20 @@ function beforePendingMemoryIds(db: AppDatabase, agentId: string): Set<string> {
   return new Set(rows.map((row) => row.id));
 }
 
+function beforePendingRuleIds(db: AppDatabase, agentId: string): Set<string> {
+  const rows = db
+    .prepare(`SELECT id FROM ai_rules WHERE agent_id = ? AND status = 'pending'`)
+    .all(agentId) as Array<{ id: string }>;
+  return new Set(rows.map((row) => row.id));
+}
+
+function beforePendingSkillIds(db: AppDatabase, agentId: string): Set<string> {
+  const rows = db
+    .prepare(`SELECT id FROM ai_skills WHERE agent_id = ? AND status = 'pending'`)
+    .all(agentId) as Array<{ id: string }>;
+  return new Set(rows.map((row) => row.id));
+}
+
 function applyMemoryActivations(
   db: AppDatabase,
   agentId: string,
@@ -272,7 +325,40 @@ function applyMemoryActivations(
     applied.push({
       type: "memory_activation",
       memoryId: row.id,
+      targetId: row.id,
       before: { status: row.status, enabled: row.enabled },
+    });
+  }
+  return applied;
+}
+
+function applyPendingKnowledge(
+  db: AppDatabase,
+  table: "ai_rules" | "ai_skills",
+  agentId: string,
+  beforeIds: Set<string>,
+  type: "rule_activation" | "skill_activation",
+  limit: number
+): RsiAppliedChange[] {
+  if (limit <= 0) return [];
+  const rows = db
+    .prepare(
+      `SELECT id, status FROM ${table}
+        WHERE agent_id = ? AND status = 'pending' ORDER BY created_at ASC`
+    )
+    .all(agentId) as Array<{ id: string; status: string }>;
+  const applied: RsiAppliedChange[] = [];
+  for (const row of rows) {
+    if (applied.length >= limit) break;
+    if (beforeIds.has(row.id)) continue;
+    db.prepare(
+      `UPDATE ${table} SET status = 'active', updated_at = datetime('now')
+        WHERE id = ? AND agent_id = ?`
+    ).run(row.id, agentId);
+    applied.push({
+      type,
+      targetId: row.id,
+      before: { status: row.status },
     });
   }
   return applied;
@@ -371,15 +457,39 @@ export async function runRsiCycle(
 
   const beforeProposals = beforePendingProposalIds(db, agentId);
   const beforeMemories = beforePendingMemoryIds(db, agentId);
+  const beforeRules = beforePendingRuleIds(db, agentId);
+  const beforeSkills = beforePendingSkillIds(db, agentId);
   let benchResult: unknown = null;
   if (config.benchSuiteId) {
     try {
       const { runBenchSuite } = await import(
         "./inference-router/bench-runner.js"
       );
-      benchResult = await runBenchSuite({
+      const { listBenchScores } = await import(
+        "./inference-router/bench-scores.js"
+      );
+      const before = listBenchScores({ suiteId: config.benchSuiteId });
+      const result = await runBenchSuite({
         suiteId: config.benchSuiteId as never,
       });
+      const beforeAvg = benchAverage(before);
+      const afterAvg = benchAverage(result.records);
+      benchResult = {
+        suiteId: result.suiteId,
+        ranAt: result.ranAt,
+        beforeAvg,
+        afterAvg,
+        delta:
+          beforeAvg != null && afterAvg != null ? afterAvg - beforeAvg : null,
+        records: result.records.map((record) => ({
+          rosterId: record.rosterId,
+          provider: record.provider,
+          model: record.model,
+          score: record.score,
+          ok: record.ok,
+          error: record.error ?? null,
+        })),
+      };
     } catch (err) {
       benchResult = { error: err instanceof Error ? err.message : String(err) };
     }
@@ -439,15 +549,39 @@ export async function runRsiCycle(
       config.allowKinds,
       config.maxApplyPerRun
     );
-    if (config.allowKinds.includes("memory")) {
-      const remaining = Math.max(0, config.maxApplyPerRun - applied.length);
+    let remaining = Math.max(0, config.maxApplyPerRun - applied.length);
+    if (config.allowKinds.includes("memory") && remaining > 0) {
+      const added = applyMemoryActivations(
+        db,
+        agentId,
+        beforeMemories,
+        remaining,
+        deps.embedder ?? null
+      );
+      applied = applied.concat(added);
+      remaining -= added.length;
+    }
+    if (config.allowKinds.includes("rule") && remaining > 0) {
+      const added = applyPendingKnowledge(
+        db,
+        "ai_rules",
+        agentId,
+        beforeRules,
+        "rule_activation",
+        remaining
+      );
+      applied = applied.concat(added);
+      remaining -= added.length;
+    }
+    if (config.allowKinds.includes("skill") && remaining > 0) {
       applied = applied.concat(
-        applyMemoryActivations(
+        applyPendingKnowledge(
           db,
+          "ai_skills",
           agentId,
-          beforeMemories,
-          remaining,
-          deps.embedder ?? null
+          beforeSkills,
+          "skill_activation",
+          remaining
         )
       );
     }
@@ -457,6 +591,20 @@ export async function runRsiCycle(
     db
       .prepare(
         `SELECT COUNT(*) AS n FROM ai_memories WHERE agent_id = ? AND status = 'pending'`
+      )
+      .get(agentId) as { n: number }
+  ).n;
+  const pendingRules = (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM ai_rules WHERE agent_id = ? AND status = 'pending'`
+      )
+      .get(agentId) as { n: number }
+  ).n;
+  const pendingSkills = (
+    db
+      .prepare(
+        `SELECT COUNT(*) AS n FROM ai_skills WHERE agent_id = ? AND status = 'pending'`
       )
       .get(agentId) as { n: number }
   ).n;
@@ -476,6 +624,8 @@ export async function runRsiCycle(
       targetId: proposal.target_id,
     })),
     pendingMemories,
+    pendingRules,
+    pendingSkills,
     applied,
     bench: benchResult,
   };
@@ -522,6 +672,7 @@ export function rollbackRsiRun(
   const errors: string[] = [];
   let restored = 0;
   for (const change of [...applied].reverse()) {
+    const targetId = change.targetId ?? change.memoryId ?? "";
     if (change.type === "memory_activation") {
       try {
         db.prepare(
@@ -530,8 +681,23 @@ export function rollbackRsiRun(
         ).run(
           change.before.status ?? "pending",
           change.before.enabled ?? 1,
-          change.memoryId
+          targetId
         );
+        restored += 1;
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
+      continue;
+    }
+    if (
+      change.type === "rule_activation" ||
+      change.type === "skill_activation"
+    ) {
+      const table = change.type === "rule_activation" ? "ai_rules" : "ai_skills";
+      try {
+        db.prepare(
+          `UPDATE ${table} SET status = ?, updated_at = datetime('now') WHERE id = ?`
+        ).run(change.before.status ?? "pending", targetId);
         restored += 1;
       } catch (err) {
         errors.push(err instanceof Error ? err.message : String(err));
@@ -549,7 +715,7 @@ export function rollbackRsiRun(
           change.before.category ?? null,
           change.before.enabled ?? 1,
           change.before.status ?? "active",
-          change.memoryId
+          targetId
         );
         restored += 1;
       } catch (err) {

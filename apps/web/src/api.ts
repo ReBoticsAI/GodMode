@@ -2198,6 +2198,7 @@ export interface RsiAutonomyConfig {
   allowKinds: Array<"memory" | "rule" | "skill">;
   benchSuiteId: string | null;
   fileCapabilityIssues: boolean;
+  schedule: { enabled: boolean; cron: string; timezone: string };
   lastRunAt: string | null;
 }
 

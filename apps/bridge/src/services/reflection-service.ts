@@ -9,6 +9,7 @@ import {
   listAgentsWithReflectionEnabled,
   type ReflectionTrigger,
 } from "./reflection-config.js";
+import { getRsiAutonomy, runRsiCycle } from "./rsi-autonomy.js";
 
 /**
  * Schedules per-agent reflection passes (cron + idle + manual enqueue) across
@@ -78,6 +79,30 @@ export class ReflectionService {
           { timezone: cfg.schedule.timezone }
         );
         this.cronTasks.set(`${tenantId}:${agentId}`, task);
+      }
+
+      const rsi = getRsiAutonomy(db);
+      if (rsi.mode !== "off" && rsi.schedule.enabled) {
+        if (!cron.validate(rsi.schedule.cron)) {
+          console.warn(`[rsi] invalid cron for ${tenantId}: ${rsi.schedule.cron}`);
+        } else {
+          const task = cron.schedule(
+            rsi.schedule.cron,
+            () => {
+              void runRsiCycle(
+                { db, llm: this.llm, bus: this.bus, tenantId },
+                "scheduled"
+              ).catch((err) => {
+                console.warn(
+                  "[rsi] scheduled run failed:",
+                  err instanceof Error ? err.message : err
+                );
+              });
+            },
+            { timezone: rsi.schedule.timezone }
+          );
+          this.cronTasks.set(`rsi:${tenantId}`, task);
+        }
       }
     }
   }

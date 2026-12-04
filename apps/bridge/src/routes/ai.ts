@@ -1425,7 +1425,9 @@ export function createAiRouter(
 
   router.patch("/rsi/autonomy", (req, res) => {
     const body = req.body && typeof req.body === "object" ? req.body : {};
-    res.json({ autonomy: patchRsiAutonomy(tdb(req), body) });
+    const autonomy = patchRsiAutonomy(tdb(req), body);
+    reflection?.reload();
+    res.json({ autonomy });
   });
 
   router.get("/rsi/runs", (req, res) => {
