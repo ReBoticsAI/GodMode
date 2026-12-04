@@ -21,7 +21,7 @@
 - `sites/www` is not a separate app: marketing embeds in the chat-first shell (`/?resource=site:…`; `/www/*` redirects). Cloudflare Pages may serve marketing at `/`.
 - Primary UX is the chat-first shell ([docs/CHAT_FIRST_SHELL.md](docs/CHAT_FIRST_SHELL.md)). Graph projection (`GET /api/graph/projection`) is an architecture/map API, not primary nav. Follow `.cursor/rules/graph-isolation-assumptions.mdc`: Hub not Heart, You versus `User` in objectType/API, and do not conflate map, SQLite universe, and isolation ladder.
 - Public naming: [docs/NAMING.md](docs/NAMING.md) (Command Center, Inference Router, Systems‑1 Prompt Router, RSI, Metadata Kernel). Architecture hub: [docs/architecture/index.md](docs/architecture/index.md).
-- Ship Core via the GodMode Roadmap Project Ready → Done loop (one working epic at a time).
+- Work protocol: [docs/ROADMAP.md](docs/ROADMAP.md). Claim with assignee, the `wip` label, and a branch comment; keep one active epic; Ready issues are fully specified; PRs close the issue. Ship Core via the GodMode Roadmap Project Ready → Done loop.
 - Flow-core pattern: `GraphDoc -> compileGraphToSpec() -> Spec -> apply()`. Structure layout is a sidecar (`structure.graph_json` in `ai_settings`); tree edits write `structure_nodes`.
 
 ## Conventions that gates enforce
