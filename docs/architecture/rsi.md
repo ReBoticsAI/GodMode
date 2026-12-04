@@ -39,7 +39,7 @@ Guardrails:
 - `rollbackRsiRun` restores the previous memory, rule, or skill state for auto-applied changes.
 - Capability gaps write `ai_rsi_capability_gaps`; when the GitHub App is configured and `fileCapabilityIssues` is on, the gap is filed as an `agent-reported` issue.
 
-Bench step: set `benchSuiteId` to a suite such as `bench-router-trivial`. The run summary records `beforeAvg`, `afterAvg`, and `delta` from the bench score store. A bench error is recorded in the run summary and does not corrupt the reflection step.
+Bench step: set `benchSuiteId` to a suite such as `bench-router-trivial`. Auto mode runs the suite before reflection and again after applying changes, then records `beforeAvg`, `afterAvg`, and `delta`. A drop larger than `benchRegressionTolerance` (default 0.05) rolls back the applied changes and pauses RSI by setting the kill switch. A bench error is recorded in the run summary and does not corrupt the reflection step.
 
 Scheduling: `schedule.enabled` with a cron and timezone schedules the loop through `ReflectionService.reload()`. Changing autonomy settings reloads the scheduler.
 

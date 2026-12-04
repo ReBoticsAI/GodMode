@@ -1,5 +1,5 @@
 import Database from "better-sqlite3";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { migrateTenantDb } from "../../db.js";
 import type { AppDatabase } from "../../db.js";
 import { createReflectionProposal } from "../reflection-proposals.js";
@@ -12,21 +12,33 @@ import {
   runRsiCycle,
 } from "../rsi-autonomy.js";
 
+const benchState = vi.hoisted(() => ({
+  runs: 0,
+  scores: [0.8, 0.9],
+}));
+
 vi.mock("../inference-router/bench-runner.js", () => ({
-  runBenchSuite: async () => ({
-    suiteId: "bench-router-trivial",
-    ranAt: "2026-12-04T01:00:00.000Z",
-    records: [
-      {
-        rosterId: "roster-1",
-        provider: "test",
-        model: "test-model",
-        score: 0.8,
-        ok: true,
-        error: null,
-      },
-    ],
-  }),
+  runBenchSuite: async () => {
+    const score =
+      benchState.scores[
+        Math.min(benchState.runs, benchState.scores.length - 1)
+      ];
+    benchState.runs += 1;
+    return {
+      suiteId: "bench-router-trivial",
+      ranAt: "2026-12-04T01:00:00.000Z",
+      records: [
+        {
+          rosterId: "roster-1",
+          provider: "test",
+          model: "test-model",
+          score,
+          ok: true,
+          error: null,
+        },
+      ],
+    };
+  },
 }));
 
 vi.mock("../inference-router/bench-scores.js", () => ({
@@ -70,6 +82,11 @@ function seedSkill(db: AppDatabase, id = "skill-1") {
 }
 
 describe("RSI autonomy", () => {
+  beforeEach(() => {
+    benchState.runs = 0;
+    benchState.scores = [0.8, 0.9];
+  });
+
   it("defaults to off and persists policy changes", () => {
     const db = makeDb();
     expect(getRsiAutonomy(db).mode).toBe("off");
@@ -332,27 +349,54 @@ describe("RSI autonomy", () => {
     });
   });
 
-  it("records bench score delta in the run summary", async () => {
+  it("records a post-apply bench delta in the run summary", async () => {
     const db = makeDb();
     patchRsiAutonomy(db, {
-      mode: "propose",
+      mode: "auto",
+      allowKinds: ["memory"],
       benchSuiteId: "bench-router-trivial",
     });
     const result = await runRsiCycle({
       db,
-      reflectionRunner: async () => ({
-        ok: true,
-        agentId: "intelligence",
-        trigger: "manual",
-        summary: "bench",
-      }),
+      reflectionRunner: async (deps) => {
+        seedPendingMemory(deps.db);
+        return { ok: true, agentId: "intelligence", trigger: "manual", summary: "bench" };
+      },
     });
     const summary = JSON.parse(result.run.summary_json) as {
       bench?: { beforeAvg?: number; afterAvg?: number; delta?: number };
     };
-    expect(summary.bench?.beforeAvg).toBeCloseTo(0.4);
-    expect(summary.bench?.afterAvg).toBeCloseTo(0.8);
-    expect(summary.bench?.delta).toBeCloseTo(0.4);
+    expect(summary.bench?.beforeAvg).toBeCloseTo(0.8);
+    expect(summary.bench?.afterAvg).toBeCloseTo(0.9);
+    expect(summary.bench?.delta).toBeCloseTo(0.1);
+    expect(result.applied).toHaveLength(1);
+  });
+
+  it("rolls back and pauses when the post-apply bench regresses", async () => {
+    const db = makeDb();
+    benchState.scores = [0.8, 0.7];
+    patchRsiAutonomy(db, {
+      mode: "auto",
+      allowKinds: ["memory"],
+      benchSuiteId: "bench-router-trivial",
+      benchRegressionTolerance: 0.05,
+    });
+    const result = await runRsiCycle({
+      db,
+      reflectionRunner: async (deps) => {
+        seedPendingMemory(deps.db);
+        return { ok: true, agentId: "intelligence", trigger: "manual", summary: "regressed" };
+      },
+    });
+    expect(result.status).toBe("error");
+    expect(result.reason).toMatch(/regressed/i);
+    expect(result.applied).toHaveLength(0);
+    expect(result.run.rolled_back_at).not.toBeNull();
+    expect(getRsiAutonomy(db).killSwitch).toBe(true);
+    const memory = db
+      .prepare(`SELECT status FROM ai_memories WHERE id = 'mem-pending'`)
+      .get() as { status: string };
+    expect(memory.status).toBe("pending");
   });
 
   it("records capability gaps without filing when no GitHub App is configured", async () => {

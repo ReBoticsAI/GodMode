@@ -385,7 +385,7 @@ export function ReflectionPanel() {
               </p>
             </div>
 
-            <div className="grid gap-2 sm:grid-cols-2">
+            <div className="grid gap-2 sm:grid-cols-3">
               <div>
                 <Label className="text-[10px] text-muted-foreground">
                   Bench suite id
@@ -401,6 +401,31 @@ export function ReflectionPanel() {
                     })
                   }
                   onBlur={() => saveRsi({ benchSuiteId: rsi.benchSuiteId })}
+                />
+              </div>
+              <div>
+                <Label className="text-[10px] text-muted-foreground">
+                  Regression tolerance
+                </Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  max="1"
+                  className="h-8 text-xs"
+                  value={rsi.benchRegressionTolerance}
+                  onChange={(e) =>
+                    setRsi({
+                      ...rsi,
+                      benchRegressionTolerance: Number(e.target.value) || 0,
+                    })
+                  }
+                  onBlur={() =>
+                    saveRsi({
+                      benchRegressionTolerance:
+                        rsi.benchRegressionTolerance,
+                    })
+                  }
                 />
               </div>
               <div>

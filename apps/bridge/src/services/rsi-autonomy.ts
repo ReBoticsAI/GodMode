@@ -34,6 +34,8 @@ export interface RsiAutonomyConfig {
   /** Catalog model id for reflection. null means Auto. */
   modelId: string | null;
   benchSuiteId: string | null;
+  /** Score drop that triggers automatic rollback and pause. */
+  benchRegressionTolerance: number;
   fileCapabilityIssues: boolean;
   schedule: RsiSchedule;
   lastRunAt: string | null;
@@ -102,6 +104,7 @@ const DEFAULT_CONFIG: RsiAutonomyConfig = {
   allowKinds: ["memory"],
   modelId: null,
   benchSuiteId: null,
+  benchRegressionTolerance: 0.05,
   fileCapabilityIssues: false,
   schedule: {
     enabled: false,
@@ -178,6 +181,11 @@ function mergeConfig(raw: Partial<RsiAutonomyConfig> | null): RsiAutonomyConfig 
       typeof raw.modelId === "string" && raw.modelId.trim()
         ? raw.modelId.trim()
         : null,
+    benchRegressionTolerance: (() => {
+      const value = Number(raw.benchRegressionTolerance);
+      if (!Number.isFinite(value)) return 0.05;
+      return Math.min(1, Math.max(0, value));
+    })(),
     fileCapabilityIssues: raw.fileCapabilityIssues === true,
     schedule: {
       enabled: raw.schedule?.enabled === true,
@@ -270,6 +278,38 @@ function benchAverage(
   if (!usable.length) return null;
   const sum = usable.reduce((total, record) => total + Number(record.score), 0);
   return sum / usable.length;
+}
+
+function benchRunSummary(
+  suiteId: string,
+  ranAt: string,
+  beforeAvg: number | null,
+  afterAvg: number | null,
+  records: Array<{
+    rosterId: string;
+    provider: string;
+    model: string;
+    score: number;
+    ok: boolean;
+    error?: string | null;
+  }>
+) {
+  return {
+    suiteId,
+    ranAt,
+    beforeAvg,
+    afterAvg,
+    delta:
+      beforeAvg != null && afterAvg != null ? afterAvg - beforeAvg : null,
+    records: records.map((record) => ({
+      rosterId: record.rosterId,
+      provider: record.provider,
+      model: record.model,
+      score: record.score,
+      ok: record.ok,
+      error: record.error ?? null,
+    })),
+  };
 }
 
 function skipRun(
@@ -582,36 +622,23 @@ export async function runRsiCycle(
   const beforeRules = beforePendingRuleIds(db, agentId);
   const beforeSkills = beforePendingSkillIds(db, agentId);
   let benchResult: unknown = null;
+  let benchBeforeAvg: number | null = null;
   if (config.benchSuiteId) {
     try {
       const { runBenchSuite } = await import(
         "./inference-router/bench-runner.js"
       );
-      const { listBenchScores } = await import(
-        "./inference-router/bench-scores.js"
-      );
-      const before = listBenchScores({ suiteId: config.benchSuiteId });
       const result = await runBenchSuite({
         suiteId: config.benchSuiteId as never,
       });
-      const beforeAvg = benchAverage(before);
-      const afterAvg = benchAverage(result.records);
-      benchResult = {
-        suiteId: result.suiteId,
-        ranAt: result.ranAt,
-        beforeAvg,
-        afterAvg,
-        delta:
-          beforeAvg != null && afterAvg != null ? afterAvg - beforeAvg : null,
-        records: result.records.map((record) => ({
-          rosterId: record.rosterId,
-          provider: record.provider,
-          model: record.model,
-          score: record.score,
-          ok: record.ok,
-          error: record.error ?? null,
-        })),
-      };
+      benchBeforeAvg = benchAverage(result.records);
+      benchResult = benchRunSummary(
+        result.suiteId,
+        result.ranAt,
+        benchBeforeAvg,
+        benchBeforeAvg,
+        result.records
+      );
     } catch (err) {
       benchResult = { error: err instanceof Error ? err.message : String(err) };
     }
@@ -730,6 +757,39 @@ export async function runRsiCycle(
     }
   }
 
+  let benchRegressionDelta: number | null = null;
+  let benchRegressionTriggered = false;
+  if (applied.length > 0 && config.benchSuiteId && benchBeforeAvg != null) {
+    try {
+      const { runBenchSuite } = await import(
+        "./inference-router/bench-runner.js"
+      );
+      const result = await runBenchSuite({
+        suiteId: config.benchSuiteId as never,
+      });
+      const afterAvg = benchAverage(result.records);
+      benchResult = benchRunSummary(
+        result.suiteId,
+        result.ranAt,
+        benchBeforeAvg,
+        afterAvg,
+        result.records
+      );
+      benchRegressionDelta =
+        afterAvg != null ? afterAvg - benchBeforeAvg : null;
+      benchRegressionTriggered =
+        benchRegressionDelta != null &&
+        benchRegressionDelta < -config.benchRegressionTolerance;
+    } catch (err) {
+      benchResult = {
+        ...(typeof benchResult === "object" && benchResult != null
+          ? benchResult
+          : {}),
+        postError: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
   const pendingMemories = (
     liveDb
       .prepare(
@@ -752,8 +812,9 @@ export async function runRsiCycle(
       .get(agentId) as { n: number }
   ).n;
 
-  const status =
-    config.mode === "auto" && applied.length === 0 && newProposals.length > 0
+  const status = benchRegressionTriggered
+    ? "error"
+    : config.mode === "auto" && applied.length === 0 && newProposals.length > 0
       ? "partial"
       : "ok";
   const summary = {
@@ -771,6 +832,12 @@ export async function runRsiCycle(
     pendingSkills,
     applied,
     bench: benchResult,
+    benchRegression: {
+      delta: benchRegressionDelta,
+      tolerance: config.benchRegressionTolerance,
+      rolledBack: benchRegressionTriggered,
+      paused: benchRegressionTriggered,
+    },
   };
   liveDb.prepare(
     `UPDATE ai_rsi_runs
@@ -785,6 +852,21 @@ export async function runRsiCycle(
     id
   );
   patchRsiAutonomy(liveDb, { lastRunAt: startedAt });
+
+  if (benchRegressionTriggered) {
+    const reason = `Bench regressed by ${benchRegressionDelta?.toFixed(3)} (tolerance ${config.benchRegressionTolerance}); rolled back and paused RSI`;
+    liveDb.prepare(`UPDATE ai_rsi_runs SET error = ? WHERE id = ?`).run(reason, id);
+    rollbackRsiRun(liveDb, id);
+    patchRsiAutonomy(liveDb, { killSwitch: true });
+    return {
+      status: "error",
+      run: getRsiRun(liveDb, id)!,
+      reflection,
+      applied: [],
+      reason,
+    };
+  }
+
   return {
     status,
     run: getRsiRun(liveDb, id)!,
