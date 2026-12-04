@@ -2196,6 +2196,8 @@ export interface RsiAutonomyConfig {
   maxRunsPerDay: number;
   maxApplyPerRun: number;
   allowKinds: Array<"memory" | "rule" | "skill">;
+  /** Catalog model id for reflection. null keeps Auto. */
+  modelId: string | null;
   benchSuiteId: string | null;
   fileCapabilityIssues: boolean;
   schedule: { enabled: boolean; cron: string; timezone: string };

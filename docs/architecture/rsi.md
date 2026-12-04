@@ -47,4 +47,6 @@ Current auto apply covers new pending memories, rules, and skills, plus memory, 
 
 Inference fallback: when the local LLM server is not ready, reflection uses the same provider backend as chat with Auto routing. Non-admin workspaces use **User Inference · Auto**; admin/operator workspaces use **GodMode Inference · Auto**. This is reflected in the run audit as a normal run, and provider errors are recorded as run errors. A missing Auto route still produces an audited error. Cloud reflection is bounded to 120 seconds, and any `running` row older than five minutes is reconciled to an audited `Run interrupted` error on the next read or run.
 
+Model selection: `modelId` stores a catalog model chosen from the same picker as chat. `null` keeps Auto and the local-first behavior. A pinned provider model uses the Intelligence model config even when a local model is running; a pinned local model must be the running local model or the run records a clear error. Selecting a model in the Reflection panel also updates the Intelligence chat model.
+
 API: `GET/PATCH /api/ai/rsi/autonomy`, `GET /api/ai/rsi/runs`, `POST /api/ai/rsi/run`, `POST /api/ai/rsi/runs/:id/rollback`, `GET/POST /api/ai/rsi/capability-gaps`. UI lives with Reflection in the agent drawer.
