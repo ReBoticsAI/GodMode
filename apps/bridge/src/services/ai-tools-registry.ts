@@ -14,6 +14,7 @@ import { pageKindJsonSchema } from "../kernel/kind-registry.js";
 import { getBridgeMcpToolDefsForAgent } from "./coding/mcp-host.js";
 import { browserStageAllowed } from "./browser/browser-access.js";
 import { computerStageAllowed } from "./computer/computer-access.js";
+import { AGENT_OPEN_SURFACE_IDS } from "./agent-surface-tools.js";
 
 /** JSON-schema for structure node `kind` — live Kind registry (plugins extend). */
 function kindSchema(): Record<string, unknown> {
@@ -261,6 +262,37 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
         },
       },
       required: ["node"],
+    },
+  },
+  {
+    name: "open_surface",
+    description:
+      "Open a GodMode shell surface or Canvas stage in the user's shell. Use after doing the work, or when the user asks to see a page. Shell surfaces include Dashboard, Chat, Tasks, Calendar, Contacts, Vault, Platform Vault, API keys, Notebooks, Wiki, Marketplace, Settings, Shared, Records, Bank, Admin, Inference supply, Workflows, Hooks, Schedules, Events, Benchmarks, Knowledge, Agents, Profile, Releases, Notifications. Canvas stages are Write, Browser, Computer, Terminal. For Vault detail pass vault and sub.",
+    mode: "auto",
+    category: "platform",
+    parameters: {
+      type: "object",
+      properties: {
+        surface: {
+          type: "string",
+          enum: [...AGENT_OPEN_SURFACE_IDS],
+          description: "Surface id or Canvas stage id to open.",
+        },
+        vault: {
+          type: "string",
+          description:
+            "Optional Vault section for platform-vault or personal-vault (for example inference).",
+        },
+        sub: {
+          type: "string",
+          description: "Optional Vault sub-tab (for example subscriptions).",
+        },
+        label: {
+          type: "string",
+          description: "Optional display label for the opened surface.",
+        },
+      },
+      required: ["surface"],
     },
   },
   {
@@ -3402,6 +3434,7 @@ export const PERSONAL_DIGITAL_YOU_TOOL_NAMES = [
   "read_wiki_page",
   "web_search",
   "fetch_url",
+  "open_surface",
 ] as const;
 
 function allRegisteredTools(): AiToolDef[] {

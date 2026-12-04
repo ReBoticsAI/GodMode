@@ -37,6 +37,8 @@ export type GuideUiAction =
       vault?: string;
       sub?: string;
       label?: string;
+      /** Explicit agent navigation: open even when Visual chat is off. */
+      force?: boolean;
     }
   | {
       type: "open_public_resource";
@@ -141,6 +143,7 @@ export function guideUiActionFromToolResult(
       vault: typeof raw.vault === "string" ? raw.vault : undefined,
       sub: typeof raw.sub === "string" ? raw.sub : undefined,
       label: typeof raw.label === "string" ? raw.label : undefined,
+      force: raw.force === true ? true : undefined,
     };
   }
   if (
@@ -394,9 +397,25 @@ export function applyGuideUiAction(action: GuideUiAction): void {
     return;
   }
 
-  // Floating windows only when Visual chat is on (Settings → General),
-  // unless Passenger is on (Agent must drive the shell while the User watches).
-  if (!readVisualChatEnabled() && !readPassengerModeEnabled()) {
+  if (action.tab === "dashboard") {
+    if (isPhoneViewport()) {
+      promptPhoneOpenSurface({ tab: "dashboard", label: action.label ?? "Dashboard" });
+      return;
+    }
+    window.dispatchEvent(
+      new CustomEvent("godmode:open-dashboard", { detail: {} })
+    );
+    if (action.label) toast.message(`Opened ${action.label}`);
+    return;
+  }
+
+  // Floating windows only when Visual chat is on (Settings → General), or when
+  // an explicit agent open_surface call asks for it, unless Passenger is on.
+  if (
+    !action.force &&
+    !readVisualChatEnabled() &&
+    !readPassengerModeEnabled()
+  ) {
     if (action.label) {
       toast.message(`Visual chat is off. ${action.label} was not opened.`);
     }
@@ -405,6 +424,20 @@ export function applyGuideUiAction(action: GuideUiAction): void {
 
   if (isPhoneViewport()) {
     promptPhoneOpenSurface(action);
+    return;
+  }
+
+  const canvasEvent =
+    action.tab === "browser"
+      ? "godmode:open-browser-canvas"
+      : action.tab === "computer"
+        ? "godmode:open-computer-canvas"
+        : action.tab === "terminal"
+          ? "godmode:open-terminal-canvas"
+          : null;
+  if (canvasEvent) {
+    window.dispatchEvent(new CustomEvent(canvasEvent, { detail: {} }));
+    if (action.label) toast.message(`Opened ${action.label}`);
     return;
   }
 

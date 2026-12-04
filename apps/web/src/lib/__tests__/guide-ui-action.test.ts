@@ -184,6 +184,24 @@ describe("applyGuideUiAction", () => {
     vi.unstubAllGlobals();
   });
 
+  it("preserves force on explicit open_surface results", () => {
+    expect(
+      guideUiActionFromToolResult({
+        uiAction: {
+          type: "open_surface",
+          tab: "tasks",
+          label: "Tasks",
+          force: true,
+        },
+      })
+    ).toEqual({
+      type: "open_surface",
+      tab: "tasks",
+      label: "Tasks",
+      force: true,
+    });
+  });
+
   it("skips opening floating windows when visual chat is off", () => {
     const dispatchEvent = vi.fn();
     const store: Record<string, string> = { "godmode.visualChat": "0" };
@@ -207,6 +225,64 @@ describe("applyGuideUiAction", () => {
       (c) => (c[0] as CustomEvent).type
     );
     expect(names).toEqual(["godmode:focus-graph-node"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("opens an explicit forced surface even when visual chat is off", () => {
+    const dispatchEvent = vi.fn();
+    const store: Record<string, string> = { "godmode.visualChat": "0" };
+    vi.stubGlobal("window", { dispatchEvent });
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store[key] ?? null,
+      setItem: (key: string, value: string) => {
+        store[key] = value;
+      },
+      removeItem: (key: string) => {
+        delete store[key];
+      },
+    });
+    applyGuideUiAction({
+      type: "open_surface",
+      tab: "tasks",
+      label: "Tasks",
+      force: true,
+    });
+    const names = dispatchEvent.mock.calls.map(
+      (c) => (c[0] as CustomEvent).type
+    );
+    expect(names).toEqual(["godmode:open-tasks"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("maps dashboard and Canvas stages to their events", () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal("window", { dispatchEvent });
+    applyGuideUiAction({
+      type: "open_surface",
+      tab: "dashboard",
+      label: "Dashboard",
+      force: true,
+    });
+    applyGuideUiAction({
+      type: "open_surface",
+      tab: "computer",
+      label: "Computer",
+      force: true,
+    });
+    applyGuideUiAction({
+      type: "open_surface",
+      tab: "terminal",
+      label: "Terminal",
+      force: true,
+    });
+    const names = dispatchEvent.mock.calls.map(
+      (c) => (c[0] as CustomEvent).type
+    );
+    expect(names).toEqual([
+      "godmode:open-dashboard",
+      "godmode:open-computer-canvas",
+      "godmode:open-terminal-canvas",
+    ]);
     vi.unstubAllGlobals();
   });
 
