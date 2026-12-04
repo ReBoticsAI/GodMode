@@ -27,6 +27,7 @@ import {
 import { isUserAgentId } from "./agents/user-agent-prompt.js";
 import type { EmbeddingClient } from "./embeddings/embedding-client.js";
 import type { ToolExecContext } from "./ai-tool-executor.js";
+import { getTenantDb } from "../tenant-registry.js";
 import { visitorGuideMissBrief } from "./visitor-guide-attempts.js";
 
 export interface ReflectionRunDeps {
@@ -142,8 +143,9 @@ async function runCloudReflection(opts: {
   isAdmin?: boolean;
 }): Promise<string> {
   const agent = cloudProviderAgent(opts.agent, opts.isAdmin === true);
+  const liveDb = opts.tenantId ? getTenantDb(opts.tenantId) : opts.db;
   const toolCtx: ToolExecContext = {
-    db: opts.db,
+    db: liveDb,
     llm: opts.llm,
     activeAgentId: opts.agentId,
     reflectionMode: opts.mode,
@@ -153,7 +155,7 @@ async function runCloudReflection(opts: {
     isAdmin: opts.isAdmin,
     sessionAutonomy: "full",
   };
-  return getBackend(agent, opts.db, opts.llm).run({
+  return getBackend(agent, liveDb, opts.llm).run({
     agent,
     messages: opts.messages,
     toolCtx,
@@ -161,6 +163,7 @@ async function runCloudReflection(opts: {
     toolExecutor: (name, args, ctx) =>
       executeReflectionTool(name, args, {
         ...ctx,
+        db: opts.tenantId ? getTenantDb(opts.tenantId) : ctx.db,
         reflectionMode: opts.mode,
         reflectionWatermark: opts.watermark,
       }),
@@ -277,7 +280,8 @@ export async function runReflection(
 
     const summary = answer.trim().slice(0, 2000) || "Reflection completed.";
     const now = new Date().toISOString().replace("T", " ").slice(0, 19);
-    patchReflectionConfig(db, agentId, {
+    const liveDb = deps.tenantId ? getTenantDb(deps.tenantId) : db;
+    patchReflectionConfig(liveDb, agentId, {
       lastRunAt: now,
       lastSummary: summary,
       watermark: now,
