@@ -6,6 +6,10 @@
       "class": "protocol_exception",
       "rationale": "Writes an RSI capability-gap audit row and optionally files a GitHub issue; not an ObjectType domain mutation."
     },
+    "build_capability": {
+      "class": "protocol_exception",
+      "rationale": "Starts the bounded Harness2 propose/probe/compose loop and delegates adoption to the kernel RsiAutonomy run_harness_loop and harness edit services."
+    },
     "start_training": {
       "class": "infra_llm",
       "rationale": "Spawns a Local trainer process through AiTrainingManager; process control, not ObjectType Record CRUD."

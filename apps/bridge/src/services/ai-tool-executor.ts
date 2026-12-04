@@ -292,6 +292,10 @@ import { getAiTrainingManager } from "./ai-training-manager.js";
 import { AiDatasetBuilder } from "./ai-dataset-builder.js";
 import { recordRsiCapabilityGap } from "./rsi-autonomy.js";
 import {
+  runHarnessLoop,
+  type HarnessLoopCandidateInput,
+} from "./harness-loop.js";
+import {
   getConversationForUser,
   listConversationsForUser,
   listMessages as listDmMessages,
@@ -4656,11 +4660,78 @@ export async function executeTool(
       const feature = String(args.feature ?? "").trim();
       const action = String(args.action ?? "").trim();
       if (!feature || !action) throw new Error("feature and action required");
-      return recordRsiCapabilityGap(ctx.db, {
+      const gap = await recordRsiCapabilityGap(ctx.db, {
         feature,
         action,
         detail: typeof args.detail === "string" ? args.detail : undefined,
       });
+      return {
+        ...gap,
+        uiAction: {
+          type: "guide_choice",
+          question: "Build this capability now?",
+          why: `${feature}: ${action}`,
+          options: [
+            { id: "build_capability", label: "Build the capability now" },
+            { id: "record_gap", label: "Record the gap only" },
+          ],
+        },
+      };
+    }
+
+    case "build_capability": {
+      const feature = String(args.feature ?? "").trim();
+      const action = String(args.action ?? "").trim();
+      if (!feature || !action) throw new Error("feature and action required");
+      const detail = typeof args.detail === "string" ? args.detail.trim() : "";
+      const agentId =
+        typeof args.agentId === "string" && args.agentId.trim()
+          ? args.agentId.trim()
+          : (ctx.activeAgentId ?? "intelligence");
+      const rawCandidates = Array.isArray(args.candidates)
+        ? args.candidates
+        : [];
+      const candidates: HarnessLoopCandidateInput[] = rawCandidates
+        .filter(
+          (candidate): candidate is Record<string, unknown> =>
+            candidate != null && typeof candidate === "object"
+        )
+        .map((candidate) => ({
+          componentId: String(
+            candidate.componentId ?? "tool_guidance"
+          ) as HarnessLoopCandidateInput["componentId"],
+          content: String(candidate.content ?? ""),
+          ...(typeof candidate.title === "string"
+            ? { title: candidate.title }
+            : {}),
+        }))
+        .filter((candidate) => candidate.content.trim().length > 0);
+      if (!candidates.length) {
+        candidates.push({
+          componentId: "tool_guidance",
+          content: `For ${feature}: ${action}.${detail ? ` ${detail}` : ""}`,
+        });
+      }
+      const result = await runHarnessLoop(ctx.db, {
+        agentId,
+        task: `${feature}: ${action}.${detail ? ` ${detail}` : ""}`,
+        ...(typeof args.gapId === "string" ? { gapId: args.gapId } : {}),
+        candidates,
+      });
+      return {
+        ...result,
+        message:
+          result.status === "adopted"
+            ? `Built and adopted a ${result.candidates[result.composition.selectedIndex ?? 0]?.componentId ?? "harness"} edit for ${feature}.`
+            : result.status === "awaiting_approval"
+              ? `Staged a harness edit for ${feature}. Approve it in Knowledge > Reflection.`
+              : `No candidate improved ${feature}; the current harness was kept.`,
+        uiAction: {
+          type: "open_surface",
+          tab: "knowledge",
+          label: "Open harness knowledge",
+        },
+      };
     }
 
     case "list_training_backends": {
