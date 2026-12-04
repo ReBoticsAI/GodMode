@@ -244,8 +244,9 @@ export function ReflectionPanel() {
             <CardTitle className="text-sm">RSI autonomy</CardTitle>
             <CardDescription className="text-[11px]">
               Workspace self-improvement loop. Auto mode runs reflection, applies
-              allowlisted changes, and records an auditable run. Kill switch and daily
-              budget apply to every run.
+              allowlisted changes, and records an auditable run. When the local model
+              is down it falls back to User Inference Auto, or GodMode Inference Auto
+              for admins. Kill switch and daily budget apply to every run.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">

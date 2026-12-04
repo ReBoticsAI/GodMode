@@ -43,6 +43,8 @@ Bench step: set `benchSuiteId` to a suite such as `bench-router-trivial`. The ru
 
 Scheduling: `schedule.enabled` with a cron and timezone schedules the loop through `ReflectionService.reload()`. Changing autonomy settings reloads the scheduler.
 
-Current auto apply covers new pending memories, rules, and skills, plus memory update proposals. Rule and skill update proposals still go through the normal approval/staged path. The loop requires the main LLM to be ready; a missing LLM produces an audited `error` run instead of a silent failure. Cloud-inference RSI remains a decision.
+Current auto apply covers new pending memories, rules, and skills, plus memory update proposals. Rule and skill update proposals still go through the normal approval/staged path.
+
+Inference fallback: when the local LLM server is not ready, reflection uses the same provider backend as chat with Auto routing. Non-admin workspaces use **User Inference · Auto**; admin/operator workspaces use **GodMode Inference · Auto**. This is reflected in the run audit as a normal run, and provider errors are recorded as run errors. A missing Auto route still produces an audited error. Cloud reflection is bounded to 120 seconds, and any `running` row older than five minutes is reconciled to an audited `Run interrupted` error on the next read or run.
 
 API: `GET/PATCH /api/ai/rsi/autonomy`, `GET /api/ai/rsi/runs`, `POST /api/ai/rsi/run`, `POST /api/ai/rsi/runs/:id/rollback`, `GET/POST /api/ai/rsi/capability-gaps`. UI lives with Reflection in the agent drawer.
