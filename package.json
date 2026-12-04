@@ -22,6 +22,7 @@
     "audit:kernel:strict": "node scripts/audit-kernel-strict.mjs",
     "audit:kernel:parity": "node scripts/audit-kernel-parity.mjs --strict",
     "audit:agent-capability": "node scripts/audit-agent-capability.mjs",
+    "docs:links": "node scripts/check-doc-links.mjs",
     "test": "vitest run",
     "test:audit": "node --test scripts/__tests__/audit-kernel.test.mjs scripts/__tests__/audit-kernel-parity.test.mjs scripts/__tests__/audit-ai-tool-parity.test.mjs scripts/__tests__/audit-agent-capability.test.mjs scripts/__tests__/oss-debt.test.mjs",
     "test:release": "node --test scripts/release/__tests__/*.test.mjs",

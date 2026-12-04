@@ -8,6 +8,8 @@ Documentation for installing, using, and extending GodMode.
 |-------|-------------|
 | [CHAT_FIRST_SHELL.md](CHAT_FIRST_SHELL.md) | Primary UX: Directory, chat, unified drawer |
 | [NAMING.md](NAMING.md) | Internal ↔ marketing name map (Command Center, Inference Router, RSI, …) |
+| [POSITIONING.md](POSITIONING.md) | Category, audience, differentiators, and non-claims |
+| [ROADMAP.md](ROADMAP.md) | Status model, issue contract, claim protocol, milestones |
 | [architecture/index.md](architecture/index.md) | GodMode-wide architecture hub + per-system breakdowns |
 
 ## Get started
@@ -53,6 +55,8 @@ Documentation for installing, using, and extending GodMode.
 
 ## Project
 
+- [ROADMAP.md](ROADMAP.md): status model, issue contract, claim protocol, milestones
+- [plans/README.md](plans/README.md): active and completed plans
 - [../CONTRIBUTING.md](../CONTRIBUTING.md): development, PRs, and roadmap themes
 - [GodMode Roadmap](https://github.com/users/ReBoticsAI/projects/1): Core completeness and related issues
 - [../CHANGELOG.md](../CHANGELOG.md): release history
