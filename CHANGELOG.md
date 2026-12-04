@@ -26,9 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   Write instead.
 - Marketing Overview and README are short Command Center sell surfaces; depth
   lives in Features and architecture docs.
-- Overview / README hero is a real chat-first UI walkthrough video (MP4 + GIF
+- Overview / README hero is a real chat-first UI walkthrough video (WebM + GIF
   fallback), not AI mock banner art. GitHub README plays from the `demo-assets`
-  release CDN.
+  release CDN. MP4 is intentionally not produced on this host.
 - Welcome wiki and onboarding docs describe Directory / drawer / Canvas instead
   of Graph-first land.
 - CLI harness agent formerly Gemini now uses Google Antigravity CLI (`agy`).
