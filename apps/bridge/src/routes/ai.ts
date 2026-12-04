@@ -3242,7 +3242,17 @@ export function createAiRouter(
           ? filterSchemasForSignupGuide(profileSchemas)
           : filterSchemasOutsideSignupGuide(profileSchemas);
         const guideSchemas = applyVisitorToolCeiling(guidedSchemas);
-        const toolSet = autoRoute?.toolSet ?? "full";
+        let toolSet = autoRoute?.toolSet ?? "full";
+        // Capability-gap turns need the gap and build tools even when Systems-1
+        // classifies the message as plain chat.
+        if (
+          toolSet === "none" &&
+          /(nonexistent|does not exist|doesn't exist|missing (tool|capability)|not available|cannot|can't|report_capability_gap|build the capability)/i.test(
+            message ?? ""
+          )
+        ) {
+          toolSet = "browser";
+        }
         // Ceiling = agent-visible schemas (profile + signup). Pack is the start set.
         const ceilingSchemas = guideSchemas;
         const ceilingNames = ceilingSchemas.map((s) => s.function.name);
