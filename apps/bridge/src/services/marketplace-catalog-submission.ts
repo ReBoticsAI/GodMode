@@ -115,12 +115,99 @@ function buildCatalogEntry(
   return entry;
 }
 
+async function pluginManifestBlockers(
+  token: string,
+  pluginRepo: string,
+  pluginRef: string
+): Promise<CommunityCatalogSubmissionBlocker[]> {
+  const match = pluginRepo.trim().match(
+    /^https:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/?$/
+  );
+  if (!match) {
+    return [
+      {
+        code: "manifest",
+        message: "Could not resolve the plugin repo to read godmode.plugin.json.",
+      },
+    ];
+  }
+  const [, owner, repo] = match;
+  let manifest: Record<string, unknown>;
+  try {
+    const file = await getGithubFileContent(
+      token,
+      owner,
+      repo,
+      "godmode.plugin.json",
+      pluginRef
+    );
+    manifest = JSON.parse(decodeGithubContent(file)) as Record<string, unknown>;
+  } catch (err) {
+    return [
+      {
+        code: "manifest",
+        message: `Could not read godmode.plugin.json at ${pluginRef}: ${
+          err instanceof Error ? err.message : String(err)
+        }`,
+      },
+    ];
+  }
+
+  const blockers: CommunityCatalogSubmissionBlocker[] = [];
+  const capabilities =
+    manifest.capabilities && typeof manifest.capabilities === "object"
+      ? (manifest.capabilities as Record<string, unknown>)
+      : null;
+  const records = capabilities?.records as
+    | { names?: unknown }
+    | undefined;
+  const tools = capabilities?.tools as { names?: unknown } | undefined;
+  const recordNames = Array.isArray(records?.names)
+    ? records.names.map(String)
+    : [];
+  const toolNames = Array.isArray(tools?.names) ? tools.names.map(String) : [];
+
+  if (Array.isArray(manifest.objectTypes)) {
+    for (const def of manifest.objectTypes) {
+      const name =
+        def && typeof def === "object"
+          ? String((def as Record<string, unknown>).name ?? "")
+          : "";
+      if (name && !recordNames.includes(name)) {
+        blockers.push({
+          code: "capabilities_records",
+          message: `ObjectType ${name} must be declared in capabilities.records.names.`,
+        });
+      }
+    }
+  }
+  if (manifest.bridge && toolNames.length === 0 && recordNames.length === 0) {
+    blockers.push({
+      code: "capabilities_bridge",
+      message:
+        "Bridge plugins must declare capabilities.tools.names or capabilities.records.names before Community submission.",
+    });
+  }
+  if (manifest.web) {
+    const entry =
+      manifest.web && typeof manifest.web === "object"
+        ? String((manifest.web as Record<string, unknown>).entry ?? "")
+        : "";
+    if (!entry) {
+      blockers.push({
+        code: "web_entry",
+        message: "web.entry is required when the manifest declares a web plugin.",
+      });
+    }
+  }
+  return blockers;
+}
+
 function submissionBlockers(
   entry: Record<string, unknown>,
   installType: CommunityCatalogInstallType
 ): CommunityCatalogSubmissionBlocker[] {
   const blockers: CommunityCatalogSubmissionBlocker[] = [];
-  if (!entry.title) blockers.push({ code: "title", message: "Title is required." });
   if (!entry.description) blockers.push({ code: "description", message: "Description is required." });
   if (!entry.pluginRepo) {
     blockers.push({ code: "pluginRepo", message: "pluginRepo (GitHub repo URL) is required." });
@@ -180,8 +267,10 @@ export async function prepareCommunityCatalogSubmission(opts: {
   assertCatalogId(id);
 
   let githubLogin: string | null = null;
+  let githubToken: string | null = null;
   try {
     const token = await resolveCodingGithubAccessToken(opts.userDb);
+    githubToken = token;
     const user = await getGithubAuthenticatedUser(token);
     githubLogin = String(user.login ?? "").trim() || null;
   } catch {
@@ -202,6 +291,21 @@ export async function prepareCommunityCatalogSubmission(opts: {
   const author = repoOwner || githubLogin || "";
   const entry = buildCatalogEntry({ ...opts.input, id }, author || "unknown");
   blockers.push(...submissionBlockers(entry, opts.input.installType));
+
+  if (
+    githubToken &&
+    opts.input.installType === "plugin" &&
+    String(entry.pluginRepo ?? "").trim() &&
+    String(entry.pluginRef ?? "").trim()
+  ) {
+    blockers.push(
+      ...(await pluginManifestBlockers(
+        githubToken,
+        String(entry.pluginRepo),
+        String(entry.pluginRef)
+      ))
+    );
+  }
 
   return {
     entry,
