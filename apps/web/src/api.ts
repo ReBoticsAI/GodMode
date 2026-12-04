@@ -1985,6 +1985,25 @@ export const fetchAiHarnessComponent = (agentId: string, componentId: string) =>
     `/ai/agents/${agentId}/harness-components/${componentId}`
   );
 
+export interface HarnessLibraryEntry {
+  id: string;
+  category: "harness_index" | "harness_experience" | string;
+  text: string;
+  source: string;
+  updatedAt: string;
+  score: number;
+}
+
+export const fetchAiHarnessLibrary = (
+  agentId: string,
+  task = "",
+  limit = 5
+) =>
+  api<{ entries: HarnessLibraryEntry[] }>(
+    `/ai/agents/${agentId}/harness-library?task=${encodeURIComponent(task)}&limit=${limit}`,
+    { cache: "no-store" }
+  );
+
 export const proposeAiHarnessEdit = (
   agentId: string,
   componentId: string,

@@ -12,6 +12,7 @@ import {
   runHarnessLoop,
   type HarnessLoopCandidateInput,
 } from "../harness-loop.js";
+import { searchHarnessLibrary } from "../harness-library.js";
 
 const TASK =
   "Create a browser session and navigate to the page in the browser stage.";
@@ -77,6 +78,36 @@ describe("harness loop (#864)", () => {
     expect(retry.ok).toBe(true);
     expect(retry.coverage).toBeGreaterThan(0);
     expect(retry.guidance).toContain("browser_navigate");
+
+    expect(result.composition.library?.indexId).toBeTruthy();
+    expect(result.composition.library?.experienceId).toBeTruthy();
+    const libraryRows = db
+      .prepare(
+        `SELECT category, text FROM ai_memories
+          WHERE agent_id = 'intelligence' AND source = 'harness-loop'
+          ORDER BY category`
+      )
+      .all() as Array<{ category: string; text: string }>;
+    expect(libraryRows.map((row) => row.category)).toEqual([
+      "harness_experience",
+      "harness_index",
+    ]);
+    expect(
+      libraryRows.some((row) => row.text.includes("browser_session_create"))
+    ).toBe(true);
+    expect(
+      libraryRows.some((row) => row.text.includes("Harness EXPERIENCE"))
+    ).toBe(true);
+
+    const hits = searchHarnessLibrary(
+      db,
+      "intelligence",
+      "browser session navigation",
+      5
+    );
+    expect(hits.length).toBeGreaterThan(0);
+    expect(hits[0]?.score).toBeGreaterThan(0);
+    expect(hits[0]?.text).toContain("browser");
   });
 
   it("stages a guardrail edit for approval instead of applying it", async () => {

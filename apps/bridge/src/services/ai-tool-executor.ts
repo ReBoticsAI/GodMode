@@ -80,6 +80,7 @@ import {
   readHarnessComponent,
   type HarnessComponentId,
 } from "./harness-components.js";
+import { searchHarnessLibrary } from "./harness-library.js";
 import { objectTypeAutoToolDefs } from "../kernel/auto-tools.js";
 import type { OperationContext } from "../kernel/adapter-registry.js";
 import {
@@ -2600,6 +2601,14 @@ export async function executeTool(
         throw new Error(result.error ?? "propose_harness_edit failed");
       }
       return result;
+    }
+    case "search_harness_library": {
+      const agentId = ctx.activeAgentId ?? "intelligence";
+      const task = args.task != null ? String(args.task) : "";
+      const limit = Number(args.limit) || 5;
+      return {
+        entries: searchHarnessLibrary(ctx.db, agentId, task, limit),
+      };
     }
     case "delegate_to_subagent": {
       if (!ctx.llm) throw new Error("Subagent delegation requires LLM context");

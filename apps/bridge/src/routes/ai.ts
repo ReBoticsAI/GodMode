@@ -138,6 +138,7 @@ import {
   readHarnessComponent,
   type HarnessComponentId,
 } from "../services/harness-components.js";
+import { searchHarnessLibrary } from "../services/harness-library.js";
 import {
   AiDatasetBuilder,
   type DatasetSource,
@@ -1440,6 +1441,23 @@ export function createAiRouter(
       components: listHarnessComponents(scope.db, req.params.id, {
         tenantId: scope.tenantId,
       }),
+    });
+  });
+
+  /** Harness2 edit library: INDEX and EXPERIENCE from adopted loops (#865). */
+  router.get("/agents/:id/harness-library", (req, res) => {
+    const scope = resolveAgentScope(req, req.params.id, "viewer");
+    if (!scope) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    const task = typeof req.query.task === "string" ? req.query.task : "";
+    const limit = Math.min(
+      10,
+      Math.max(1, Number(req.query.limit) || 5)
+    );
+    res.json({
+      entries: searchHarnessLibrary(scope.db, req.params.id, task, limit),
     });
   });
 

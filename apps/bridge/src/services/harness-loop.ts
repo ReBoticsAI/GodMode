@@ -18,6 +18,8 @@ import {
   proposeHarnessEdit,
   type HarnessComponentId,
 } from "./harness-components.js";
+import { recordHarnessLibrary } from "./harness-library.js";
+import { coverage } from "./harness-text.js";
 import {
   assemblePrompt,
   getDefaultPromptFlowConfig,
@@ -62,6 +64,7 @@ export type HarnessLoopComposition = {
   proposalId?: string;
   applied?: boolean;
   next?: string;
+  library?: { indexId: string; experienceId: string };
 };
 
 export type RunHarnessLoopInput = {
@@ -83,47 +86,6 @@ const MAX_CANDIDATES = 3;
 const DEFAULT_MAX_PROBES = 3;
 const MIN_PROBES = 1;
 const MAX_PROBES = 6;
-
-const STOP_WORDS = new Set([
-  "the",
-  "and",
-  "for",
-  "with",
-  "before",
-  "after",
-  "when",
-  "then",
-  "that",
-  "this",
-  "from",
-  "into",
-  "your",
-  "have",
-  "will",
-  "should",
-  "must",
-  "need",
-  "please",
-]);
-
-function taskTerms(task: string): string[] {
-  return [
-    ...new Set(
-      task
-        .toLowerCase()
-        .split(/[^a-z0-9_]+/)
-        .map((word) => word.trim())
-        .filter((word) => word.length > 3 && !STOP_WORDS.has(word))
-    ),
-  ];
-}
-
-function coverage(task: string, text: string): number {
-  const terms = taskTerms(task);
-  if (!terms.length) return 0;
-  const lower = text.toLowerCase();
-  return terms.filter((term) => lower.includes(term)).length / terms.length;
-}
 
 function isEditableComponent(
   componentId: HarnessComponentId
@@ -371,12 +333,20 @@ export async function runHarnessLoop(
       } else if (edit.applied) {
         winner.candidate.status = "adopted";
         appliedCount = 1;
+        const library = recordHarnessLibrary(db, {
+          agentId,
+          task,
+          componentId: winner.candidate.componentId,
+          content: winner.candidate.content,
+          runId,
+        });
         composition = {
           selectedIndex: winner.index,
           decision: "adopted",
           reason: `Applied ${winner.candidate.componentId} after a positive probe.`,
           applied: true,
           next: edit.next,
+          library,
         };
         status = "adopted";
       } else {
