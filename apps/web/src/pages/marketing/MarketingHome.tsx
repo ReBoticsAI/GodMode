@@ -79,7 +79,7 @@ export default function MarketingHome() {
           className="aspect-video w-full bg-black object-cover object-top"
           width={1280}
           height={720}
-          poster="/marketing/godmode-hero-poster.png?v=1"
+          poster="/marketing/godmode-hero-poster.png?v=2"
           autoPlay
           muted
           loop
@@ -87,7 +87,7 @@ export default function MarketingHome() {
           controls
           preload="metadata"
         >
-          <source src="/marketing/godmode-hero.mp4?v=1" type="video/mp4" />
+          <source src="/marketing/godmode-hero.webm?v=2" type="video/webm" />
         </video>
         <CardHeader className="gap-2 px-4 py-6 sm:px-6">
           <CardTitle className={cn(marketingCardTitleClass, "text-2xl sm:text-3xl")}>

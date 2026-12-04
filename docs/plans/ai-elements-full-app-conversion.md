@@ -15,8 +15,8 @@ Current web app:
 - 8 admin panels.
 - 52 AI settings panels.
 - 46 feature images in `apps/web/public/features`, mirrored in `docs/assets/features`.
-- Hero video: `apps/web/public/marketing/godmode-hero.mp4`.
-- README demo: `docs/assets/readme/demo.gif` and `demo.mp4`.
+- Hero video: `apps/web/public/marketing/godmode-hero.webm`.
+- README demo: `docs/assets/readme/demo.gif` and `demo.webm`.
 - 4 files import AI Elements primitives today: `ChatTurn`, `IntelligencePanel`, `MessageBubble`, `MessageThread`.
 - 178 files import core shadcn primitives.
 

@@ -8,8 +8,8 @@
 
 <!-- Hero demo: GitHub inline video needs a github.com CDN URL (release or user-attachments). Local/repo path kept as fallback. -->
 <video
-  src="https://github.com/ReBoticsAI/GodMode/releases/download/demo-assets/demo.mp4"
-  poster="docs/assets/readme/hero-home.png"
+  src="https://github.com/ReBoticsAI/GodMode/releases/download/demo-assets/demo.webm"
+  poster="docs/assets/readme/godmode-hero-poster.png"
   width="900"
   controls
   muted
@@ -17,12 +17,12 @@
   loop
   playsinline
 >
-  <a href="docs/assets/readme/demo.mp4">GodMode chat-first shell demo (MP4)</a>
+  <a href="docs/assets/readme/demo.webm">GodMode chat-first shell demo (WebM)</a>
 </video>
 
 ![GodMode chat-first shell](docs/assets/readme/demo.gif)
 
-> Demo also as [MP4](docs/assets/readme/demo.mp4) · [GIF](docs/assets/readme/demo.gif)
+> Demo also as [WebM](docs/assets/readme/demo.webm) · [GIF](docs/assets/readme/demo.gif)
 
 ## Why GodMode
 
