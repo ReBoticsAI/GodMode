@@ -477,10 +477,18 @@ export function readHarnessComponent(
       };
     }
     case "middleware_plugins": {
-      const installed =
-        opts.tenantId != null
-          ? listInstalledPlugins(getCloudDb(), opts.tenantId)
-          : [];
+      let installed: Array<{
+        plugin_id: string;
+        version: string;
+        state: string;
+      }> = [];
+      if (opts.tenantId != null) {
+        try {
+          installed = listInstalledPlugins(getCloudDb(), opts.tenantId);
+        } catch {
+          installed = [];
+        }
+      }
       return {
         ...summary,
         content: [
