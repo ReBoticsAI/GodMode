@@ -21,6 +21,53 @@ const RSI_AUTONOMY_ACTIONS: ActionDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    name: "run_harness_loop",
+    label: "Run Harness Loop",
+    target: "record",
+    effect: "write",
+    execution: "sync",
+    roles: [...ownerRoles],
+    confirmation: { required: true },
+    idempotency: { required: true },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      required: ["task", "candidates"],
+      properties: {
+        task: { type: "string", minLength: 1 },
+        agentId: { type: "string" },
+        gapId: { type: "string" },
+        maxProbes: { type: "integer", minimum: 1, maximum: 6 },
+        candidates: {
+          type: "array",
+          minItems: 1,
+          maxItems: 3,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["componentId", "content"],
+            properties: {
+              componentId: {
+                enum: [
+                  "system_prompt",
+                  "guardrails",
+                  "memory",
+                  "skills",
+                  "tool_guidance",
+                  "scripts",
+                ],
+              },
+              content: { type: "string", minLength: 1 },
+              title: { type: "string" },
+              description: { type: "string" },
+              targetId: { type: "string" },
+            },
+          },
+        },
+      },
+    },
+  },
 ];
 
 const RSI_RUN_ACTIONS: ActionDef[] = [
