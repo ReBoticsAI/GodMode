@@ -2719,6 +2719,85 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
       required: ["id"],
     },
   },
+  // --- Training (Local trainer / Autoresearch) ---
+  {
+    name: "list_training_backends",
+    description:
+      "List registered model training backends and whether each is available on this host. Call before start_training.",
+    mode: "auto",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "list_training_jobs",
+    description: "List recent training jobs with status and progress.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        limit: { type: "integer", description: "Max jobs (default 20, cap 100)." },
+      },
+    },
+  },
+  {
+    name: "get_training_job",
+    description: "Get one training job by id, including status, progress, and error.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: { id: { type: "string" } },
+      required: ["id"],
+    },
+  },
+  {
+    name: "list_training_datasets",
+    description:
+      "List built training datasets available to start_training.",
+    mode: "auto",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "start_training",
+    description:
+      "Start a LoRA/QLoRA or external-script training job. Requires confirmation. One trainer runs at a time. Check list_training_backends and list_training_datasets first.",
+    mode: "confirm",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        adapterName: { type: "string", description: "Adapter name." },
+        datasetId: { type: "string", description: "Built dataset id." },
+        datasetPath: {
+          type: "string",
+          description: "Absolute dataset path when no datasetId is used.",
+        },
+        baseModel: { type: "string" },
+        backendId: { type: "string" },
+        epochs: { type: "number" },
+        learningRate: { type: "number" },
+        loraRank: { type: "integer" },
+        budgetSeconds: { type: "integer" },
+        domain: { type: "string" },
+        description: { type: "string" },
+      },
+      required: ["adapterName"],
+    },
+  },
+  {
+    name: "cancel_training",
+    description:
+      "Cancel the active training job. Requires confirmation. Returns cancelled=false when no job is running.",
+    mode: "confirm",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        id: {
+          type: "string",
+          description: "Optional job id. Only the active job can be cancelled.",
+        },
+      },
+    },
+  },
   // --- DM / chat ---
   {
     name: "list_sqlite_universe",

@@ -287,6 +287,8 @@ import {
   updateNotebook,
   type NotebookSourceKind,
 } from "./notebook-service.js";
+import { getAiTrainingManager } from "./ai-training-manager.js";
+import { AiDatasetBuilder } from "./ai-dataset-builder.js";
 import {
   getConversationForUser,
   listConversationsForUser,
@@ -1579,6 +1581,29 @@ function notebookScope(
     );
   }
   return { notebookId, tenantId: ctx.tenantId, userId: ctx.userId };
+}
+
+/** Trim training log/config blobs out of tool results. */
+function trainingJobSummary(row: {
+  id: string;
+  adapter_id: string;
+  status: string;
+  progress: number;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}) {
+  return {
+    id: row.id,
+    adapterId: row.adapter_id,
+    status: row.status,
+    progress: row.progress,
+    error: row.error,
+    createdAt: row.created_at,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
+  };
 }
 
 function isPlatformAdmin(userId?: string): boolean {
@@ -4615,6 +4640,110 @@ export async function executeTool(
       if (args.id) return getPageById(String(args.id), wikiDb);
       if (args.slug) return getPageBySlug(String(args.slug), wikiScope(ctx));
       throw new Error("id or slug required");
+    }
+
+    case "list_training_backends": {
+      return getAiTrainingManager(ctx.db).listBackends();
+    }
+
+    case "list_training_jobs": {
+      const raw = Number(args.limit);
+      const limit = Number.isFinite(raw) && raw > 0 ? Math.min(100, Math.floor(raw)) : 20;
+      return getAiTrainingManager(ctx.db).listJobs(limit).map(trainingJobSummary);
+    }
+
+    case "get_training_job": {
+      const id = String(args.id ?? "").trim();
+      if (!id) throw new Error("id required");
+      const job = getAiTrainingManager(ctx.db).getJob(id);
+      if (!job) throw new Error(`Training job not found: ${id}`);
+      return trainingJobSummary(job);
+    }
+
+    case "list_training_datasets": {
+      return ctx.db
+        .prepare(
+          `SELECT id, name, domain, path, row_count, updated_at
+             FROM ai_datasets ORDER BY updated_at DESC`
+        )
+        .all();
+    }
+
+    case "start_training": {
+      if (!ctx.userId || !ctx.tenantId) {
+        throw new Error("Training requires a signed-in user and workspace.");
+      }
+      const manager = getAiTrainingManager(ctx.db);
+      const adapterName = String(args.adapterName ?? "").trim();
+      if (!adapterName) throw new Error("adapterName required");
+      const backends = manager.listBackends();
+      const requestedBackend =
+        typeof args.backendId === "string" ? args.backendId.trim() : "";
+      const backend = requestedBackend
+        ? backends.find((candidate) => candidate.id === requestedBackend)
+        : backends.find((candidate) => candidate.available);
+      if (!backend) {
+        throw new Error(
+          requestedBackend
+            ? `Unknown training backend: ${requestedBackend}. Available: ${backends.map((b) => b.id).join(", ")}.`
+            : "No training backend is available on this host. Install a Local trainer or the Train studio plugin backend."
+        );
+      }
+      if (!backend.available) {
+        throw new Error(
+          `Training backend "${backend.id}" is not available on this host. Available: ${backends.filter((b) => b.available).map((b) => b.id).join(", ") || "(none)"}.`
+        );
+      }
+      const epochs = Number(args.epochs);
+      const learningRate = Number(args.learningRate);
+      const loraRank = Number(args.loraRank);
+      const budgetSeconds = Number(args.budgetSeconds);
+      const jobId = await manager.startJob({
+        adapterName,
+        ...(typeof args.datasetId === "string" && args.datasetId.trim()
+          ? { datasetId: args.datasetId.trim() }
+          : {}),
+        ...(typeof args.datasetPath === "string" && args.datasetPath.trim()
+          ? { datasetPath: args.datasetPath.trim() }
+          : {}),
+        ...(typeof args.baseModel === "string" && args.baseModel.trim()
+          ? { baseModel: args.baseModel.trim() }
+          : {}),
+        backendId: backend.id,
+        ...(Number.isFinite(epochs) ? { epochs } : {}),
+        ...(Number.isFinite(learningRate) ? { learningRate } : {}),
+        ...(Number.isFinite(loraRank) ? { loraRank: Math.floor(loraRank) } : {}),
+        ...(Number.isFinite(budgetSeconds)
+          ? { budgetSeconds: Math.floor(budgetSeconds) }
+          : {}),
+        ...(typeof args.domain === "string" && args.domain.trim()
+          ? { domain: args.domain.trim() }
+          : {}),
+        ...(typeof args.description === "string" && args.description.trim()
+          ? { description: args.description.trim() }
+          : {}),
+      });
+      const job = manager.getJob(jobId);
+      return {
+        backendId: backend.id,
+        job: job ? trainingJobSummary(job) : { id: jobId },
+      };
+    }
+
+    case "cancel_training": {
+      const manager = getAiTrainingManager(ctx.db);
+      const id = typeof args.id === "string" ? args.id.trim() : "";
+      if (id) {
+        const job = manager.getJob(id);
+        if (!job) throw new Error(`Training job not found: ${id}`);
+      }
+      const cancelled = manager.cancelJob();
+      return {
+        cancelled,
+        message: cancelled
+          ? "Training job cancelled."
+          : "No active training job to cancel. Completed or queued jobs are unchanged.",
+      };
     }
 
     case "list_notebooks": {
