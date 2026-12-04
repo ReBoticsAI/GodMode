@@ -2151,7 +2151,10 @@ export interface ReflectionProposal {
 }
 
 export const fetchAgentReflection = (agentId: string) =>
-  api<{ reflection: AgentReflectionConfig }>(`/ai/agents/${agentId}/reflection`);
+  api<{ reflection: AgentReflectionConfig }>(
+    `/ai/agents/${agentId}/reflection`,
+    { cache: "no-store" }
+  );
 
 export const patchAgentReflection = (
   agentId: string,
@@ -2179,7 +2182,8 @@ export const fetchReflectionProposals = (
   status: "pending" | "approved" | "rejected" | "all" = "pending"
 ) =>
   api<{ proposals: ReflectionProposal[] }>(
-    `/ai/agents/${agentId}/reflection/proposals?status=${status}`
+    `/ai/agents/${agentId}/reflection/proposals?status=${status}`,
+    { cache: "no-store" }
   );
 
 export const approveReflectionProposal = (id: string) =>
@@ -2246,9 +2250,11 @@ function rsiAutonomyDto(row: RecordRowClient): RsiAutonomyConfig {
 }
 
 export const fetchRsiAutonomy = () =>
-  api<RecordRowClient>("/records/RsiAutonomy/rsi").then((row) => ({
-    autonomy: rsiAutonomyDto(row),
-  }));
+  api<RecordRowClient>("/records/RsiAutonomy/rsi", { cache: "no-store" }).then(
+    (row) => ({
+      autonomy: rsiAutonomyDto(row),
+    })
+  );
 
 export const patchRsiAutonomy = (patch: Partial<RsiAutonomyConfig>) => {
   const data: Record<string, unknown> = {};
@@ -2262,7 +2268,8 @@ export const patchRsiAutonomy = (patch: Partial<RsiAutonomyConfig>) => {
 
 export const fetchRsiRuns = (limit = 10) =>
   api<{ records: RecordRowClient[] }>(
-    `/records/RsiRun?limit=${limit}&direction=desc`
+    `/records/RsiRun?limit=${limit}&direction=desc`,
+    { cache: "no-store" }
   ).then((page) => ({ runs: page.records.map((row) => rowDto<RsiRun>(row)) }));
 
 export const runRsiCycle = () =>
