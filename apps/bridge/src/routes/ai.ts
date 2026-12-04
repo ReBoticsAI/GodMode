@@ -1435,22 +1435,28 @@ export function createAiRouter(
   });
 
   router.post("/rsi/run", async (req, res) => {
-    const result = await runRsiCycle(
-      {
-        db: tdb(req),
-        llm,
-        tenantId: req.tenantId ?? null,
-        bus,
-        agentId:
-          typeof req.body?.agentId === "string" && req.body.agentId.trim()
-            ? req.body.agentId.trim()
-            : "intelligence",
-        userId: req.user?.id,
-        isAdmin: Boolean(req.user?.isAdmin),
-      },
-      "manual"
-    );
-    res.json(result);
+    try {
+      const result = await runRsiCycle(
+        {
+          db: tdb(req),
+          llm,
+          tenantId: req.tenantId ?? null,
+          bus,
+          agentId:
+            typeof req.body?.agentId === "string" && req.body.agentId.trim()
+              ? req.body.agentId.trim()
+              : "intelligence",
+          userId: req.user?.id,
+          isAdmin: Boolean(req.user?.isAdmin),
+        },
+        "manual"
+      );
+      res.json(result);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      console.error("[rsi] run failed:", message);
+      res.status(500).json({ error: message });
+    }
   });
 
   router.post("/rsi/runs/:id/rollback", (req, res) => {
