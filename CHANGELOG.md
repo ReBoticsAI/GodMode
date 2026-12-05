@@ -4,10 +4,19 @@ All notable changes to GodMode are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [2.0.0] - 2026-12-05
+
+GodMode v2.0.0 is the chat-first Command Center launch. It ships the AI Elements visual system across the app, the unified agent capability path, fully automatic RSI with Harness2 convergence, and the Cloud deploy.
 
 ### Added
 
+- RSI and Harness2 converge into one reflection-driven improvement loop. One
+  policy, one audit feed, one UI, shared probes, bench checks, and rollback.
+- One Self-improvement card in Knowledge: triggers, budgets, allowlists, bench,
+  run history by kind, and rollback.
+- Harness edit library with INDEX and EXPERIENCE Memory rows, plus
+  `search_harness_library`.
+- `npm run audit:naming` and the public naming guardrail.
 - Architecture hub under `docs/architecture/` (Command Center overview, turn
   timeline, per-system breakdowns) plus `docs/NAMING.md` for marketing vs
   internal names (Inference Router, Systems‑1 Prompt Router, RSI, Metadata Kernel).
@@ -17,6 +26,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 
+- RSI defaults to `auto` and scheduled daily at 3:00 AM. The default bench suite
+  is `bench-router-trivial`, with 3 runs per day and 3 applies per run.
+- Harness runs share the RSI kill switch, daily budget, bench, and audit feed.
+  Open capability gaps are picked up by auto cycles.
+- Rollback restores system prompt, tool guidance, rule, memory, and skill changes,
+  and deletes newly created targets.
 - Chat-first shell is primary UX (Directory, chat, unified drawer). Graph chrome
   is not first land.
 - Directory personal plane is titled by first name only. Wiki is a top-level
@@ -37,6 +52,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Removed
 
+- Separate RSI autonomy and Harness2 execution paths are replaced by one
+  improvement loop.
 - Built-in `#thegame` Cloud Chat channel and its channel bot, with durable
   channel, handle, and agent data deleted by migrations.
 - Standalone Coding, Browser, Bank, and Platform API keys Directory rows.
