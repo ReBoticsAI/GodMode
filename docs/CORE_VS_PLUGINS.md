@@ -32,6 +32,6 @@ Track as **on-the-fence** when the capability might become Core later if most us
 
 ## Labels
 
-- `core`: Control Center completeness work
+- `core`: Command Center completeness work
 - `on-the-fence`: may graduate to Core later
 - `plugin-backlog`: useful, not for most users; prefer Marketplace
