@@ -18,6 +18,7 @@ import {
   proposeHarnessEdit,
   type HarnessComponentId,
 } from "./harness-components.js";
+import { approveReflectionProposal } from "./reflection-proposals.js";
 import { recordHarnessLibrary } from "./harness-library.js";
 import { coverage } from "./harness-text.js";
 import {
@@ -26,7 +27,14 @@ import {
 } from "./prompt-assembler.js";
 import {
   ensureRsiSchema,
+  getRsiAutonomy,
   getRsiRun,
+  memorySnapshot,
+  rsiRunBudgetExceeded,
+  ruleSnapshot,
+  skillSnapshot,
+  type RsiAppliedChange,
+  type RsiHarnessComponent,
   type RsiRunRow,
 } from "./rsi-autonomy.js";
 
@@ -73,6 +81,8 @@ export type RunHarnessLoopInput = {
   gapId?: string;
   candidates: HarnessLoopCandidateInput[];
   maxProbes?: number;
+  /** Where the loop was triggered from. */
+  source?: "chat-build" | "gap" | "manual";
 };
 
 export type RunHarnessLoopResult = {
@@ -203,15 +213,63 @@ function clampProbeBudget(raw: number | undefined, candidateCount: number): numb
 
 function insertRun(
   db: AppDatabase,
-  summary: Record<string, unknown>
+  opts: {
+    mode: string;
+    source: string;
+    summary: Record<string, unknown>;
+  }
 ): string {
   ensureRsiSchema(db);
   const id = randomUUID();
   db.prepare(
-    `INSERT INTO ai_rsi_runs (id, mode, trigger, status, started_at, summary_json)
-     VALUES (?, 'auto', 'harness-loop', 'running', datetime('now'), ?)`
-  ).run(id, JSON.stringify(summary));
+    `INSERT INTO ai_rsi_runs
+       (id, kind, mode, source, trigger, status, started_at, summary_json)
+     VALUES (?, 'harness', ?, ?, 'harness-loop', 'running', datetime('now'), ?)`
+  ).run(id, opts.mode, opts.source, JSON.stringify(opts.summary));
   return id;
+}
+
+function snapshotBefore(
+  db: AppDatabase,
+  agentId: string,
+  componentId: HarnessComponentId,
+  targetId: string
+): { before: RsiAppliedChange["before"]; hasBefore: boolean } {
+  if (componentId === "system_prompt") {
+    const agent = getAgent(db, agentId);
+    return {
+      before: { systemPrompt: agent?.systemPrompt ?? "" },
+      hasBefore: Boolean(agent),
+    };
+  }
+  if (componentId === "tool_guidance") {
+    const agent = getAgent(db, agentId);
+    return {
+      before: { toolGuidance: getHarnessToolGuidance(agent) },
+      hasBefore: Boolean(agent),
+    };
+  }
+  if (componentId === "guardrails") {
+    const before = ruleSnapshot(db, targetId, agentId);
+    return { before: before ?? {}, hasBefore: Boolean(before) };
+  }
+  if (componentId === "memory") {
+    const before = memorySnapshot(db, targetId, agentId);
+    return { before: before ?? {}, hasBefore: Boolean(before) };
+  }
+  const before = skillSnapshot(db, targetId, agentId);
+  return { before: before ?? {}, hasBefore: Boolean(before) };
+}
+
+function proposalChangeType(
+  componentId: HarnessComponentId
+): "proposal_rule" | "proposal_memory" | "proposal_skill" | null {
+  if (componentId === "guardrails") return "proposal_rule";
+  if (componentId === "memory") return "proposal_memory";
+  if (componentId === "skills" || componentId === "scripts") {
+    return "proposal_skill";
+  }
+  return null;
 }
 
 function finishRun(
@@ -257,17 +315,54 @@ export async function runHarnessLoop(
     deps.probe ??
     (({ task: probeTask, candidate }) =>
       defaultHarnessProbe(db, agentId, probeTask, candidate));
+  const policy = getRsiAutonomy(db);
+  const source = input.source ?? "chat-build";
 
   const summary: Record<string, unknown> = {
     kind: "harness_loop",
     agentId,
     task,
+    source,
     gapId: input.gapId ?? null,
     budget: { maxCandidates: MAX_CANDIDATES, maxProbes },
     candidates,
     composition: null,
+    changes: [],
   };
-  const runId = insertRun(db, summary);
+
+  const blocked = (reason: string): RunHarnessLoopResult => {
+    const runId = insertRun(db, {
+      mode: policy.mode,
+      source,
+      summary: { ...summary, reason },
+    });
+    const run = finishRun(db, runId, {
+      status: "error",
+      summary: { ...summary, reason },
+      appliedCount: 0,
+      proposalCount: 0,
+      error: reason,
+    });
+    return {
+      status: "error",
+      run,
+      candidates,
+      composition: {
+        selectedIndex: null,
+        decision: "error",
+        reason,
+      },
+    };
+  };
+
+  if (policy.killSwitch) {
+    return blocked("RSI kill switch is on");
+  }
+  if (rsiRunBudgetExceeded(db)) {
+    return blocked("RSI daily run budget reached");
+  }
+
+  const runId = insertRun(db, { mode: policy.mode, source, summary });
 
   try {
     for (let index = 0; index < maxProbes; index += 1) {
@@ -306,6 +401,7 @@ export async function runHarnessLoop(
     let status: RunHarnessLoopResult["status"];
     let appliedCount = 0;
     let proposalCount = 0;
+    const changes: RsiAppliedChange[] = [];
 
     if (!winner) {
       composition = {
@@ -315,14 +411,24 @@ export async function runHarnessLoop(
       };
       status = "kept";
     } else {
+      const componentId = winner.candidate.componentId;
+      const directBefore =
+        componentId === "system_prompt" || componentId === "tool_guidance"
+          ? snapshotBefore(db, agentId, componentId, agentId)
+          : null;
       const edit = proposeHarnessEdit(db, {
         agentId,
-        componentId: winner.candidate.componentId,
+        componentId,
         content: winner.candidate.content,
         title: winner.candidate.title,
         description: winner.candidate.description,
         targetId: winner.candidate.targetId,
       });
+      const editTargetId =
+        edit.targetId ?? winner.candidate.targetId ?? agentId;
+      const autoAllowed =
+        policy.mode === "auto" &&
+        policy.allowHarnessComponents.includes(componentId as RsiHarnessComponent);
       if (!edit.ok) {
         composition = {
           selectedIndex: winner.index,
@@ -333,29 +439,82 @@ export async function runHarnessLoop(
       } else if (edit.applied) {
         winner.candidate.status = "adopted";
         appliedCount = 1;
+        changes.push({
+          type: "harness_edit",
+          componentId: componentId as RsiHarnessComponent,
+          targetId: editTargetId,
+          before: directBefore?.before ?? {},
+          after: winner.candidate.content,
+        });
         const library = recordHarnessLibrary(db, {
           agentId,
           task,
-          componentId: winner.candidate.componentId,
+          componentId,
           content: winner.candidate.content,
           runId,
         });
         composition = {
           selectedIndex: winner.index,
           decision: "adopted",
-          reason: `Applied ${winner.candidate.componentId} after a positive probe.`,
+          reason: `Applied ${componentId} after a positive probe.`,
           applied: true,
           next: edit.next,
           library,
         };
         status = "adopted";
+      } else if (edit.proposalId && autoAllowed) {
+        const changeType = proposalChangeType(componentId);
+        const pre = snapshotBefore(db, agentId, componentId, editTargetId);
+        const approved = approveReflectionProposal(db, edit.proposalId);
+        if (approved && changeType) {
+          winner.candidate.status = "adopted";
+          appliedCount = 1;
+          changes.push({
+            type: changeType,
+            targetId: editTargetId,
+            ...(changeType === "proposal_memory"
+              ? { memoryId: editTargetId }
+              : {}),
+            proposalId: edit.proposalId,
+            before: pre.before,
+            deleteOnRollback: !pre.hasBefore,
+            after: winner.candidate.content,
+          });
+          const library = recordHarnessLibrary(db, {
+            agentId,
+            task,
+            componentId,
+            content: winner.candidate.content,
+            runId,
+          });
+          composition = {
+            selectedIndex: winner.index,
+            decision: "adopted",
+            reason: `Applied ${componentId} after a positive probe.`,
+            applied: true,
+            next: edit.next,
+            library,
+          };
+          status = "adopted";
+        } else {
+          winner.candidate.status = "awaiting_approval";
+          proposalCount = 1;
+          composition = {
+            selectedIndex: winner.index,
+            decision: "awaiting_approval",
+            reason: `Staged ${componentId} for approval after a positive probe.`,
+            proposalId: edit.proposalId,
+            next: edit.next,
+          };
+          status = "awaiting_approval";
+        }
       } else {
         winner.candidate.status = "awaiting_approval";
         proposalCount = edit.proposalId ? 1 : 0;
         composition = {
           selectedIndex: winner.index,
           decision: "awaiting_approval",
-          reason: `Staged ${winner.candidate.componentId} for approval after a positive probe.`,
+          reason: `Staged ${componentId} for approval after a positive probe.`,
           proposalId: edit.proposalId,
           next: edit.next,
         };
@@ -365,6 +524,7 @@ export async function runHarnessLoop(
 
     summary.candidates = candidates;
     summary.composition = composition;
+    summary.changes = changes;
     const run = finishRun(db, runId, {
       status:
         status === "adopted" || status === "kept"

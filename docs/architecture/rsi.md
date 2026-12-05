@@ -1,52 +1,91 @@
 ﻿# Recursive Self Improvement (RSI)
 
-Marketing name: **Recursive Self Improvement (RSI)**. Internal: dogfood, bench-tuning, Reflection proposals.
+Marketing name: **Recursive Self Improvement (RSI)**. Internal: reflection, harness loop, dogfood, bench-tuning.
 
 ## Purpose
 
-Closed loop: benchmark / dogfood suites → mission scores and routing priors → Reflection proposals (memory, rules, skills) → human approve → better routing and agent behavior.
+One improvement loop for the agent's editable harness, not the model weights:
 
 ```mermaid
 flowchart LR
-  Bench[Dogfood_benchmarks]
-  Score[Mission_scores]
-  Tune[Bench_tuning]
-  Refl[Reflection_proposals]
-  Know[Memory_Skills_Rules]
-  Bench --> Score --> Tune --> Refl --> Know
-  Know --> Bench
+  Signals[Reflection, gaps, manual Build, schedule]
+  Loop[Improvement loop]
+  Probe[Probe or bench]
+  Apply[Apply allowlisted changes]
+  Audit[ai_rsi_runs]
+  Library[Memory library]
+  Signals --> Loop --> Probe --> Apply --> Audit
+  Apply --> Library
+  Library --> Loop
 ```
+
+The loop covers memory, rules, skills, and the editable harness components: system prompt, guardrails, tool guidance, scripts, and the knowledge surfaces behind memory and skills.
 
 ## Key paths
 
-- `dogfood-runner.ts`, `bench-tuning.ts`, `mission-score.ts`
-- `rsi-autonomy.ts` (workspace policy, audit runs, rollback, capability gaps)
-- Feature: [reflection.md](../features/reflection.md), [recursive-self-improvement.md](../features/recursive-self-improvement.md)
+- `rsi-autonomy.ts`: policy, runs, capability gaps, reflection apply, rollback, gap processing.
+- `harness-loop.ts`: harness candidate probe, adoption, and library writes.
+- `reflection-runner.ts` and `reflection-proposals.ts`: reflection proposals and approval.
+- `harness-components.ts`: eight component catalog and edit paths.
+- Feature: [recursive-self-improvement.md](../features/recursive-self-improvement.md), [harness-components.md](../features/harness-components.md).
 
-## Autonomy policy
+## One policy
 
-RSI has a workspace policy stored in `ai_settings.rsi.autonomy`:
+RSI has one workspace policy in `ai_settings.rsi.autonomy`:
 
-- `off`: no automatic runs.
-- `propose` (default): run reflection and stage changes for approval.
-- `auto`: run reflection and apply allowlisted changes, bounded by `maxApplyPerRun`.
+- `off`: no automatic runs. Manual Build still works.
+- `propose`: run the loop and stage changes for approval.
+- `auto` (default): run the loop and apply allowlisted changes after a probe. This is the default.
 
-Guardrails:
+Defaults:
 
-- `killSwitch` stops the loop immediately.
-- `maxRunsPerDay` and `maxApplyPerRun` cap every cycle; the budget counts completed, partial, and error runs.
-- Every run writes `ai_rsi_runs` with status, counts, summary, error, and applied changes.
-- `rollbackRsiRun` restores the previous memory, rule, or skill state for auto-applied changes.
-- Capability gaps write `ai_rsi_capability_gaps`; when the GitHub App is configured and `fileCapabilityIssues` is on, the gap is filed as an `agent-reported` issue.
+| Setting | Value |
+|---------|-------|
+| mode | `auto` |
+| schedule | enabled, `0 3 * * *`, America/Denver |
+| allow kinds | memory, rule, skill |
+| allow harness components | system prompt, guardrails, memory, skills, tool guidance, scripts |
+| auto-build gaps | on |
+| bench suite | `bench-router-trivial` |
+| max runs per day | 3 |
+| max applies per run | 3 |
+| regression tolerance | 0.05 |
 
-Bench step: set `benchSuiteId` to a suite such as `bench-router-trivial`. Auto mode runs the suite before reflection and again after applying changes, then records `beforeAvg`, `afterAvg`, and `delta`. A drop larger than `benchRegressionTolerance` (default 0.05) rolls back the applied changes and pauses RSI by setting the kill switch. A bench error is recorded in the run summary and does not corrupt the reflection step.
+## One audit feed
 
-Scheduling: `schedule.enabled` with a cron and timezone schedules the loop through `ReflectionService.reload()`. Changing autonomy settings reloads the scheduler.
+Every run writes `ai_rsi_runs` with:
 
-Current auto apply covers new pending memories, rules, and skills, plus memory, rule, and skill update proposals. Update proposals snapshot the previous content and restore it on rollback.
+- `kind`: `reflection` or `harness`
+- `source`: `scheduled`, `manual`, `chat-build`, or `gap`
+- `mode`, `trigger`, `status`, counts, summary, error, rollback time
+- `summary.changes` for applied harness edits and staged proposal changes
 
-Inference fallback: when the local LLM server is not ready, reflection uses the same provider backend as chat with Auto routing. Non-admin workspaces use **User Inference · Auto**; admin/operator workspaces use **GodMode Inference · Auto**. This is reflected in the run audit as a normal run, and provider errors are recorded as run errors. A missing Auto route still produces an audited error. Cloud reflection is bounded to 120 seconds, and any `running` row older than five minutes is reconciled to an audited `Run interrupted` error on the next read or run.
+The UI shows both kinds in one run list.
 
-Model selection: `modelId` stores a catalog model chosen from the same picker as chat. `null` keeps Auto and the local-first behavior. A pinned provider model uses the Intelligence model config even when a local model is running; a pinned local model must be the running local model or the run records a clear error. Selecting a model in the Reflection panel also updates the Intelligence chat model.
+## Probe and apply
 
-API: kernel `RsiAutonomy` (get/update, `run_cycle`), `RsiRun` (list/get, `rollback`), and `RsiCapabilityGap` (list/get/create). Legacy GET routes remain for compatibility; mutation routes are kernel actions. UI lives with Reflection in the agent drawer.
+- Harness candidates use a deterministic task-coverage probe.
+- Knowledge and routing changes use the bench suite before and after apply.
+- In auto mode, an allowlisted candidate that passes is applied and recorded. A candidate that does not pass is kept or staged.
+- If the post-apply bench drops beyond the tolerance, the loop rolls back the applied changes and turns on the kill switch.
+- Adopted harness edits write INDEX and EXPERIENCE rows to Memory.
+
+## Capability gaps
+
+A missing tool or surface records a row in `ai_rsi_capability_gaps`. In auto mode the scheduled cycle picks up open gaps and runs the same harness loop. The chat **Build this capability now** choice triggers the loop immediately for that gap. The plugin pipeline remains the install path for code packs.
+
+## Guardrails
+
+- The kill switch stops every run, including manual harness builds.
+- Daily run and per-run apply budgets cap both loops.
+- Rollback restores reflection changes and harness edits, including deleting newly created targets.
+- Harness library rows are excluded from reflection proposals.
+- The reflection model uses the same catalog and picker as chat.
+
+## Scheduling
+
+`schedule.enabled` with a cron and timezone schedules the loop through `ReflectionService.reload()`. Changing policy reloads the scheduler.
+
+## API
+
+Kernel `RsiAutonomy` (get/update, `run_cycle`, `run_harness_loop`), `RsiRun` (list/get, `rollback`), and `RsiCapabilityGap` (list/get/create). Legacy GET routes remain for compatibility. UI lives in Knowledge with Reflection.

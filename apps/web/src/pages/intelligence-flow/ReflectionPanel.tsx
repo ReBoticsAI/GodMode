@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { CheckIcon, PlayIcon, RotateCwIcon, Undo2Icon, XIcon } from "lucide-react";
+import { CheckIcon, PlayIcon, Undo2Icon, XIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,7 @@ import {
   type CatalogModel,
   type ReflectionProposal,
   type RsiAutonomyConfig,
+  type RsiHarnessComponent,
   type RsiRun,
 } from "@/api";
 
@@ -101,6 +102,15 @@ export function ReflectionPanel() {
     saveRsi({ allowKinds: [...next] });
   };
 
+  const toggleRsiHarness = (component: RsiHarnessComponent, on: boolean) => {
+    if (!rsi) return;
+    const allowHarnessComponents = on
+      ? Array.from(new Set([...rsi.allowHarnessComponents, component]))
+      : rsi.allowHarnessComponents.filter((value) => value !== component);
+    setRsi({ ...rsi, allowHarnessComponents });
+    saveRsi({ allowHarnessComponents });
+  };
+
   const runRsi = () => {
     setRsiBusy(true);
     void runRsiCycle()
@@ -112,7 +122,10 @@ export function ReflectionPanel() {
 
   const rollbackLatest = () => {
     const latest = rsiRuns.find(
-      (run) => run.status === "ok" || run.status === "partial"
+      (run) =>
+        run.applied_count > 0 &&
+        !run.rolled_back_at &&
+        (run.status === "ok" || run.status === "partial")
     );
     if (!latest) return;
     setRsiBusy(true);
@@ -144,147 +157,16 @@ export function ReflectionPanel() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm">Reflection</CardTitle>
-          <CardDescription className="text-[11px]">
-            Periodic self-review using the main model. The agent reads recent chats and work,
-            then creates or updates its own Rules, Memories, Skills, Artifacts, and Workflows.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <div className="flex items-center justify-between gap-2">
-            <Label htmlFor="reflection-enabled" className="text-xs">
-              Enabled
-            </Label>
-            <Switch
-              id="reflection-enabled"
-              checked={config.enabled}
-              onCheckedChange={(v) => {
-                setConfig({ ...config, enabled: v });
-                save({ enabled: v });
-              }}
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <Label className="text-xs">Apply mode</Label>
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={config.mode === "approval" ? "default" : "outline"}
-                className="text-xs"
-                onClick={() => save({ mode: "approval" })}
-              >
-                Approval
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={config.mode === "auto" ? "default" : "outline"}
-                className="text-xs"
-                onClick={() => save({ mode: "auto" })}
-              >
-                Auto-apply
-              </Button>
-            </div>
-          </div>
-
-          <div className="rounded-md border p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <Label className="text-xs font-medium">Scheduled</Label>
-              <Switch
-                checked={config.schedule.enabled}
-                onCheckedChange={(v) =>
-                  save({ schedule: { ...config.schedule, enabled: v } })
-                }
-              />
-            </div>
-            <div className="grid gap-2 sm:grid-cols-2">
-              <div>
-                <Label className="text-[10px] text-muted-foreground">Cron</Label>
-                <Input
-                  className="h-8 font-mono text-xs"
-                  value={config.schedule.cron}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      schedule: { ...config.schedule, cron: e.target.value },
-                    })
-                  }
-                  onBlur={() => save({ schedule: config.schedule })}
-                />
-              </div>
-              <div>
-                <Label className="text-[10px] text-muted-foreground">Timezone</Label>
-                <Input
-                  className="h-8 text-xs"
-                  value={config.schedule.timezone}
-                  onChange={(e) =>
-                    setConfig({
-                      ...config,
-                      schedule: { ...config.schedule, timezone: e.target.value },
-                    })
-                  }
-                  onBlur={() => save({ schedule: config.schedule })}
-                />
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-md border p-3">
-            <div className="mb-2 flex items-center justify-between">
-              <Label className="text-xs font-medium">Idle trigger</Label>
-              <Switch
-                checked={config.idle.enabled}
-                onCheckedChange={(v) => save({ idle: { ...config.idle, enabled: v } })}
-              />
-            </div>
-            <div>
-              <Label className="text-[10px] text-muted-foreground">After minutes idle</Label>
-              <Input
-                type="number"
-                className="h-8 w-24 text-xs"
-                value={config.idle.afterMinutes}
-                onChange={(e) =>
-                  setConfig({
-                    ...config,
-                    idle: { ...config.idle, afterMinutes: Number(e.target.value) || 30 },
-                  })
-                }
-                onBlur={() => save({ idle: config.idle })}
-              />
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" disabled={running} onClick={reflectNow}>
-              {running ? "Queued…" : "Reflect now"}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" onClick={load}>
-              <RotateCwIcon className="size-3.5" />
-            </Button>
-          </div>
-
-          {config.lastRunAt && (
-            <p className="text-[10px] text-muted-foreground">
-              Last run: {config.lastRunAt}
-              {config.lastSummary ? ` — ${config.lastSummary.slice(0, 160)}…` : ""}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
       {rsi && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-sm">RSI autonomy</CardTitle>
+            <CardTitle className="text-sm">Self-improvement</CardTitle>
             <CardDescription className="text-[11px]">
-              Workspace self-improvement loop. Auto mode runs reflection, applies
-              allowlisted changes, and records an auditable run. When the local model
-              is down it falls back to User Inference Auto, or GodMode Inference Auto
-              for admins. Kill switch and daily budget apply to every run.
+              One loop for reflection, harness edits, capability gaps, and bench
+              checks. Auto mode applies allowlisted changes after a probe and
+              records an auditable run. When the local model is down it falls
+              back to User Inference Auto, or GodMode Inference Auto for admins.
+              The kill switch and daily budget apply to every run.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
@@ -304,6 +186,67 @@ export function ReflectionPanel() {
                   {mode}
                 </Button>
               ))}
+            </div>
+
+            <div className="rounded-md border p-3">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="reflection-enabled" className="text-xs">
+                  Reflection enabled
+                </Label>
+                <Switch
+                  id="reflection-enabled"
+                  checked={config.enabled}
+                  onCheckedChange={(v) => {
+                    setConfig({ ...config, enabled: v });
+                    save({ enabled: v });
+                  }}
+                />
+              </div>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <Label htmlFor="reflection-idle" className="text-xs">
+                  Idle trigger
+                </Label>
+                <Switch
+                  id="reflection-idle"
+                  checked={config.idle.enabled}
+                  onCheckedChange={(v) =>
+                    save({ idle: { ...config.idle, enabled: v } })
+                  }
+                />
+              </div>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <div>
+                  <Label className="text-[10px] text-muted-foreground">
+                    Idle minutes
+                  </Label>
+                  <Input
+                    type="number"
+                    className="h-8 text-xs"
+                    value={config.idle.afterMinutes}
+                    onChange={(e) =>
+                      setConfig({
+                        ...config,
+                        idle: {
+                          ...config.idle,
+                          afterMinutes: Number(e.target.value) || 30,
+                        },
+                      })
+                    }
+                    onBlur={() => save({ idle: config.idle })}
+                  />
+                </div>
+                <div className="flex items-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={running}
+                    onClick={reflectNow}
+                  >
+                    {running ? "Queued..." : "Reflect now"}
+                  </Button>
+                </div>
+              </div>
             </div>
 
             <div className="flex items-center justify-between gap-2">
@@ -450,6 +393,54 @@ export function ReflectionPanel() {
               </div>
             </div>
 
+            <div>
+              <Label className="text-[10px] text-muted-foreground">
+                Auto-apply harness components
+              </Label>
+              <div className="flex flex-wrap gap-2 pt-1">
+                {(
+                  [
+                    "system_prompt",
+                    "guardrails",
+                    "memory",
+                    "skills",
+                    "tool_guidance",
+                    "scripts",
+                  ] as const
+                ).map((component) => (
+                  <label
+                    key={component}
+                    className="flex items-center gap-1 text-[10px] text-muted-foreground"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={rsi.allowHarnessComponents.includes(component)}
+                      onChange={(e) =>
+                        toggleRsiHarness(component, e.target.checked)
+                      }
+                    />
+                    {component.replaceAll("_", " ")}
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-lg border p-2">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="rsi-gap-build" className="text-xs">
+                  Auto-build capability gaps
+                </Label>
+                <Switch
+                  id="rsi-gap-build"
+                  checked={rsi.autoBuildGaps}
+                  onCheckedChange={(v) => {
+                    setRsi({ ...rsi, autoBuildGaps: v });
+                    saveRsi({ autoBuildGaps: v });
+                  }}
+                />
+              </div>
+            </div>
+
             <div className="rounded-lg border p-2">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="rsi-schedule" className="text-xs">
@@ -528,8 +519,12 @@ export function ReflectionPanel() {
                   key={run.id}
                   className="flex flex-wrap items-center gap-2 rounded-lg border px-2 py-1 text-[10px]"
                 >
+                  <Badge variant="secondary">{run.kind}</Badge>
                   <Badge variant="outline">{run.status}</Badge>
                   <span className="text-muted-foreground">{run.started_at}</span>
+                  {run.source && (
+                    <span className="text-muted-foreground">{run.source}</span>
+                  )}
                   <span>{run.applied_count} applied</span>
                   <span>{run.proposal_count} proposed</span>
                   {run.error && (

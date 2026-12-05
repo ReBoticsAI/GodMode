@@ -40,6 +40,8 @@ function configRecordData(config: RsiAutonomyConfig): RecordData {
     max_runs_per_day: config.maxRunsPerDay,
     max_apply_per_run: config.maxApplyPerRun,
     allow_kinds: config.allowKinds,
+    allow_harness_components: config.allowHarnessComponents,
+    auto_build_gaps: config.autoBuildGaps ? 1 : 0,
     model_id: config.modelId,
     bench_suite_id: config.benchSuiteId,
     bench_regression_tolerance: config.benchRegressionTolerance,
@@ -68,6 +70,20 @@ function configPatchFromRecord(data: RecordData): Partial<RsiAutonomyConfig> {
       (value): value is RsiAutonomyConfig["allowKinds"][number] =>
         value === "memory" || value === "rule" || value === "skill"
     );
+  }
+  if (Array.isArray(data.allow_harness_components)) {
+    patch.allowHarnessComponents = data.allow_harness_components.filter(
+      (value): value is RsiAutonomyConfig["allowHarnessComponents"][number] =>
+        value === "system_prompt" ||
+        value === "guardrails" ||
+        value === "memory" ||
+        value === "skills" ||
+        value === "tool_guidance" ||
+        value === "scripts"
+    );
+  }
+  if (data.auto_build_gaps !== undefined) {
+    patch.autoBuildGaps = Boolean(data.auto_build_gaps);
   }
   if (data.model_id !== undefined) {
     patch.modelId = data.model_id ? String(data.model_id) : null;

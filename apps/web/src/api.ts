@@ -2212,6 +2212,13 @@ export const rejectReflectionProposal = (id: string) =>
   actionDto<{ ok: boolean }>("ReflectionProposal", "reject", {}, id, true);
 
 export type RsiAutonomyMode = "off" | "propose" | "auto";
+export type RsiHarnessComponent =
+  | "system_prompt"
+  | "guardrails"
+  | "memory"
+  | "skills"
+  | "tool_guidance"
+  | "scripts";
 
 export interface RsiAutonomyConfig {
   mode: RsiAutonomyMode;
@@ -2219,6 +2226,8 @@ export interface RsiAutonomyConfig {
   maxRunsPerDay: number;
   maxApplyPerRun: number;
   allowKinds: Array<"memory" | "rule" | "skill">;
+  allowHarnessComponents: RsiHarnessComponent[];
+  autoBuildGaps: boolean;
   /** Catalog model id for reflection. null keeps Auto. */
   modelId: string | null;
   benchSuiteId: string | null;
@@ -2230,7 +2239,9 @@ export interface RsiAutonomyConfig {
 
 export interface RsiRun {
   id: string;
+  kind: string;
   mode: string;
+  source: string | null;
   trigger: string;
   status: string;
   started_at: string;
@@ -2245,22 +2256,38 @@ export interface RsiRun {
 function rsiAutonomyDto(row: RecordRowClient): RsiAutonomyConfig {
   const data = row.data ?? {};
   return {
-    mode: (data.mode as RsiAutonomyConfig["mode"]) ?? "off",
+    mode: (data.mode as RsiAutonomyConfig["mode"]) ?? "auto",
     killSwitch: Boolean(data.kill_switch),
     maxRunsPerDay: Number(data.max_runs_per_day ?? 3),
     maxApplyPerRun: Number(data.max_apply_per_run ?? 3),
     allowKinds: Array.isArray(data.allow_kinds)
       ? (data.allow_kinds as RsiAutonomyConfig["allowKinds"])
-      : ["memory"],
+      : ["memory", "rule", "skill"],
+    allowHarnessComponents: Array.isArray(data.allow_harness_components)
+      ? (data.allow_harness_components as RsiHarnessComponent[])
+      : [
+          "system_prompt",
+          "guardrails",
+          "memory",
+          "skills",
+          "tool_guidance",
+          "scripts",
+        ],
+    autoBuildGaps:
+      data.auto_build_gaps === undefined
+        ? true
+        : Boolean(data.auto_build_gaps),
     modelId: data.model_id ? String(data.model_id) : null,
-    benchSuiteId: data.bench_suite_id ? String(data.bench_suite_id) : null,
+    benchSuiteId: data.bench_suite_id
+      ? String(data.bench_suite_id)
+      : "bench-router-trivial",
     benchRegressionTolerance: Number(data.bench_regression_tolerance ?? 0.05),
     fileCapabilityIssues: Boolean(data.file_capability_issues),
     schedule:
       data.schedule && typeof data.schedule === "object"
         ? (data.schedule as RsiAutonomyConfig["schedule"])
         : {
-            enabled: false,
+            enabled: true,
             cron: "0 3 * * *",
             timezone: "America/Denver",
           },

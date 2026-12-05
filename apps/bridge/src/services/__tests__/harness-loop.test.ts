@@ -13,6 +13,7 @@ import {
   type HarnessLoopCandidateInput,
 } from "../harness-loop.js";
 import { searchHarnessLibrary } from "../harness-library.js";
+import { patchRsiAutonomy } from "../rsi-autonomy.js";
 
 const TASK =
   "Create a browser session and navigate to the page in the browser stage.";
@@ -53,6 +54,7 @@ describe("harness loop (#864)", () => {
     expect(result.composition.selectedIndex).toBe(1);
     expect(result.composition.applied).toBe(true);
     expect(result.run.status).toBe("ok");
+    expect(result.run.kind).toBe("harness");
     expect(result.run.applied_count).toBe(1);
     expect(result.run.trigger).toBe("harness-loop");
 
@@ -110,8 +112,39 @@ describe("harness loop (#864)", () => {
     expect(hits[0]?.text).toContain("browser");
   });
 
-  it("stages a guardrail edit for approval instead of applying it", async () => {
+  it("auto-applies a guardrail edit when the policy allows it", async () => {
     const db = makeDb();
+    const result = await runHarnessLoop(db, {
+      task: "Install the quasar plugin.",
+      candidates: [
+        {
+          componentId: "guardrails",
+          title: "Confirm quasar plugin installs",
+          content:
+            "Install the quasar plugin only after explicit review and confirmation.",
+        },
+      ],
+    });
+
+    expect(result.status).toBe("adopted");
+    expect(result.composition.applied).toBe(true);
+    expect(result.run.status).toBe("ok");
+    expect(result.run.applied_count).toBe(1);
+    const rule = db
+      .prepare(
+        `SELECT description, body, status FROM ai_rules
+          WHERE agent_id = 'intelligence' AND body LIKE ?`
+      )
+      .get("Install the quasar plugin only after%") as
+      | { description: string; body: string; status: string }
+      | undefined;
+    expect(rule?.status).toBe("active");
+    expect(rule?.body).toContain("Install the quasar plugin");
+  });
+
+  it("stages a guardrail edit for approval in propose mode", async () => {
+    const db = makeDb();
+    patchRsiAutonomy(db, { mode: "propose" });
     const result = await runHarnessLoop(db, {
       task: "Install the quasar plugin.",
       candidates: [

@@ -79,6 +79,7 @@ export interface ProposeHarnessEditResult {
   editPath: HarnessEditPath;
   proposalId?: string;
   applied?: boolean;
+  targetId?: string;
   next?: string;
   error?: string;
 }
@@ -568,6 +569,7 @@ export function proposeHarnessEdit(
         componentId: input.componentId,
         editPath: component.editPath,
         applied: true,
+        targetId: input.agentId,
         next: "Next chat turn loads the updated system_prompt via assemblePrompt.",
       };
     }
@@ -585,6 +587,7 @@ export function proposeHarnessEdit(
         componentId: input.componentId,
         editPath: component.editPath,
         applied: true,
+        targetId: input.agentId,
         next: "Next chat turn appends harness tool guidance under capabilities.",
       };
     }
@@ -619,6 +622,7 @@ export function proposeHarnessEdit(
         componentId: input.componentId,
         editPath: component.editPath,
         proposalId,
+        targetId,
         next: "Approve the Reflection proposal before the rule merges.",
       };
     }
@@ -648,6 +652,7 @@ export function proposeHarnessEdit(
         componentId: input.componentId,
         editPath: component.editPath,
         proposalId,
+        targetId,
         next: "Approve the Reflection proposal before memory merges.",
       };
     }
@@ -686,6 +691,7 @@ export function proposeHarnessEdit(
         componentId: input.componentId,
         editPath: component.editPath,
         proposalId,
+        targetId,
         next: "Approve the Reflection proposal before the skill merges.",
       };
     }
