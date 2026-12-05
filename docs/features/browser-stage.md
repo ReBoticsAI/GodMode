@@ -1,11 +1,22 @@
+---
+slug: browser-stage
+title: "Browser stage"
+section: "Productivity"
+location: "Directory → Canvas → Browser"
+summary: "Governed agent browser reach with a human-visible stage (watch / pause / take over)."
+---
 # Browser stage
+
+Architecture: `docs/architecture/browser-stage.md`. Naming: `docs/NAMING.md`.
 
 Governed Agent browser reach with a human-visible stage (watch / pause / take over). Part of epic [#374](https://github.com/ReBoticsAI/GodMode/issues/374).
 
 ## Surface
 
-- **Primary dogfood:** Windows Electron Local (`godmode-windows-desktop-*.exe` from GitHub Releases), not the Vite/dev Bridge.
+- **Product stage:** Chat-first **Canvas → Browser** (live JPEG + Pause / Take over / Resume). Apps drawer Browser remains a secondary surface.
+- **Primary dogfood:** Windows Electron Local (`godmode-windows-desktop-*.exe` from GitHub Releases), or Local Bridge + Vite.
 - **Runtime:** Bridge launches Playwright Chromium with a dedicated `user-data-dir` under `{PLATFORM_DATA_DIR}/browser-profiles/<sessionId>` (on Windows: `%APPDATA%\GodMode\data\browser-profiles\...`).
+- Prefer **`PLATFORM_BROWSER_HEADLESS=0`** so Take over can use a visible Chromium window while Canvas mirrors frames.
 - **Not** Docker/Firecracker on Local. Cloud SaaS browser sessions are gated until disposable jobs (#780) or OS connectors (#339).
 
 ## Agent tools
@@ -41,10 +52,10 @@ Example flow (plugin skill text): create session with `allowHosts` for target si
 
 ## Dogfood (Windows Local)
 
-1. Install latest `godmode-windows-desktop-*.exe` nightly after this feature merges.
-2. Open Graph → Browser (or wait for `browser_session_create` to open the stage).
+1. Install latest `godmode-windows-desktop-*.exe` nightly after this feature merges (or run Local Bridge).
+2. Set `PLATFORM_BROWSER_HEADLESS=0` on Bridge when you want a visible Chromium window.
 3. Ask Intelligence: create a browser session, open a public practice form, fill fields while you watch.
-4. Use Pause / Take over / Resume / Stop in the stage window.
+4. Canvas → Browser opens on `browser_session_create`. Use Pause / Take over / Resume / Stop there.
 
 ## Skill
 

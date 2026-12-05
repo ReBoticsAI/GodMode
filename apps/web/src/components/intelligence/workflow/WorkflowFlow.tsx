@@ -123,7 +123,7 @@ function WorkflowNode({ data, selected }: NodeProps) {
   return (
     <div
       className={cn(
-        "min-w-[150px] max-w-[200px] rounded-lg border bg-card px-2.5 py-2 text-card-foreground shadow-sm",
+        "min-w-[150px] max-w-[200px] rounded-xl border border-border/70 bg-card/40 px-2.5 py-2 text-card-foreground",
         meta.accent,
         selected && "ring-2 ring-primary"
       )}
@@ -562,8 +562,16 @@ export function WorkflowFlow({
     if (!workflow) return;
     setSaving(true);
     try {
+      let bench: unknown;
+      try {
+        const prev = JSON.parse(workflow.config_json) as { bench?: unknown };
+        bench = prev.bench;
+      } catch {
+        bench = undefined;
+      }
+      const graph = toExecGraph(nodes, edges);
       const updated = await updateAiWorkflow(workflow.id, {
-        config: toExecGraph(nodes, edges),
+        config: bench ? { ...graph, bench } : graph,
       });
       setWorkflows((prev) => prev.map((w) => (w.id === updated.id ? updated : w)));
       toast.success("Workflow saved");
@@ -573,6 +581,19 @@ export function WorkflowFlow({
       setSaving(false);
     }
   };
+
+  const benchSummary = useMemo(() => {
+    if (!workflow) return null;
+    try {
+      const cfg = JSON.parse(workflow.config_json) as {
+        bench?: { skillId?: string; label?: string; toolSet?: string };
+      };
+      if (!cfg.bench?.skillId) return null;
+      return cfg.bench;
+    } catch {
+      return null;
+    }
+  }, [workflow]);
 
   const selectWorkflow = (id: string) => {
     const wf = workflows.find((w) => w.id === id);
@@ -827,6 +848,13 @@ export function WorkflowFlow({
           ) : null}
         </div>
       </div>
+      {benchSummary ? (
+        <div className="shrink-0 border-b px-3 py-1.5 text-[11px] text-muted-foreground">
+          Mission bench: {benchSummary.label ?? benchSummary.skillId}
+          {benchSummary.toolSet ? ` · toolSet ${benchSummary.toolSet}` : ""}.
+          Run from Profile → Benchmarks (graph save keeps this contract).
+        </div>
+      ) : null}
       {workflow && showComments ? (
         <div className="shrink-0 border-b px-3 py-2">
           <div className="grid gap-1.5 rounded-md border p-2">
@@ -888,7 +916,7 @@ export function WorkflowFlow({
             type="button"
             onClick={() => addNode(kind)}
             className={cn(
-              "flex items-center gap-1.5 rounded-md border bg-card px-2 py-1.5 text-left text-xs hover:bg-muted/60",
+              "flex items-center gap-1.5 rounded-xl border border-border/70 bg-card/40 px-2 py-1.5 text-left text-xs hover:bg-muted/60",
               meta.accent
             )}
           >

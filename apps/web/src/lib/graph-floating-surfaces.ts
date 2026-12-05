@@ -1,7 +1,7 @@
 /**
- * Chrome surfaces that open as Graph floating windows (Information panel tabs)
- * instead of full-route takeovers. Deep links dispatch godmode:open-* events;
- * ChatGraphCanvas selects the node and opens the panel.
+ * Product surfaces that open in the chat shell drawer instead of taking over
+ * the route. Deep links dispatch godmode:open-* events;
+ * ChatShellSurfaceHost routes them into the unified drawer.
  */
 
 import {
@@ -9,47 +9,86 @@ import {
   ADMIN_PATH,
   AGENTS_PATH,
   BANK_PATH,
+  BENCHMARKS_PATH,
   CALENDAR_PATH,
   BROWSER_PATH,
   CODING_PATH,
   CONTACTS_PATH,
+  EVENTS_PATH,
+  HOOKS_PATH,
+  KNOWLEDGE_PATH,
   MARKETPLACE_PATH,
+  NOTEBOOKS_NODE_ID,
+  NOTEBOOKS_PATH,
   NOTIFICATIONS_PATH,
-  PLATFORM_VAULT_NODE_ID,
-  PLATFORM_VAULT_PATH,
+  RECORDS_PATH,
   RELEASES_PATH,
+  SCHEDULES_PATH,
   SETTINGS_PATH,
   SHARED_PATH,
-  STRUCTURE_PATH,
-  SUPPORT_PATH,
   TASKS_PATH,
   USERS_PATH,
+  VAULT_NODE_ID,
   VAULT_PATH,
   WIKI_NODE_ID,
   WIKI_PATH,
+  WORKFLOWS_PATH,
 } from "@/lib/navigation";
 
+export type ShellSurfaceDetail = {
+  vault?: string | null;
+  sub?: string | null;
+  tab?: string | null;
+  /** Live Browser / Computer session when opening a Canvas stage. */
+  sessionId?: string | null;
+};
+
+/** Old ids still arrive through deep links, Graph CTAs, and guide actions. */
+const LEGACY_SURFACE_TAB_ALIASES: Record<string, string> = {
+  coding: "write",
+};
+const LEGACY_SURFACE_EVENT_ALIASES: Record<string, string> = {
+  "godmode:open-coding": "godmode:open-write",
+};
+
 export type GraphFloatingSurface = {
-  /** Left-rail / Information panel tab id. */
+  /** Shell surface id. Formerly the Graph Information panel tab id. */
   tab: string;
   /** Architecture catalog node to select (optional for Contacts). */
   nodeId: string | null;
   /** CustomEvent name. */
   event: `godmode:open-${string}`;
-  /** Index route that redirects into the Graph window. */
+  /** Index route that redirects into the shell drawer. */
   path: string;
   /** Toast when unsigned-in. */
   authLabel: string;
+  /** Default surface detail applied when opened from a Directory node. */
+  detail?: ShellSurfaceDetail;
 };
 
-/** Surfaces converted from full-route chrome to Graph floating windows. */
+/** Event used by the header bell and notification toasts to open the drawer. */
+export const NOTIFICATIONS_SURFACE_EVENT = "godmode:open-notifications" as const;
+
+/** Dashboard is a drawer occupant, but still needs deep-link params cleared. */
+export const DASHBOARD_SURFACE_EVENT = "godmode:open-dashboard" as const;
+
+/** Kernel-backed shell surfaces opened from Directory rows and deep links. */
 export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
   {
     tab: "platform-vault",
-    nodeId: PLATFORM_VAULT_NODE_ID,
+    nodeId: VAULT_NODE_ID,
     event: "godmode:open-platform-vault",
-    path: PLATFORM_VAULT_PATH,
-    authLabel: "Platform Vault",
+    path: VAULT_PATH,
+    authLabel: "Vault",
+    detail: { tab: "cloud" },
+  },
+  {
+    tab: "api-keys",
+    nodeId: VAULT_NODE_ID,
+    event: "godmode:open-api-keys",
+    path: VAULT_PATH,
+    authLabel: "Vault API keys",
+    detail: { tab: "inference", sub: "api-keys" },
   },
   {
     tab: "admin",
@@ -57,6 +96,14 @@ export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
     event: "godmode:open-admin",
     path: ADMIN_PATH,
     authLabel: "Admin",
+  },
+  {
+    tab: "inference-supply",
+    nodeId: ADMIN_NODE_ID,
+    event: "godmode:open-inference-supply",
+    path: ADMIN_PATH,
+    authLabel: "Inference supply",
+    detail: { tab: "inference" },
   },
   {
     tab: "wiki",
@@ -67,10 +114,17 @@ export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
   },
   {
     tab: "personal-vault",
-    nodeId: "hub:vault-you",
+    nodeId: VAULT_NODE_ID,
     event: "godmode:open-personal-vault",
     path: VAULT_PATH,
-    authLabel: "Personal Vault",
+    authLabel: "Vault",
+  },
+  {
+    tab: "notebooks",
+    nodeId: NOTEBOOKS_NODE_ID,
+    event: "godmode:open-notebooks",
+    path: NOTEBOOKS_PATH,
+    authLabel: "Notebooks",
   },
   {
     tab: "settings",
@@ -94,18 +148,57 @@ export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
     authLabel: "Marketplace",
   },
   {
-    tab: "structure",
-    nodeId: "hub:structure-you",
-    event: "godmode:open-structure",
-    path: STRUCTURE_PATH,
-    authLabel: "Structure",
+    tab: "workflows",
+    nodeId: "hub:workflows-digital",
+    event: "godmode:open-workflows",
+    path: WORKFLOWS_PATH,
+    authLabel: "Workflows",
+    detail: { tab: "workflows" },
   },
   {
-    tab: "coding",
+    tab: "hooks",
+    nodeId: "hub:hooks-digital",
+    event: "godmode:open-hooks",
+    path: HOOKS_PATH,
+    authLabel: "Hooks",
+    detail: { tab: "hooks" },
+  },
+  {
+    tab: "schedules",
+    nodeId: "hub:schedules-digital",
+    event: "godmode:open-schedules",
+    path: SCHEDULES_PATH,
+    authLabel: "Schedules",
+    detail: { tab: "schedules" },
+  },
+  {
+    tab: "events",
+    nodeId: "hub:events-digital",
+    event: "godmode:open-events",
+    path: EVENTS_PATH,
+    authLabel: "Events",
+    detail: { tab: "events" },
+  },
+  {
+    tab: "benchmarks",
+    nodeId: "hub:benchmarks-digital",
+    event: "godmode:open-benchmarks",
+    path: BENCHMARKS_PATH,
+    authLabel: "Benchmarks",
+  },
+  {
+    tab: "knowledge",
+    nodeId: "hub:knowledge-digital",
+    event: "godmode:open-knowledge",
+    path: KNOWLEDGE_PATH,
+    authLabel: "Knowledge",
+  },
+  {
+    tab: "write",
     nodeId: "hub:coding",
-    event: "godmode:open-coding",
+    event: "godmode:open-write",
     path: CODING_PATH,
-    authLabel: "Coding",
+    authLabel: "Write",
   },
   {
     tab: "browser",
@@ -136,13 +229,6 @@ export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
     authLabel: "Profile",
   },
   {
-    tab: "support",
-    nodeId: "hub:support",
-    event: "godmode:open-support",
-    path: SUPPORT_PATH,
-    authLabel: "Support",
-  },
-  {
     tab: "tasks",
     nodeId: "hub:tasks-you",
     event: "godmode:open-tasks",
@@ -155,6 +241,13 @@ export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
     event: "godmode:open-contacts",
     path: CONTACTS_PATH,
     authLabel: "Contacts",
+  },
+  {
+    tab: "records",
+    nodeId: null,
+    event: "godmode:open-records",
+    path: RECORDS_PATH,
+    authLabel: "Records",
   },
   {
     tab: "calendar",
@@ -173,7 +266,7 @@ export const GRAPH_FLOATING_SURFACES: readonly GraphFloatingSurface[] = [
   {
     tab: "notifications",
     nodeId: null,
-    event: "godmode:open-notifications",
+    event: NOTIFICATIONS_SURFACE_EVENT,
     path: NOTIFICATIONS_PATH,
     authLabel: "Notifications",
   },
@@ -197,13 +290,15 @@ export function floatingSurfaceForPath(
 export function floatingSurfaceForTab(
   tab: string
 ): GraphFloatingSurface | undefined {
-  return GRAPH_FLOATING_SURFACES.find((s) => s.tab === tab);
+  const canonical = LEGACY_SURFACE_TAB_ALIASES[tab] ?? tab;
+  return GRAPH_FLOATING_SURFACES.find((s) => s.tab === canonical);
 }
 
 export function floatingSurfaceForEvent(
   event: string
 ): GraphFloatingSurface | undefined {
-  return GRAPH_FLOATING_SURFACES.find((s) => s.event === event);
+  const canonical = LEGACY_SURFACE_EVENT_ALIASES[event] ?? event;
+  return GRAPH_FLOATING_SURFACES.find((s) => s.event === canonical);
 }
 
 /** Resolve a floating surface from tab, index path, or godmode:open-* event. */

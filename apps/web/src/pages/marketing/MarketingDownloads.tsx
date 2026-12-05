@@ -288,7 +288,7 @@ export default function MarketingDownloads() {
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-3">
-          <pre className="overflow-x-auto rounded-md border bg-muted/40 p-3 text-sm leading-relaxed">
+          <pre className="overflow-x-auto rounded-xl border border-border/70 bg-muted/40 p-3 text-sm leading-relaxed">
             {`export GODMODE_IMAGE=${GHCR_IMAGE}@sha256:<digest>
 docker compose -f deploy/docker-compose.client.yml pull
 docker compose -f deploy/docker-compose.client.yml up -d`}

@@ -47,7 +47,7 @@ When the user tapped Bug or clearly has an OSS product bug:
 **Hand off to a coding subagent**
 
 - First `report_platform_issue` (same rules) so triage has an issue home. Keep the issue URL.
-- Require Vault GitHub Connect. If clone/fork fails for Connect, tell the user to connect under Platform Vault → integrations and stop.
+- Require Vault GitHub Connect. If clone/fork fails for Connect, tell the user to connect under Vault → Integrations and stop.
 - Prefer `delegate_to_subagent` with mode `implement` (or list_subagents then pick a coding agent). Prompt the subagent with the issue URL, repro, and screenshot context.
 - Subagent / you: `github_fork_repo` (default ReBoticsAI/GodMode) → `git_clone` → branch → focused fix → `git_add` / `git_commit` / `git_push` → `github_pr_create` with `upstreamOwner=ReBoticsAI`, `upstreamRepo=GodMode`, title/body linking the issue URL.
 - No secrets or personal emails in the PR body. **Never merge.** Never claim the PR will be merged. Maintainers (or local Core PR Agent) review.

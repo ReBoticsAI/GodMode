@@ -2,15 +2,16 @@
 slug: automations
 title: "Automations"
 section: "Productivity"
-location: "Chat panel → Automations tab"
-summary: "Workflows, Hooks, Schedules, and the kanban Tasks board in Chat."
+location: "Directory → agent drawer → Workflows / Hooks / Schedules"
+summary: "Workflows, Hooks, Schedules, and the agent kanban board in the drawer."
 ---
 # Automations
 
-![automations in GodMode](/features/automations.png)
+![Automations screen in GodMode](/features/automations.png)
 
+Architecture: `docs/architecture/automations.md`. Naming: `docs/NAMING.md`.
 
-Automations live under Agents → Automations (and the Chat panel Automations tab).
+Automations live under **Directory → agent drawer → Workflows / Hooks / Schedules**, and on the agent kanban surface ([[tasks]] `auto` cards).
 
 ## Workflows
 

@@ -607,7 +607,7 @@ export function AiBuilder({ embedded = false, agentsVersion = 0 }: AiBuilderProp
                   });
               }}
               className={cn(
-                "flex items-center justify-between gap-2 rounded-md border bg-card px-2 py-1.5 text-left text-xs",
+                "flex items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/40 px-2 py-1.5 text-left text-xs",
                 selectedId === def.kind
                   ? "border-primary/60 bg-primary/5"
                   : "hover:bg-muted/60",

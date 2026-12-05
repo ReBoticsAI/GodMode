@@ -1,5 +1,8 @@
 # Official multi-tenant SaaS hub (your VPS only).
-# Set WEB_PUBLIC_URL, AUTH_PUBLIC_URL, and WEB_ORIGIN to the same public hostname.
+# Public URLs: keep WEB_PUBLIC_URL / AUTH_PUBLIC_URL on the app hostname until
+# apex cutover. WEB_ORIGIN may list apex + www + app (comma-separated) before
+# DNS moves so CSRF/CORS stay explicit. nginx server_name _ already accepts any
+# Host. See deploy/godmode-software-saas-promote.md and godmode-software-apex.md.
 #
 # Layer 3: bubblewrap coding namespaces inside the container (required when SaaS
 # coding is on by default, #178). Match saas-staging compose.

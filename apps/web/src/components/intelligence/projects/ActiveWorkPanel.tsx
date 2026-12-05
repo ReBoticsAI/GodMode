@@ -157,7 +157,7 @@ function TaskCard({
     awaiting?.kind === "backtest" && (awaiting.terminalStatus || awaiting.resumeReady);
 
   return (
-    <div className="rounded-md border bg-card/60 p-2">
+    <div className="rounded-xl border border-border/70 bg-card/40 p-2">
       <div className="flex items-start gap-1.5">
         <span className="mt-0.5 shrink-0 font-medium leading-tight">{parent.title}</span>
         {onOpenBoard && (
@@ -354,15 +354,11 @@ export function ActiveWorkPanel({
       // Prefer cards linked to THIS chat session (one agent instance); else
       // fall back to the agent's active auto tasks so a fresh session that has
       // not created todos yet still shows what the agent is working on.
-      const hasChatParents = chatId
-        ? parents.some((c) => c.linked_chat_id === chatId)
-        : false;
+      // Only show cards for the open chat. Do not fall back to other chats'
+      // host cards when chatId is null (empty resume / new browser) (#872).
       let active = chatId
         ? parents.filter((c) => c.linked_chat_id === chatId && isActiveParent(c))
         : [];
-      if (active.length === 0 && !hasChatParents) {
-        active = parents.filter(isActiveParent);
-      }
       active = active
         .sort((a, b) => (a.priority ?? 2) - (b.priority ?? 2))
         .slice(0, 5);

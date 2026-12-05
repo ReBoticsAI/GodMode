@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -11,13 +13,55 @@ import {
 } from "@/components/ui/select";
 import {
   fetchAiSecrets,
+  fetchCliHarnesses,
   fetchSharedModels,
+  probeCliHarness,
   type AgentBackendKind,
   type AiAgent,
   type AiSecret,
+  type CliHarnessInfo,
+  type CliHarnessProbeResult,
   type SharedModel,
 } from "@/api";
 import { platformVaultSettingsHref } from "@/lib/navigation";
+import { cn } from "@/lib/utils";
+
+function harnessProbeBadge(probe: CliHarnessProbeResult | null, loading: boolean) {
+  if (loading) {
+    return (
+      <Badge variant="outline" className="text-[10px]">
+        Checking…
+      </Badge>
+    );
+  }
+  if (!probe) return null;
+  if (probe.status === "connected") {
+    return (
+      <Badge className="bg-emerald-600/15 text-emerald-700 text-[10px] dark:text-emerald-400">
+        Connected
+      </Badge>
+    );
+  }
+  if (probe.status === "needs_vault") {
+    return (
+      <Badge variant="secondary" className="text-[10px]">
+        Needs Vault
+      </Badge>
+    );
+  }
+  if (probe.status === "not_installed") {
+    return (
+      <Badge variant="destructive" className="text-[10px]">
+        Not installed
+      </Badge>
+    );
+  }
+  return (
+    <Badge variant="outline" className="text-[10px]">
+      Unknown
+    </Badge>
+  );
+}
 
 export function BackendTab({
   agent,
@@ -28,6 +72,9 @@ export function BackendTab({
 }) {
   const [secrets, setSecrets] = useState<AiSecret[]>([]);
   const [sharedModels, setSharedModels] = useState<SharedModel[]>([]);
+  const [harnesses, setHarnesses] = useState<CliHarnessInfo[]>([]);
+  const [probe, setProbe] = useState<CliHarnessProbeResult | null>(null);
+  const [probeLoading, setProbeLoading] = useState(false);
 
   useEffect(() => {
     fetchAiSecrets()
@@ -36,12 +83,73 @@ export function BackendTab({
     fetchSharedModels()
       .then((r) => setSharedModels(r.models))
       .catch(() => setSharedModels([]));
+    fetchCliHarnesses()
+      .then((r) => setHarnesses(r.harnesses))
+      .catch(() => setHarnesses([]));
   }, []);
+
+  const cfg = agent?.config ?? {};
+  const backend = agent?.backend;
+  const harnessId =
+    typeof cfg.cliHarnessId === "string" && cfg.cliHarnessId.trim()
+      ? cfg.cliHarnessId.trim()
+      : backend === "cursor"
+        ? "cursor"
+        : "";
+
+  useEffect(() => {
+    if (!agent || !harnessId) {
+      setProbe(null);
+      return;
+    }
+    if (backend !== "cli" && backend !== "acp" && backend !== "cursor") {
+      setProbe(null);
+      return;
+    }
+    let cancelled = false;
+    setProbeLoading(true);
+    probeCliHarness(harnessId, { agentId: agent.id })
+      .then((r) => {
+        if (!cancelled) setProbe(r);
+      })
+      .catch(() => {
+        if (!cancelled) setProbe(null);
+      })
+      .finally(() => {
+        if (!cancelled) setProbeLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [agent?.id, harnessId, backend]);
 
   if (!agent) return <p className="text-xs text-muted-foreground">Select an agent.</p>;
 
-  const cfg = agent.config ?? {};
-  const backend = agent.backend;
+  const applyHarness = (id: string) => {
+    const h = harnesses.find((x) => x.id === id);
+    if (!h) {
+      saveAgent({ config: { ...cfg, cliHarnessId: id } });
+      return;
+    }
+    saveAgent({
+      backend: h.backend,
+      config: {
+        ...cfg,
+        cliHarnessId: h.id,
+        command: h.command,
+        model: h.defaultModel ?? cfg.model,
+      },
+    });
+  };
+
+  const refreshProbe = () => {
+    if (!harnessId) return;
+    setProbeLoading(true);
+    probeCliHarness(harnessId, { agentId: agent.id, refresh: true })
+      .then(setProbe)
+      .catch(() => setProbe(null))
+      .finally(() => setProbeLoading(false));
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -193,6 +301,70 @@ export function BackendTab({
         </>
       )}
 
+      {(backend === "cli" || backend === "acp" || backend === "cursor") && (
+        <div className="flex flex-col gap-2 rounded-md border bg-muted/20 p-2">
+          <div className="flex items-center justify-between gap-2">
+            <Label className="text-[11px]">CLI harness</Label>
+            <div className="flex items-center gap-2">
+              {harnessProbeBadge(probe, probeLoading)}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 text-[10px]"
+                onClick={refreshProbe}
+                disabled={!harnessId || probeLoading}
+              >
+                Detect login
+              </Button>
+            </div>
+          </div>
+          <Select
+            value={harnessId || "__custom__"}
+            onValueChange={(v) => {
+              if (v === "__custom__") {
+                saveAgent({ config: { ...cfg, cliHarnessId: undefined } });
+                return;
+              }
+              if (v) applyHarness(v);
+            }}
+          >
+            <SelectTrigger className="h-8 text-xs">
+              <SelectValue placeholder="Pick a harness" />
+            </SelectTrigger>
+            <SelectContent>
+              {harnesses.map((h) => (
+                <SelectItem key={h.id} value={h.id}>
+                  {h.label}
+                </SelectItem>
+              ))}
+              <SelectItem value="__custom__">Custom command</SelectItem>
+            </SelectContent>
+          </Select>
+          {probe?.detail ? (
+            <p className={cn("text-[10px] text-muted-foreground")}>{probe.detail}</p>
+          ) : (
+            <p className="text-[10px] text-muted-foreground">
+              Local Bridge runs the CLI. Connect Vault or run CLI login when status is Needs
+              Vault.
+            </p>
+          )}
+          {harnessId === "opencode" && (
+            <div className="flex flex-col gap-1">
+              <Label className="text-[11px]">OpenCode model</Label>
+              <Input
+                className="h-8 font-mono text-xs"
+                value={String(cfg.model ?? "opencode/big-pickle")}
+                onChange={(e) =>
+                  saveAgent({ config: { ...cfg, model: e.target.value } })
+                }
+                placeholder="opencode/big-pickle"
+              />
+            </div>
+          )}
+        </div>
+      )}
+
       {(backend === "cli" || backend === "acp") && (
         <>
           <div className="flex flex-col gap-1">
@@ -251,7 +423,7 @@ export function BackendTab({
                 to={platformVaultSettingsHref("subscriptions")}
                 className="text-primary underline-offset-2 hover:underline"
               >
-                Platform Vault → Inference → Subscriptions
+                Vault → Inference → Subscriptions
               </Link>
               . Common ids:{" "}
               <span className="font-mono">auto</span>,{" "}

@@ -10,6 +10,8 @@ const modelsListMock = vi.hoisted(() => vi.fn());
 
 vi.mock("node:child_process", () => ({
   spawn: spawnMock,
+  // computer-session (pulled via ai-tool-executor in sibling suites) imports execFile.
+  execFile: vi.fn(),
 }));
 
 vi.mock("@cursor/sdk", () => ({

@@ -18,6 +18,8 @@ export function buildProviderChatBody(opts: {
   extras?: AgentRunRequest["providerExtras"];
   tools?: ProviderTool[];
   includeTools: boolean;
+  /** Force this tool on the first step (visitor guide intent). */
+  forceToolName?: string;
 }): Record<string, unknown> {
   const body: Record<string, unknown> = {
     messages: opts.messages.map((message) => ({
@@ -38,8 +40,14 @@ export function buildProviderChatBody(opts: {
     body.top_p = opts.topP;
   }
   const extras = opts.extras;
-  const thinking = Boolean(extras?.thinkingEnabled || extras?.reasoningEffort);
-  if (thinking) {
+  // Z.AI / GLM OpenAI-compatible only. Groq, OpenRouter, and most hosts reject
+  // a top-level `thinking` field (`property 'thinking' is unsupported`).
+  const zaiThinkingBody =
+    extras?.clearThinking != null || extras?.reasoningEffort != null;
+  const thinkingOn = Boolean(
+    extras?.thinkingEnabled || extras?.reasoningEffort
+  );
+  if (zaiThinkingBody && thinkingOn) {
     body.thinking = {
       type: "enabled",
       clear_thinking: extras?.clearThinking !== false,
@@ -53,7 +61,9 @@ export function buildProviderChatBody(opts: {
   }
   if (opts.includeTools && opts.tools?.length) {
     body.tools = opts.tools;
-    body.tool_choice = "auto";
+    body.tool_choice = opts.forceToolName
+      ? { type: "function", function: { name: opts.forceToolName } }
+      : "auto";
   }
   return body;
 }

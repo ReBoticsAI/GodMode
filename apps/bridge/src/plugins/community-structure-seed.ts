@@ -1,5 +1,6 @@
 import type { AppDatabase } from "../db.js";
 import { insertIgnoreStructureNode } from "../services/structure.js";
+import { registerPluginContribution } from "../services/plugin-contributions.js";
 
 const ALLOWED_COLUMNS = new Set([
   "id",
@@ -179,14 +180,16 @@ function optionalString(value: unknown): string | null {
 export function applyCommunityStructureInsert(
   db: AppDatabase,
   sql: string,
-  params: unknown[]
+  params: unknown[],
+  opts: { pluginId?: string } = {}
 ): { ignored: boolean } {
   const { columns, values } = parseCommunityStructureInsert(sql, params);
   const parentRaw = valueAt(columns, values, "parent_id");
   const builtIn = valueAt(columns, values, "built_in");
   const sortOrder = valueAt(columns, values, "sort_order");
-  return insertIgnoreStructureNode(db, {
-    id: String(valueAt(columns, values, "id") ?? ""),
+  const id = String(valueAt(columns, values, "id") ?? "");
+  const result = insertIgnoreStructureNode(db, {
+    id,
     parentId: optionalString(parentRaw),
     label: String(valueAt(columns, values, "label") ?? ""),
     icon: String(valueAt(columns, values, "icon") ?? "folder"),
@@ -200,4 +203,13 @@ export function applyCommunityStructureInsert(
       typeof sortOrder === "number" ? sortOrder : Number(sortOrder ?? 0) || 0,
     tabsJson: optionalString(valueAt(columns, values, "tabs_json")),
   });
+  if (opts.pluginId?.trim() && id) {
+    registerPluginContribution(db, {
+      pluginId: opts.pluginId.trim(),
+      objectType: "StructureNode",
+      objectId: id,
+      role: "owner",
+    });
+  }
+  return result;
 }

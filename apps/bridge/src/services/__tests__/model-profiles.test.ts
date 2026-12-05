@@ -131,6 +131,54 @@ assert.notEqual(
   }).id
 );
 
+// Auto → LLAMA_EXTERNAL must use gemma-4, not OpenAI Platform, even though the
+// chat path speaks openai_compatible to the attached llama-server.
+assert.equal(
+  resolveHarnessProfile({
+    source: "provider",
+    provider: "openai_compatible",
+    transport: "local",
+    model: "gemma-4",
+  }).id,
+  "gemma-4"
+);
+assert.equal(
+  resolveProfileForAgent({
+    backend: "provider",
+    config: {
+      provider: "openai_compatible",
+      transport: "local",
+      model: "gemma-4",
+      godmodeAutoRosterId: "local-gemma-trivial",
+    },
+  }).id,
+  "gemma-4"
+);
+assert.equal(
+  resolveProfileForAgent(
+    {
+      backend: "provider",
+      config: {
+        provider: "openai_compatible",
+        transport: "local",
+        model: "local",
+        godmodeAutoRosterId: "local-gemma-chat",
+      },
+    },
+    null
+  ).id,
+  "gemma-4"
+);
+assert.notEqual(
+  resolveHarnessProfile({
+    source: "provider",
+    provider: "openai_compatible",
+    transport: "local",
+    model: "gemma-4",
+  }).id,
+  "openai"
+);
+
 assert.equal(
   resolveOpenRouterHarnessProfile("deepseek/deepseek-v4-flash-0731").id,
   "openrouter-deepseek"

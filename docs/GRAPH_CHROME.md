@@ -1,6 +1,6 @@
 # Graph chrome
 
-Rules for The Graph floating chrome and Information surfaces. New Graph UI must follow this guide.
+Status: retired. The main Graph canvas and its floating chrome are no longer part of the product UI. This document is historical reference only. Agents organization / pipeline and Contacts relationship graphs remain supported product surfaces and do not follow this guide. The Structure tree graph and Support UI are retired; the left Directory tree is the canonical structure tree.
 
 ## Ownership (`focusOwner`)
 
@@ -47,7 +47,7 @@ Primary Graph chrome             z-[210]  (ticker, notice, rails, composer / rep
 
 ## Social Chat directory
 
-Social Chat uses a Discord-style sidebar (Cloud lobby / This install / DMs) for signed-in users and temporary visitors. Cloud lobby channels are `#general`, `#dev`, `#roadmap`, `#support`, `#thegame`. This install has `#local` only. See [dms-and-channels.md](./features/dms-and-channels.md).
+The current chat Directory uses one **Chat** section that folds Cloud and Local lobbies. Cloud lobby channels are `#general`, `#dev`, `#roadmap`, and `#support`. Local has `#local` only. The `#support` channel stays even though the Support page and chat tab are retired. The old `#thegame` channel and its built-in bot are deleted. Installed plugins list under **Plugins**. See [dms-and-channels.md](./features/dms-and-channels.md).
 
 Desktop default Social width aims for half the playfield, cut off just before the You / Intelligence hub column so those nodes stay visible beside the panel. Phone Social is fullscreen in the playfield band (open or closed only) and ignores this geometry. Manual resize on desktop may still grow larger.
 
@@ -56,7 +56,7 @@ Desktop default Social width aims for half the playfield, cut off just before th
 Each public channel has a Hub agent pin (`hub:channel-{slug}`, `refId: channel-{slug}`). Local installs always include `#local` (`hub:channel-local` plus vault/bank children). SaaS also pins Cloud lobby channel agents.
 
 - Click / activate a channel-agent node opens Social on that lobby conversation and **possesses** `channel-{slug}` for Automations / Calendar / Knowledge / Bank / Vault (chat target stays the conversation).
-- Visitor keep-set includes `hub:channel-local` (and its vault/bank). Cloud channel agents are not in the lean visitor keep-set.
+- Channel-agent pins remain signed-in data only. The visitor shell has no Graph, channel listings, or channel-agent chat.
 - Channel Admins edit channel-agent content; everyone else can look. See roles in [dms-and-channels.md](./features/dms-and-channels.md).
 
 ## Chat window title picker
@@ -65,17 +65,17 @@ Focused Graph floating chat windows mount [`ChatTargetSearch`](../apps/web/src/c
 
 - Portal list uses `GRAPH_MODAL_Z` (`z-[200]`, same stack as Dialog / Sheet).
 - Title wrapper uses `data-floating-chrome` so picker clicks do not start a window drag.
-- `/w @agent` slash retarget is **not** wired yet: [`GraphEtherComposer`](../apps/web/src/components/graph/GraphEtherComposer.tsx) has no slash pipeline (slash lives in docked Intelligence composer). Alternate open paths: Graph node / Agents browse actions.
+- `/w @agent` slash retarget was **not** wired: `GraphEtherComposer` had no slash pipeline (slash lives in docked Intelligence composer). Alternate open paths: Graph node / Agents browse actions. The component was removed with the Graph canvas.
 
 ## Information tabs
 
-Canonical canvas strip on a Graph node Information window: **Overview / Pipeline / Automations** (shadcn `Tabs` + `TabsList` line variant in [`InformationFloatingPanel.tsx`](../apps/web/src/components/intelligence/InformationFloatingPanel.tsx)).
+Canonical canvas strip on a Graph node Information window: **Overview / Pipeline / Automations** (shadcn `Tabs` + `TabsList` line variant in `InformationFloatingPanel.tsx`, removed with the Graph canvas).
 
-Owner surfaces (Calendar, Structure, Knowledge, Automations list, Vault, …) open as left-rail / floating tabs and still follow `focusOwner`.
+Historical owner surfaces (Calendar, Knowledge, Automations list, Vault, …) opened as left-rail / floating tabs and followed `focusOwner`. Current shell surfaces open in the unified drawer from the Directory tree.
 
 ## Open paths
 
-All Graph chrome entry points that open a floating Information surface go through **`openGraphSurface`** ([`use-graph-floating-openers.ts`](../apps/web/src/lib/use-graph-floating-openers.ts)), backed by [`GRAPH_FLOATING_SURFACES`](../apps/web/src/lib/graph-floating-surfaces.ts).
+All Graph chrome entry points that open a floating Information surface went through **`openGraphSurface`** (`use-graph-floating-openers.ts`, removed with the Graph canvas), backed by [`GRAPH_FLOATING_SURFACES`](../apps/web/src/lib/graph-floating-surfaces.ts).
 
 ### Inventory
 
@@ -109,10 +109,10 @@ Do not treat one as a dead path of the other; both stay until a later fold.
 | | Desktop (≥640px) | Phone (&lt;640px) |
 |--|------------------|-----------------|
 | Land | Graph + multi [`FloatingWindow`](../apps/web/src/components/floating/FloatingWindow.tsx); Social auto-opens | Graph overview (`lowPower` OK for R3F); **Social still auto-opens** in the playfield |
-| Primary surface | FloatingWindow (`z-[110]`, focused chat may `z-[120]`) | One fullscreen surface at a time: [`GraphPhoneSheet`](../apps/web/src/components/graph/GraphPhoneSheet.tsx) or Social using the same top/composer band insets (`z-[110]`/`z-[120]`). **Open or closed** (no resize, maximize, or minimize) |
+| Primary surface | FloatingWindow (`z-[110]`, focused chat may `z-[120]`) | One fullscreen surface at a time: `GraphPhoneSheet` (removed with the Graph canvas) or Social using the same top/composer band insets (`z-[110]`/`z-[120]`). **Open or closed** (no resize, maximize, or minimize) |
 | Navigation | Multi-window floats; no History stack | [`phone-surface-stack.ts`](../apps/web/src/lib/phone-surface-stack.ts): navigate pushes prior surface; Back pops, then falls back to Social Chat (never Graph); X dismisses to Graph but keeps the closed surface on the stack |
 | Guide / CTAs | `open_surface` may auto-open windows | No auto surface swap: toast with **Open** action; tap replaces the current surface |
-| Composer | [`GraphEtherComposer`](../apps/web/src/components/graph/GraphEtherComposer.tsx) fixed footer (`z-[210]`) | Same fixed footer band; Sheet / Social ends above the reply pill / composer |
+| Composer | `GraphEtherComposer` fixed footer (`z-[210]`, removed with the Graph canvas) | Same fixed footer band; Sheet / Social ends above the reply pill / composer |
 | Focus | Multiple floats OK; windows stay under primary chrome | Mutual replace: Social vs Information vs DM thread; no stacked Sheets; no sheet backdrop blur |
 | Density | Per-window default `1.0` | Unset prefs default to `0.9`; title-bar zoom on Social and GraphPhoneSheet; put `zoom` on the same `min-h-0 overflow-y-auto` node (not an overflow-hidden parent) so tall Cloud / Inference sheets still scroll |
 | Breakpoint | Tablets 640–1023 keep multi-window float | [`PHONE_BREAKPOINT`](../apps/web/src/hooks/use-mobile.ts) / `useIsPhone()` |
@@ -121,7 +121,7 @@ Do not treat one as a dead path of the other; both stay until a later fold.
 
 1. DevTools width ~390px (or real device). Guest or new-user land preferred.
 2. Social is visible in the playfield on land (under ticker/notice, above composer); side rails stay usable.
-3. From Social, open a deferred link (guide / CTA toast **Open**) or left-rail Calendar / Personal Vault → surface fills playfield; Social is not stacked behind it.
+3. From Social, open a deferred link (guide / CTA toast **Open**) or left-rail Calendar / Vault → surface fills playfield; Social is not stacked behind it.
 4. Browser / Android Back (or title-bar chevron): Calendar → Social; from a surface with empty stack → Social Chat (not Graph). X close → Graph; open another node → Back restores the X'd surface.
 5. Density zoom out/in still scrolls; no second Sheet behind Social.
 6. No resize or maximize controls on phone windows.
@@ -152,7 +152,7 @@ Pipeline and Workflows stay embedded in Information. Keep inspectors narrow; avo
 
 - **Information tabs:** Overview / Pipeline / Automations mount heavy editors only while that tab is active. Switching away unmounts React Flow trees so they do not compete with The Graph (#798). Editors are `React.lazy` + `Suspense`.
 - **Final LLM Request:** truncated inspector preview by default (#791); copy / expand for the full prompt.
-- **R3F Graph:** [`GraphScene3D.tsx`](../apps/web/src/components/graph/GraphScene3D.tsx) uses `frameloop="demand"`, capped `dpr` (≤1.25), and SVG `Html` glyphs for `visibleNodes` only.
+- **R3F Graph:** `GraphScene3D.tsx` (removed with the Graph canvas) used `frameloop="demand"`, capped `dpr` (≤1.25), and SVG `Html` glyphs for `visibleNodes` only.
 - Prefer `min-h-0` flex children; do not dump multi-MB payloads into inspectors.
 
 ## Forbidden

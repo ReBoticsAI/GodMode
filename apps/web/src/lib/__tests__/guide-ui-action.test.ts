@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   applyGuideUiAction,
   guideUiActionFromToolResult,
+  listenForPublicResourceOpen,
   playGraphTour,
 } from "../guide-ui-action";
 import { PHONE_OPEN_SURFACE_REQUEST_EVENT } from "../phone-surface-stack";
@@ -71,6 +72,30 @@ describe("guideUiActionFromToolResult", () => {
     });
   });
 
+  it("reads user_secure_capture actions", () => {
+    expect(
+      guideUiActionFromToolResult({
+        uiAction: {
+          type: "user_secure_capture",
+          reason: "Verify email on OpenRouter",
+          blockerKind: "email_verify",
+          surface: "browser",
+          sessionId: "sess-9",
+          fields: [],
+          choices: [{ id: "human_finished", label: "I finished this step" }],
+        },
+      })
+    ).toEqual({
+      type: "user_secure_capture",
+      reason: "Verify email on OpenRouter",
+      blockerKind: "email_verify",
+      surface: "browser",
+      sessionId: "sess-9",
+      fields: [],
+      choices: [{ id: "human_finished", label: "I finished this step" }],
+    });
+  });
+
   it("reads a graph tour", () => {
     expect(
       guideUiActionFromToolResult({
@@ -129,6 +154,85 @@ describe("applyGuideUiAction", () => {
     vi.unstubAllGlobals();
   });
 
+  it("forwards public resource events until unsubscribed", () => {
+    const target = new EventTarget();
+    vi.stubGlobal("window", {
+      addEventListener: target.addEventListener.bind(target),
+      removeEventListener: target.removeEventListener.bind(target),
+      dispatchEvent: target.dispatchEvent.bind(target),
+    });
+    const opened: string[] = [];
+    const stop = listenForPublicResourceOpen((id) => opened.push(id));
+    target.dispatchEvent(
+      new CustomEvent("godmode:open-public-resource", {
+        detail: { resourceId: "site:pricing" },
+      })
+    );
+    target.dispatchEvent(
+      new CustomEvent("godmode:open-public-resource", {
+        detail: { resourceId: "  " },
+      })
+    );
+    expect(opened).toEqual(["site:pricing"]);
+    stop();
+    target.dispatchEvent(
+      new CustomEvent("godmode:open-public-resource", {
+        detail: { resourceId: "site:features" },
+      })
+    );
+    expect(opened).toEqual(["site:pricing"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("dispatches secure capture and opens browser canvas", () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal("window", { dispatchEvent });
+    applyGuideUiAction({
+      type: "user_secure_capture",
+      reason: "Finish CAPTCHA",
+      blockerKind: "captcha",
+      surface: "browser",
+      sessionId: "sess-captcha",
+      fields: [],
+      choices: [{ id: "human_finished", label: "I finished this step" }],
+    });
+    const names = dispatchEvent.mock.calls.map(
+      (c) => (c[0] as CustomEvent).type
+    );
+    expect(names).toEqual([
+      "godmode:secure-capture",
+      "godmode:open-browser-canvas",
+    ]);
+    const detail = (dispatchEvent.mock.calls[0][0] as CustomEvent).detail;
+    expect(detail).toMatchObject({
+      reason: "Finish CAPTCHA",
+      sessionId: "sess-captcha",
+    });
+    const canvasDetail = (dispatchEvent.mock.calls[1][0] as CustomEvent).detail;
+    expect(canvasDetail).toMatchObject({ sessionId: "sess-captcha" });
+    // Must not include any secret field values in the event payload shape.
+    expect(JSON.stringify(detail)).not.toMatch(/sk-|gsk_|AIza/);
+    vi.unstubAllGlobals();
+  });
+
+  it("preserves force on explicit open_surface results", () => {
+    expect(
+      guideUiActionFromToolResult({
+        uiAction: {
+          type: "open_surface",
+          tab: "tasks",
+          label: "Tasks",
+          force: true,
+        },
+      })
+    ).toEqual({
+      type: "open_surface",
+      tab: "tasks",
+      label: "Tasks",
+      force: true,
+    });
+  });
+
   it("skips opening floating windows when visual chat is off", () => {
     const dispatchEvent = vi.fn();
     const store: Record<string, string> = { "godmode.visualChat": "0" };
@@ -145,13 +249,80 @@ describe("applyGuideUiAction", () => {
     applyGuideUiAction({
       type: "open_surface",
       tab: "platform-vault",
-      label: "Platform Vault",
+      label: "Vault",
     });
     applyGuideUiAction({ type: "focus_node", nodeId: "hub:intelligence" });
     const names = dispatchEvent.mock.calls.map(
       (c) => (c[0] as CustomEvent).type
     );
     expect(names).toEqual(["godmode:focus-graph-node"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("opens an explicit forced surface even when visual chat is off", () => {
+    const dispatchEvent = vi.fn();
+    const store: Record<string, string> = { "godmode.visualChat": "0" };
+    vi.stubGlobal("window", { dispatchEvent });
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store[key] ?? null,
+      setItem: (key: string, value: string) => {
+        store[key] = value;
+      },
+      removeItem: (key: string) => {
+        delete store[key];
+      },
+    });
+    applyGuideUiAction({
+      type: "open_surface",
+      tab: "tasks",
+      label: "Tasks",
+      force: true,
+    });
+    const names = dispatchEvent.mock.calls.map(
+      (c) => (c[0] as CustomEvent).type
+    );
+    expect(names).toEqual(["godmode:open-tasks"]);
+    vi.unstubAllGlobals();
+  });
+
+  it("maps dashboard and Canvas stages to their events", () => {
+    const dispatchEvent = vi.fn();
+    vi.stubGlobal("window", { dispatchEvent });
+    applyGuideUiAction({
+      type: "open_surface",
+      tab: "dashboard",
+      label: "Dashboard",
+      force: true,
+    });
+    applyGuideUiAction({
+      type: "open_surface",
+      tab: "computer",
+      label: "Computer",
+      force: true,
+    });
+    applyGuideUiAction({
+      type: "open_surface",
+      tab: "terminal",
+      label: "Terminal",
+      force: true,
+    });
+    applyGuideUiAction({
+      type: "open_surface",
+      tab: "image",
+      label: "Image",
+      force: true,
+    });
+    const names = dispatchEvent.mock.calls.map(
+      (c) => (c[0] as CustomEvent).type
+    );
+    expect(names).toEqual([
+      "godmode:open-dashboard",
+      "godmode:open-computer-canvas",
+      "godmode:open-terminal-canvas",
+      "godmode:open-canvas",
+    ]);
+    const canvasDetail = (dispatchEvent.mock.calls[3][0] as CustomEvent).detail;
+    expect(canvasDetail).toEqual({ kind: "image" });
     vi.unstubAllGlobals();
   });
 

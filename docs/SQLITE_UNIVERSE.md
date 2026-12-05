@@ -1,3 +1,5 @@
+> **Nav note:** Chat-first Directory is primary UX. Graph is map/API, not first land ([CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md)).
+
 # SQLite universe
 
 Target architecture: every durable actor and surface is its own SQLite file. The Graph is the living map of **You** (objectType `User`) in a GodMode instance. ObjectTypes remain the entity contract; adapters resolve to the correct file. Windows open from node metadata recipes.
@@ -9,12 +11,12 @@ This is the **target**. Migration from today’s Cloud / Users / User / Workspac
 ```mermaid
 flowchart TB
   YouNode["You DB"]
-  UserVault["User Vault DB"]
+  UserVault["user-scoped Vault DB"]
   UserBank["Bank / Wallet"]
   Workspaces["Workspaces"]
   UserSurfaces["Structure / Knowledge / Automations / Calendar"]
   Intel["Intelligence DB"]
-  IntelVault["Intelligence Vault DB"]
+  IntelVault["agent-scoped Vault DB"]
   IntelBank["Bank / Wallet"]
   IntelSurfaces["Structure / Knowledge / Automations / Calendar"]
   HubNode["Hub Bridge DB"]
@@ -37,11 +39,11 @@ flowchart TB
 
 | Role | Meaning |
 |------|---------|
-| **You** | Graph root (objectType `User`). Own SQLite. Owns User Vault, Workspaces, owner surfaces, and personal Chat. |
-| **Intelligence** | Platform agent under You. Own SQLite. Owns Intelligence Vault, owner surfaces, Chat, and Hub link. |
-| **Workspaces** | Hub child on The Graph (not under Vault, not chained under Marketplace). Catalog exemplars: Personal, Project Alpha, and Family with Agents, Structure, and Chat. Many workspaces may read approved secrets from User Vault. |
+| **You** | Graph root (objectType `User`). Own SQLite. Owns the user-scoped Vault, Workspaces, owner surfaces, and personal Chat. |
+| **Intelligence** | Platform agent under You. Own SQLite. Owns the agent-scoped Vault, owner surfaces, Chat, and Hub link. |
+| **Workspaces** | Hub child on The Graph (not under Vault, not chained under Marketplace). Catalog exemplars: Personal, Project Alpha, and Family with Agents, Structure, and Chat. Many workspaces may read approved secrets from the user-scoped Vault. |
 | **Hub** | Bridge, right of the You↔Intelligence spine. Ops/logs SQLite only. Does not store user chat bodies. On-disk path remains `heart/` until a dual-read migration to `hub/`. |
-| **Vaults** | User Vault (secrets, Bank → Wallet; LLM key storage) and Intelligence Vault (Bank → Wallet). Account / Cloud / LLM purpose live on You's Information panel. |
+| **Vault** | user-scoped Vault (secrets, Bank → Wallet; LLM key storage) and agent-scoped Vault (Bank → Wallet). Account / Cloud / LLM purpose live on the unified Vault. |
 | **Owner surfaces** | Structure, Knowledge, Automations, and Calendar hang directly off You or each agent on The Graph (no Life hub). Chat stays outside these trees. |
 | **Agents (specialized)** | Under Workspaces on The Graph (not on the spine). Intelligence remains the platform agent; Digital You is You's Chat bubble. |
 
@@ -55,8 +57,8 @@ flowchart TB
 | You (User) | `actors/users/<userId>.sqlite` | User metadata, child links |
 | Intelligence / Agent | `actors/agents/<agentId>.sqlite` | Agent config, child agent ids, chat thread ids |
 | Chat thread | `chats/<chatId>.sqlite` | One thread’s messages/parts |
-| User Vault | `vaults/users/<userId>.sqlite` | Secrets, Account/Cloud/Workspace refs, Bank |
-| Agent Vault | `vaults/agents/<agentId>.sqlite` | Approved secrets + Bank for that agent |
+| user-scoped Vault | `vaults/users/<userId>.sqlite` | Secrets, Account/Cloud/Workspace refs, Bank |
+| agent-scoped Vault | `vaults/agents/<agentId>.sqlite` | Approved secrets + Bank for that agent |
 | Hub | `heart/bridge.sqlite` | Bridge ops/logs (path alias; product name Hub) |
 | Surfaces | `surfaces/<kind>/<id>.sqlite` | Structure / Knowledge / Automations / Calendar SoR |
 

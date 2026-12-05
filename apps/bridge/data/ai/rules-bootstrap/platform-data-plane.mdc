@@ -1,5 +1,5 @@
 ---
-description: Cloud + Users host DBs, Platform Vault, Workspace sandboxes, Plugin SQLite
+description: Cloud + Users host DBs, Vault scopes, Workspace sandboxes, Plugin SQLite
 alwaysApply: true
 priority: 18
 ---
@@ -9,15 +9,15 @@ Storage planes:
 
 - **Cloud** (host): `Cloud.sqlite` via `getCloudDb()` (boot-migrates from legacy `core.sqlite`). Identity, tenants, billing, marketplace, shares, releases. Kernel ObjectTypes use `database: "cloud"`. Do not store consumer Connect secrets here.
 - **Users** (host hub): `Users.sqlite` / `getHostUsersDb()`. DMs, Support, Notifications, platform groups. Soft user ids (no FK into Cloud).
-- **User** (per account): `users/<userId>.sqlite`. **Platform Vault** Connect keys (Cursor, LLM, Exa). Shared across that account’s workspaces.
-- **Workspace**: `tenants/<workspaceId>.sqlite`. Structure, agents/chats, plugins install/lifecycle, wiki (SoR), hooks (SoR), PlatformEvent `platform_events` (SoR), Personal/Agent vault, optional workspace key override. Kernel ObjectType **definitions and adapters** register here; do not put plugin business tables here.
+- **User** (per account): `users/<userId>.sqlite`. Vault account-scope (`owner_kind=platform`) Connect keys (Cursor, LLM, Exa), shared across that account’s workspaces.
+- **Workspace**: `tenants/<workspaceId>.sqlite`. Structure, agents/chats, plugins install/lifecycle, wiki (SoR), hooks (SoR), PlatformEvent `platform_events` (SoR), user/agent-scope vault data, optional workspace key override. Kernel ObjectType **definitions and adapters** register here; do not put plugin business tables here.
 - **Plugin**: `{dataDir}/plugin-data/{tenantId}/{pluginId}.sqlite` via `host.openPluginDb(pluginId, tenantId)`. Plugin domain/business rows (sessions, blueprints, playbooks-style state, caches). Not the workspace core DB. Specialized stores (e.g. high-volume timeseries DuckDB) stay plugin-owned when SQLite is the wrong fit.
 
-Platform Vault UI: sidebar **Platform Vault** (`/settings/vault`). Account Connect hub (not Personal Vault).
+Vault UI: one sidebar **Vault** row under User (`/vault`). It presents account and user scopes; agent secrets open only from agent context.
 
-Resolve Connect secrets: env (when checked) → Agent Vault → workspace platform override → Platform Vault. Never use Personal Vault (`owner_kind=user`) for LLM/Exa. Never pool keys across different Cloud users.
+Resolve Connect secrets: env (when checked) → agent scope → workspace platform override → account scope on the User DB. Never use `owner_kind=user` for LLM/Exa. Never pool keys across different Cloud users.
 
-When connecting Cursor/OpenAI/Exa for an account, write to Platform Vault by default (not a one-off workspace-only secret unless the user asks for a project override).
+When connecting Cursor/OpenAI/Exa for an account, write to the account scope by default (not a one-off workspace-only secret unless the user asks for a project override).
 
 Do not confuse host `Users.sqlite` with per-account `users/<userId>.sqlite`.
 

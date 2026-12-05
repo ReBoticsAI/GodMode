@@ -43,6 +43,7 @@ import { shareChatSession } from "./services/share-service.js";
 import { createDmRouter } from "./routes/dm.js";
 import { getHostUsersDb } from "./host-users-db.js";
 import { seedChannelAgents } from "./services/agents/channel-agents.js";
+import { seedCliHarnessAgents } from "./services/agents/cli-harness-agents.js";
 import {
   bindChannelAgentsToPublicConversations,
   ensurePublicChannelMemberRoles,
@@ -62,6 +63,7 @@ import { createNotificationsRouter } from "./routes/notifications.js";
 import { createHooksRouter, createEventsRouter } from "./routes/hooks.js";
 import { createSupportRouter } from "./routes/support.js";
 import { createWikiRouter } from "./routes/wiki.js";
+import { createNotebooksRouter } from "./routes/notebooks.js";
 import { createBankRouter } from "./routes/bank.js";
 import { createIntegrationsRouter } from "./routes/integrations.js";
 import { createGithubIntegrationRouter } from "./routes/github-integration.js";
@@ -89,6 +91,7 @@ import {
   createFinancialServices,
 } from "./routes/financial.js";
 import { LlmManager } from "./services/llm-manager.js";
+import { setRsiRuntime } from "./services/rsi-runtime.js";
 import { EmbeddingManager } from "./services/embeddings/embedding-manager.js";
 import { AiQueueWorker } from "./services/ai-queue-worker.js";
 import { AiScheduler, registerAiScheduler } from "./services/ai-scheduler.js";
@@ -148,6 +151,14 @@ removeLegacyLifeDepartmentFromPersonalTenants(coreDb);
 const db: AppDatabase = getTenantDb(operatorTenantId);
 pinTenantDb(operatorTenantId);
 seedChannelAgents(db);
+try {
+  seedCliHarnessAgents(db);
+} catch (err) {
+  console.warn(
+    "[bootstrap] CLI harness agents seed failed:",
+    err instanceof Error ? err.message : err
+  );
+}
 try {
   ensureSupportReportHooks(db as unknown as CoreDatabase, {
     ownerKind: "agent",
@@ -311,6 +322,7 @@ void initTimeseriesStore().then(async () => {
 });
 
 const llmManager = new LlmManager(db);
+setRsiRuntime({ llm: llmManager, bus });
 
 // Embedding engine: a single CPU-pinned llama-server (embedder) powering
 // semantic (RAG) memory retrieval. Feature-flagged and fully optional ? when
@@ -551,6 +563,7 @@ app.use("/api/hooks", createHooksRouter());
 app.use("/api/events", createEventsRouter());
 app.use("/api/support", createSupportRouter());
 app.use("/api/wiki", createWikiRouter(embeddingManager));
+app.use("/api/notebooks", createNotebooksRouter());
 app.use("/api/bank", createBankRouter());
 // Calendar/email status helpers are local-connector oriented (client installs).
 if (!config.isHub) {

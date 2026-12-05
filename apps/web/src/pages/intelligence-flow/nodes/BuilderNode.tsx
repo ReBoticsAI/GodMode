@@ -66,7 +66,7 @@ export function BuilderNode({ data, selected }: NodeProps) {
   return (
     <div
       className={cn(
-        "min-w-[170px] max-w-[210px] rounded-lg border bg-card px-2.5 py-2 shadow-sm transition-shadow",
+        "min-w-[170px] max-w-[210px] rounded-xl border border-border/70 bg-card/40 px-2.5 py-2 transition-shadow hover:shadow-sm",
         GROUP_ACCENT[d.group],
         selected && "ring-2 ring-primary",
         d.isSection && !d.enabled && "opacity-45"

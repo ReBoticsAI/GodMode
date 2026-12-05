@@ -66,6 +66,6 @@ describe("marketing FEATURE_DOCS load", () => {
     const overview = getFeatureDoc("godmode-overview");
     expect(overview).toBeTruthy();
     expect(overview!.bodyMarkdown).not.toContain("Narrative for agents");
-    expect(overview!.bodyMarkdown).toContain("What GodMode stands for");
+    expect(overview!.bodyMarkdown).toContain("Why this Command Center");
   });
 });

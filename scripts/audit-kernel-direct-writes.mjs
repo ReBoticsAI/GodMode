@@ -43,9 +43,12 @@ function excluded(relative) {
     /(?:^|\/)adapters(?:\/|$)/.test(relative) ||
     /migration/i.test(path.basename(relative)) ||
     /^scripts\/audit-kernel/.test(relative) ||
+    /^scripts\/audit-/.test(relative) ||
     // CI artifact builders and privileged host updaters are not application
     // mutation entrypoints; their writes are their explicit operating contract.
-    /^scripts\/(?:release|update|backup|features)\//.test(relative)
+    /^scripts\/(?:release|update|backup|features)\//.test(relative) ||
+    // Manual dogfood harnesses are not application mutation entrypoints.
+    /^scripts\/_dogfood-/.test(relative)
   );
 }
 

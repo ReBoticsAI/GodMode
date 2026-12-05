@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { X } from "lucide-react";
 import {
@@ -12,6 +12,22 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useIntelligence } from "@/lib/intelligence-context";
+import {
+  clearToastNotifications,
+  markAllToastNotificationsRead,
+  markToastNotificationRead,
+  removeToastNotification,
+  useToastNotifications,
+  type ToastNotification,
+} from "@/lib/toast-notification-store";
+
+type FeedNotification =
+  | (AppNotification & { source?: "server" })
+  | ToastNotification;
+
+function isToastNotification(item: FeedNotification): item is ToastNotification {
+  return item.source === "toast";
+}
 
 function timeAgo(iso: string): string {
   const then = new Date(iso.includes("Z") ? iso : `${iso}Z`).getTime();
@@ -24,12 +40,22 @@ function timeAgo(iso: string): string {
   return `${Math.round(hrs / 24)}d ago`;
 }
 
+function createdMs(item: FeedNotification): number {
+  const ms = Date.parse(item.created_at);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
 const CATEGORY_TONE: Record<string, string> = {
   dm: "bg-blue-500/15 text-blue-400",
   hook: "bg-amber-500/15 text-amber-400",
   support: "bg-violet-500/15 text-violet-400",
   share: "bg-emerald-500/15 text-emerald-400",
   update: "bg-sky-500/15 text-sky-400",
+  success: "bg-emerald-500/15 text-emerald-400",
+  info: "bg-sky-500/15 text-sky-400",
+  warning: "bg-amber-500/15 text-amber-400",
+  error: "bg-red-500/15 text-red-400",
+  toast: "bg-muted text-muted-foreground",
   system: "bg-muted text-muted-foreground",
 };
 
@@ -38,12 +64,15 @@ export function NotificationsList({ compact = false }: { compact?: boolean }) {
   const [loading, setLoading] = useState(true);
   const navigate = useNavigate();
   const { refreshNotificationsUnread } = useIntelligence();
+  const toastItems = useToastNotifications();
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
       const res = await fetchNotifications({ limit: 100 });
       setItems(res.notifications);
+    } catch {
+      // Keep the last successful list when the hub is temporarily unavailable.
     } finally {
       setLoading(false);
     }
@@ -54,8 +83,31 @@ export function NotificationsList({ compact = false }: { compact?: boolean }) {
     void load();
   }, [load]);
 
+  // Server notifications are authoritative. A server-backed toast only fills
+  // in while its row is still loading; local UI toasts are always included.
+  const feed = useMemo(() => {
+    const serverById = new Map(items.map((item) => [item.id, item]));
+    const merged = new Map<string, FeedNotification>();
+    for (const toast of toastItems) {
+      if (
+        toast.serverNotificationId &&
+        serverById.has(toast.serverNotificationId)
+      ) {
+        continue;
+      }
+      merged.set(toast.id, toast);
+    }
+    for (const item of items) merged.set(item.id, item);
+    return [...merged.values()].sort((a, b) => createdMs(b) - createdMs(a));
+  }, [items, toastItems]);
+
   const onClickItem = useCallback(
-    async (n: AppNotification) => {
+    async (n: FeedNotification) => {
+      if (isToastNotification(n)) {
+        markToastNotificationRead(n.id);
+        if (n.link) navigate(n.link);
+        return;
+      }
       if (!n.read_at) {
         await markNotificationsRead({ ids: [n.id] }).catch(() => undefined);
         setItems((prev) =>
@@ -72,6 +124,7 @@ export function NotificationsList({ compact = false }: { compact?: boolean }) {
 
   const markAll = useCallback(async () => {
     await markNotificationsRead({ all: true }).catch(() => undefined);
+    markAllToastNotificationsRead();
     setItems((prev) =>
       prev.map((it) => ({ ...it, read_at: it.read_at ?? new Date().toISOString() }))
     );
@@ -79,9 +132,13 @@ export function NotificationsList({ compact = false }: { compact?: boolean }) {
   }, [refreshNotificationsUnread]);
 
   const removeOne = useCallback(
-    async (id: string) => {
-      setItems((prev) => prev.filter((it) => it.id !== id));
-      await deleteNotification(id).catch(() => undefined);
+    async (n: FeedNotification) => {
+      if (isToastNotification(n)) {
+        removeToastNotification(n.id);
+        return;
+      }
+      setItems((prev) => prev.filter((it) => it.id !== n.id));
+      await deleteNotification(n.id).catch(() => undefined);
       void refreshNotificationsUnread();
     },
     [refreshNotificationsUnread]
@@ -89,11 +146,12 @@ export function NotificationsList({ compact = false }: { compact?: boolean }) {
 
   const clearAll = useCallback(async () => {
     await clearNotifications({}).catch(() => undefined);
+    clearToastNotifications();
     setItems([]);
     void refreshNotificationsUnread();
   }, [refreshNotificationsUnread]);
 
-  const unread = items.filter((n) => !n.read_at).length;
+  const unread = feed.filter((n) => !n.read_at).length;
 
   return (
     <div className="flex h-full flex-col gap-2">
@@ -118,7 +176,7 @@ export function NotificationsList({ compact = false }: { compact?: boolean }) {
             variant="ghost"
             className="text-destructive hover:text-destructive"
             onClick={() => void clearAll()}
-            disabled={items.length === 0}
+            disabled={feed.length === 0}
           >
             Clear all
           </Button>
@@ -128,18 +186,18 @@ export function NotificationsList({ compact = false }: { compact?: boolean }) {
       <div className="min-h-0 flex-1 overflow-y-auto">
         {loading ? (
           <p className="p-3 text-sm text-muted-foreground">Loading…</p>
-        ) : items.length === 0 ? (
+        ) : feed.length === 0 ? (
           <p className="p-3 text-sm text-muted-foreground">No notifications yet.</p>
         ) : (
           <ul className="flex flex-col gap-1">
-            {items.map((n) => (
+            {feed.map((n) => (
               <li key={n.id} className="group relative">
                 <button
                   type="button"
                   aria-label={`Dismiss ${n.title}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    void removeOne(n.id);
+                    void removeOne(n);
                   }}
                   className="absolute right-1.5 top-1.5 z-10 rounded p-0.5 text-muted-foreground opacity-0 transition hover:bg-muted hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 group-focus-within:opacity-100"
                 >

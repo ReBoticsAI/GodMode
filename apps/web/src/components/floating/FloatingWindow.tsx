@@ -837,7 +837,7 @@ export function FloatingWindow({
         className={cn(
           "min-h-0 flex-1 overflow-y-auto overscroll-y-contain touch-pan-y",
           // Phone: block flow so nested flex-1 + overflow-y-auto bodies do not
-          // steal the scrollport (same trap as GraphPhoneSheet).
+          // steal the scrollport (same trap as the retired phone sheet).
           isPhone ? "" : "flex flex-col"
         )}
         style={

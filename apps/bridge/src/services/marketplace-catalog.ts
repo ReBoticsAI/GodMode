@@ -959,10 +959,24 @@ export async function installCatalogEntry(
       entry,
       opts.sourceCatalog ?? catalogUrl
     );
+  } else if (
+    entry.id === "godmode-cli-harness-agents" ||
+    (entry.tags ?? []).includes("cli-harness-agents")
+  ) {
+    const { seedCliHarnessAgents } = await import("./agents/cli-harness-agents.js");
+    const seeded = seedCliHarnessAgents(tenantDb);
+    result = { mode: "clone", seedCliHarnessAgents: seeded };
   } else {
     const bundle = await fetchBundleJson(entry, index, catalogUrl);
-    const imported = importEntity(tenantDb, bundle);
-    result = { mode: "clone", import: imported };
+    const data = bundle.data as { seedCliHarnessAgents?: unknown };
+    if (data?.seedCliHarnessAgents === true) {
+      const { seedCliHarnessAgents } = await import("./agents/cli-harness-agents.js");
+      const seeded = seedCliHarnessAgents(tenantDb);
+      result = { mode: "clone", seedCliHarnessAgents: seeded };
+    } else {
+      const imported = importEntity(tenantDb, bundle);
+      result = { mode: "clone", import: imported };
+    }
   }
 
   const installId = uuidv4();

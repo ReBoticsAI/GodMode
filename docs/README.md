@@ -2,6 +2,16 @@
 
 Documentation for installing, using, and extending GodMode.
 
+## Start here
+
+| Guide | Description |
+|-------|-------------|
+| [CHAT_FIRST_SHELL.md](CHAT_FIRST_SHELL.md) | Primary UX: Directory, chat, unified drawer |
+| [NAMING.md](NAMING.md) | Internal ↔ marketing name map (Command Center, Inference Router, RSI, …) |
+| [POSITIONING.md](POSITIONING.md) | Category, audience, differentiators, and non-claims |
+| [ROADMAP.md](ROADMAP.md) | Status model, issue contract, claim protocol, milestones |
+| [architecture/index.md](architecture/index.md) | GodMode-wide architecture hub + per-system breakdowns |
+
 ## Get started
 
 | Guide | Description |
@@ -21,9 +31,9 @@ Documentation for installing, using, and extending GodMode.
 | [MARKETPLACE.md](MARKETPLACE.md) | Official/paid catalog, seller payouts, install UX |
 | [OFFICIAL_CONNECTORS.md](OFFICIAL_CONNECTORS.md) | Official connector quality bar (auth, webhooks, grants, teardown) |
 | [PLUGIN_ISOLATION.md](PLUGIN_ISOLATION.md) | Community plugin runtime sandbox design (grants vs child process) |
-| [DATA_ISOLATION.md](DATA_ISOLATION.md) | Graph-first map + SQLite shards, Data Router, per-user box ladder (#777) |
-| [ROADMAP_GRAPH_ISOLATION.md](ROADMAP_GRAPH_ISOLATION.md) | Near-term working order: Graph WIP then #779→#781 (local) |
-| [STATE_GRAPH_ISOLATION.md](STATE_GRAPH_ISOLATION.md) | Truth snapshot: map ≠ storage ≠ compute (as of PR #788) |
+| [DATA_ISOLATION.md](DATA_ISOLATION.md) | Isolation ladder: SQLite shards, Data Router, per-user box (#777); Graph is map only |
+| [ROADMAP_GRAPH_ISOLATION.md](ROADMAP_GRAPH_ISOLATION.md) | Near-term working order after chat-first smoke: #779→#781 (local) |
+| [STATE_GRAPH_ISOLATION.md](STATE_GRAPH_ISOLATION.md) | Truth snapshot: map ≠ storage ≠ compute (chat-first nav; Graph map optional) |
 | [MARKETPLACE_TOS.md](MARKETPLACE_TOS.md) | Marketplace Terms (chargebacks, fees, digital goods) |
 | [SHARED_FEDERATION.md](SHARED_FEDERATION.md) | Cross-home sharing and Tailscale |
 | [CONFIGURATION.md](CONFIGURATION.md) | Bridge environment variables |
@@ -45,6 +55,8 @@ Documentation for installing, using, and extending GodMode.
 
 ## Project
 
+- [ROADMAP.md](ROADMAP.md): status model, issue contract, claim protocol, milestones
+- [plans/README.md](plans/README.md): active and completed plans
 - [../CONTRIBUTING.md](../CONTRIBUTING.md): development, PRs, and roadmap themes
 - [GodMode Roadmap](https://github.com/users/ReBoticsAI/projects/1): Core completeness and related issues
 - [../CHANGELOG.md](../CHANGELOG.md): release history

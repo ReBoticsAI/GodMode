@@ -22,6 +22,35 @@ export interface AgentRunRequest {
    * next model iteration; Cursor Cloud relies on the next user turn + fingerprint.
    */
   refreshToolSchemas?: () => NonNullable<AgentRunRequest["toolSchemas"]>;
+  /**
+   * Systems‑1 mid-turn tool expand (request_tools + known-miss).
+   * Mutates advertised tools for subsequent iterations; capped per turn.
+   */
+  expandAdvertisedTools?: (opts: {
+    packs?: string[];
+    names?: string[];
+  }) => {
+    added: string[];
+    available: string[];
+    remainingExpansions: number;
+    tools: NonNullable<AgentRunRequest["toolSchemas"]>;
+  };
+  /** Ceiling of tool names the agent may ever advertise this turn (full catalog). */
+  toolExpandCeilingNames?: string[] | null;
+  /**
+   * Force the first model step to call this tool, then fall back to auto.
+   * Visitor guide turns use this so a weak free model opens the inferred page.
+   */
+  forceFirstTool?: string;
+  /**
+   * Optional tool executor. Backends that support it use this instead of the
+   * normal registry executor (for example RSI reflection tools on cloud).
+   */
+  toolExecutor?: (
+    name: string,
+    args: Record<string, unknown>,
+    toolCtx: ToolExecContext
+  ) => Promise<unknown>;
   delegationDepth?: number;
   onToken?: (chunk: string) => void;
   onToolCall?: (

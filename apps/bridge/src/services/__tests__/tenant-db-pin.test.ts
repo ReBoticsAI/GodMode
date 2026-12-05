@@ -40,8 +40,27 @@ import {
   getTenantDb,
   getTenantDbPinCount,
   pinTenantDb,
+  TENANT_DB_MAX_OPEN,
   unpinTenantDb,
 } from "../../tenant-registry.js";
+import { patchRsiAutonomy, runRsiCycle } from "../rsi-autonomy.js";
+
+vi.mock("../inference-router/bench-runner.js", () => ({
+  runBenchSuite: async () => ({
+    suiteId: "bench-router-trivial",
+    ranAt: "2026-12-04T01:00:00.000Z",
+    records: [
+      {
+        rosterId: "roster-1",
+        provider: "test",
+        model: "test-model",
+        score: 1,
+        ok: true,
+        error: null,
+      },
+    ],
+  }),
+}));
 
 function seedUser(userId: string): void {
   getCloudDb()
@@ -91,7 +110,7 @@ describe("tenant DB pin / live resolve (#738)", () => {
     pinTenantDb(pinnedId);
     expect(getTenantDbPinCount(pinnedId)).toBe(1);
 
-    for (let i = 0; i < 10; i += 1) {
+    for (let i = 0; i < TENANT_DB_MAX_OPEN + 4; i += 1) {
       const id = `tenant-pressure-${i}`;
       tenantIds.push(id);
       seedTenant(id, owner);
@@ -106,37 +125,83 @@ describe("tenant DB pin / live resolve (#738)", () => {
     expect(getTenantDbPinCount(pinnedId)).toBe(0);
   });
 
-  it("refcount: one unpin leaves protection; second allows eviction", () => {
-    const owner = "owner-user";
+  it(
+    "refcount: one unpin leaves protection; second allows eviction",
+    () => {
+      const owner = "owner-user";
+      seedUser(owner);
+      const id = "tenant-refcount";
+      tenantIds.push(id);
+      seedTenant(id, owner);
+      const db = getTenantDb(id);
+      pinTenantDb(id);
+      pinTenantDb(id);
+      expect(getTenantDbPinCount(id)).toBe(2);
+
+      for (let i = 0; i < TENANT_DB_MAX_OPEN + 4; i += 1) {
+        const other = `tenant-other-${i}`;
+        tenantIds.push(other);
+        seedTenant(other, owner);
+      }
+      expect(db.open).toBe(true);
+
+      unpinTenantDb(id);
+      expect(getTenantDbPinCount(id)).toBe(1);
+      expect(db.open).toBe(true);
+
+      unpinTenantDb(id);
+      expect(getTenantDbPinCount(id)).toBe(0);
+      // Cache is already at MAX_OPEN; a few new opens reclaim the unpinned handle.
+      for (let i = 0; i < 8; i += 1) {
+        const other = `tenant-evict-${i}`;
+        tenantIds.push(other);
+        seedTenant(other, owner);
+      }
+      expect(db.open).toBe(false);
+    },
+    20_000
+  );
+
+  it("pins the tenant DB across an RSI cycle", async () => {
+    const owner = "rsi-owner";
     seedUser(owner);
-    const id = "tenant-refcount";
-    tenantIds.push(id);
-    seedTenant(id, owner);
-    const db = getTenantDb(id);
-    pinTenantDb(id);
-    pinTenantDb(id);
-    expect(getTenantDbPinCount(id)).toBe(2);
+    const tenantId = "tenant-rsi-pin";
+    tenantIds.push(tenantId);
+    seedTenant(tenantId, owner);
+    const db = getTenantDb(tenantId);
+    patchRsiAutonomy(db, {
+      mode: "auto",
+      allowKinds: ["memory"],
+      maxApplyPerRun: 1,
+      benchSuiteId: "bench-router-trivial",
+    });
 
-    for (let i = 0; i < 10; i += 1) {
-      const other = `tenant-other-${i}`;
-      tenantIds.push(other);
-      seedTenant(other, owner);
-    }
+    let pinnedInReflection = 0;
+    const result = await runRsiCycle({
+      db,
+      tenantId,
+      reflectionRunner: async (deps) => {
+        pinnedInReflection = getTenantDbPinCount(tenantId);
+        deps.db
+          .prepare(
+            `INSERT INTO ai_memories (id, scope, chat_id, agent_id, text, category, source, status, enabled)
+             VALUES ('mem-rsi-pin', 'global', NULL, 'intelligence', 'pin test', 'preference', 'reflection', 'pending', 0)`
+          )
+          .run();
+        return {
+          ok: true,
+          agentId: "intelligence",
+          trigger: "manual",
+          summary: "pin",
+        };
+      },
+    });
+
+    expect(result.status).toBe("ok");
+    expect(result.applied).toHaveLength(1);
+    expect(pinnedInReflection).toBeGreaterThan(0);
+    expect(getTenantDbPinCount(tenantId)).toBe(0);
     expect(db.open).toBe(true);
-
-    unpinTenantDb(id);
-    expect(getTenantDbPinCount(id)).toBe(1);
-    expect(db.open).toBe(true);
-
-    unpinTenantDb(id);
-    expect(getTenantDbPinCount(id)).toBe(0);
-    // Force reclaim by opening more tenants after unpin.
-    for (let i = 0; i < 10; i += 1) {
-      const other = `tenant-evict-${i}`;
-      tenantIds.push(other);
-      seedTenant(other, owner);
-    }
-    expect(db.open).toBe(false);
   });
 
   it("live getter reopens after forced eviction", () => {

@@ -3,7 +3,11 @@ import {
   supplySecretIdForProvider,
 } from "../godmode-inference-supply.js";
 import type { LlmKnobPlan } from "./decision-knobs.js";
-import { listAvailableRosterEntries } from "./roster.js";
+import { listQuarantinedModelKeys } from "./bench-model-quarantine.js";
+import {
+  listAvailableRosterEntries,
+  type InferenceSupplyPlane,
+} from "./roster.js";
 import { isRosterEntryWithinQuota } from "./quota-ledger.js";
 import type {
   AutoRouteResult,
@@ -34,8 +38,16 @@ function costScore(e: RosterEntry): number {
   return e.costPer1kIn * 0.6 + e.costPer1kOut * 0.4;
 }
 
-/** Friend-style rank: capabilityScore * 3 + tag boosts - cost. */
-export function rankScore(entry: RosterEntry, band: InferenceBand): number {
+/**
+ * Friend-style rank: capabilityScore * 3 + tag boosts - cost
+ * + Systems‑1 rosterFit + optional dogfood skill prior.
+ */
+export function rankScore(
+  entry: RosterEntry,
+  band: InferenceBand,
+  rosterFitScores?: Record<string, number>,
+  skillScores?: Record<string, number>
+): number {
   let s = (entry.capabilityScore ?? 0.5) * 3;
   s -= costScore(entry);
   const tags = entry.tags ?? [];
@@ -48,6 +60,16 @@ export function rankScore(entry: RosterEntry, band: InferenceBand): number {
     s += 2;
   }
   if (band === "hard" && tags.includes("smart")) s += 0.5;
+  const fit = rosterFitScores?.[entry.id];
+  if (fit != null && Number.isFinite(fit)) {
+    // Cosine ~[-1,1]; weight so fit can outweigh mild cost diffs.
+    s += fit * 4;
+  }
+  const skill = skillScores?.[entry.id];
+  if (skill != null && Number.isFinite(skill)) {
+    // Dogfood skill 0..1; weight similar to a strong rosterFit nudge.
+    s += skill * 3.5;
+  }
   return s;
 }
 
@@ -85,8 +107,11 @@ function toResult(
   band: InferenceBand,
   classify: ClassifyResult,
   knobs: LlmKnobPlan,
-  failover: string[]
+  failover: string[],
+  plane: InferenceSupplyPlane = "platform"
 ): AutoRouteResult {
+  // User plane never burns GodMode Inference grants (caller's Vault / local).
+  const userVaultSupply = plane === "user";
   return {
     rosterId: entry.id,
     provider: entry.provider,
@@ -94,6 +119,8 @@ function toResult(
     transport: entry.provider,
     baseUrl: supplyBaseUrlForProvider(entry.provider),
     apiKeyRef: supplySecretIdForProvider(entry.provider),
+    userVaultSupply,
+    plane,
     band,
     classify,
     costPer1kIn: entry.costPer1kIn,
@@ -102,6 +129,7 @@ function toResult(
     enableThinking: knobs.enableThinking,
     maxTokens: knobs.maxTokens,
     toolPolicy: knobs.toolPolicy,
+    toolSet: knobs.toolSet ?? "none",
     confidence: 1,
     source: classify.source === "model" ? "model" : "heuristic",
     reasons: [...knobs.reasons],
@@ -122,15 +150,43 @@ export function selectRosterCandidate(opts: {
   excludeIds?: string[];
   roster?: RosterEntry[];
   knobs?: LlmKnobPlan;
+  userId?: string | null;
+  plane?: InferenceSupplyPlane;
+  /** Extra hard capabilities (Systems‑1 soft needCaps merged by caller). */
+  extraRequired?: InferenceCapability[];
+  /** Systems‑1 rosterFit cosine by roster id. */
+  rosterFitScores?: Record<string, number>;
+  /** Dogfood skill scores 0..1 by roster id (task-matched). */
+  skillScores?: Record<string, number>;
+  decisionSource?: AutoRouteResult["source"];
+  confidence?: number;
+  extraReasons?: string[];
 }): AutoRouteResult | null {
-  const available = opts.roster ?? listAvailableRosterEntries();
+  const plane = opts.plane ?? "platform";
+  const available =
+    opts.roster ??
+    listAvailableRosterEntries(undefined, {
+      userId: opts.userId,
+      plane,
+    });
   const exclude = new Set(opts.excludeIds ?? []);
-  const required = requiredCapabilities({
-    hasTools: opts.hasTools,
-    hasImages: opts.hasImages,
-    historyChars: opts.historyChars,
+  const quarantined = listQuarantinedModelKeys({
+    plane,
+    userId: opts.userId,
   });
+  const required = [
+    ...requiredCapabilities({
+      hasTools: opts.hasTools,
+      hasImages: opts.hasImages,
+      historyChars: opts.historyChars,
+    }),
+    ...(opts.extraRequired ?? []),
+  ].filter(
+    (c, i, arr) => arr.indexOf(c) === i
+  ) as InferenceCapability[];
   const knobs = opts.knobs ?? defaultKnobs(opts.classify);
+  const fit = opts.rosterFitScores;
+  const skills = opts.skillScores;
 
   const poolFor = (band: InferenceBand): RosterEntry[] =>
     available
@@ -138,10 +194,14 @@ export function selectRosterCandidate(opts: {
         (e) =>
           e.band === band &&
           !exclude.has(e.id) &&
+          !quarantined.has(`${e.provider}::${e.model}`) &&
           isRosterEntryWithinQuota(e) &&
           hasCaps(e, required)
       )
-      .sort((a, b) => rankScore(b, band) - rankScore(a, band));
+      .sort(
+        (a, b) =>
+          rankScore(b, band, fit, skills) - rankScore(a, band, fit, skills)
+      );
 
   const tryBand = (band: InferenceBand): RosterEntry[] => poolFor(band);
 
@@ -174,7 +234,11 @@ export function selectRosterCandidate(opts: {
           isRosterEntryWithinQuota(e) &&
           hasCaps(e, required)
       )
-      .sort((a, b) => rankScore(b, opts.band) - rankScore(a, opts.band));
+      .sort(
+        (a, b) =>
+          rankScore(b, opts.band, fit, skills) -
+          rankScore(a, opts.band, fit, skills)
+      );
     if (ranked[0]) band = ranked[0].band;
   }
   if (ranked.length === 0) {
@@ -185,7 +249,11 @@ export function selectRosterCandidate(opts: {
           isRosterEntryWithinQuota(e) &&
           (!opts.hasTools || e.capabilities.includes("tools"))
       )
-      .sort((a, b) => rankScore(b, opts.band) - rankScore(a, opts.band));
+      .sort(
+        (a, b) =>
+          rankScore(b, opts.band, fit, skills) -
+          rankScore(a, opts.band, fit, skills)
+      );
     if (ranked[0]) band = ranked[0].band;
   }
 
@@ -193,5 +261,11 @@ export function selectRosterCandidate(opts: {
   if (!entry) return null;
 
   const failover = ranked.slice(1, 4).map((e) => e.id);
-  return toResult(entry, band, opts.classify, knobs, failover);
+  const result = toResult(entry, band, opts.classify, knobs, failover, plane);
+  if (opts.decisionSource) result.source = opts.decisionSource;
+  if (opts.confidence != null) result.confidence = opts.confidence;
+  if (opts.extraReasons?.length) {
+    result.reasons = [...result.reasons, ...opts.extraReasons];
+  }
+  return result;
 }

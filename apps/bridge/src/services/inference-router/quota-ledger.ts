@@ -10,11 +10,15 @@ type ProviderDay = {
   exhaustedUntil?: number;
 };
 
+type MinuteTokenHit = { at: number; n: number };
+
 type LedgerState = {
   /** provider -> day counters */
   byProvider: Record<string, ProviderDay>;
   /** rolling minute windows: provider -> timestamps */
   minuteHits: Record<string, number[]>;
+  /** rolling minute token windows for TPM caps */
+  minuteTokens: Record<string, MinuteTokenHit[]>;
 };
 
 function utcDay(d = new Date()): string {
@@ -22,7 +26,7 @@ function utcDay(d = new Date()): string {
 }
 
 function emptyState(): LedgerState {
-  return { byProvider: {}, minuteHits: {} };
+  return { byProvider: {}, minuteHits: {}, minuteTokens: {} };
 }
 
 function loadLedger(): LedgerState {
@@ -39,6 +43,10 @@ function loadLedger(): LedgerState {
       minuteHits:
         parsed.minuteHits && typeof parsed.minuteHits === "object"
           ? parsed.minuteHits
+          : {},
+      minuteTokens:
+        parsed.minuteTokens && typeof parsed.minuteTokens === "object"
+          ? (parsed.minuteTokens as Record<string, MinuteTokenHit[]>)
           : {},
     };
   } catch {
@@ -73,12 +81,29 @@ function pruneMinute(hits: number[], now = Date.now()): number[] {
   return hits.filter((t) => t >= cutoff);
 }
 
+function pruneMinuteTokens(
+  hits: MinuteTokenHit[],
+  now = Date.now()
+): MinuteTokenHit[] {
+  const cutoff = now - 60_000;
+  return hits.filter((h) => h.at >= cutoff);
+}
+
+function tokensInLastMinute(provider: string, now = Date.now()): number {
+  const state = loadLedger();
+  return pruneMinuteTokens(state.minuteTokens[provider] ?? [], now).reduce(
+    (sum, h) => sum + (Number.isFinite(h.n) ? h.n : 0),
+    0
+  );
+}
+
 export type QuotaSnapshot = {
   provider: string;
   day: string;
   requests: number;
   tokens: number;
   rpmWindow: number;
+  tpmWindow: number;
   exhausted: boolean;
   exhaustedUntil: number | null;
 };
@@ -89,6 +114,7 @@ export function getQuotaSnapshot(provider: string): QuotaSnapshot {
   const pd = providerDay(state, provider, day);
   const now = Date.now();
   const hits = pruneMinute(state.minuteHits[provider] ?? [], now);
+  const tpmWindow = tokensInLastMinute(provider, now);
   const exhausted = Boolean(pd.exhaustedUntil && pd.exhaustedUntil > now);
   return {
     provider,
@@ -96,6 +122,7 @@ export function getQuotaSnapshot(provider: string): QuotaSnapshot {
     requests: pd.requests,
     tokens: pd.tokens,
     rpmWindow: hits.length,
+    tpmWindow,
     exhausted,
     exhaustedUntil: exhausted ? (pd.exhaustedUntil ?? null) : null,
   };
@@ -114,6 +141,7 @@ export function isRosterEntryWithinQuota(
   if (caps.rpd != null && snap.requests >= caps.rpd) return false;
   if (caps.tpd != null && snap.tokens >= caps.tpd) return false;
   if (caps.rpm != null && snap.rpmWindow >= caps.rpm) return false;
+  if (caps.tpm != null && snap.tpmWindow >= caps.tpm) return false;
   return true;
 }
 
@@ -134,6 +162,11 @@ export function recordQuotaAttempt(
   const hits = pruneMinute(state.minuteHits[provider] ?? [], now);
   hits.push(now);
   state.minuteHits[provider] = hits;
+  if (opts?.tokens && opts.tokens > 0) {
+    const tokHits = pruneMinuteTokens(state.minuteTokens[provider] ?? [], now);
+    tokHits.push({ at: now, n: Math.floor(opts.tokens) });
+    state.minuteTokens[provider] = tokHits;
+  }
   state.byProvider[provider] = pd;
   saveLedger(state);
   return getQuotaSnapshot(provider);

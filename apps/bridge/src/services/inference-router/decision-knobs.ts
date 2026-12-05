@@ -7,12 +7,15 @@ import type {
   AutoPreference,
   InferenceBand,
   ToolPolicy,
+  ToolSet,
 } from "./types.js";
 
 export type LlmKnobPlan = {
   enableThinking: boolean;
   maxTokens: number;
   toolPolicy: ToolPolicy;
+  /** Systems‑1 pack; when set, overrides coarse toolPolicy for advertise. */
+  toolSet?: ToolSet;
   reasons: string[];
 };
 
@@ -49,8 +52,29 @@ export function scoreComplexity(text: string): number {
   return Math.min(1, Math.max(0, score));
 }
 
+/** True when the user text explicitly asks for tools / browse / shell / MCP. */
+export function isToolishUserText(text: string): boolean {
+  const lower = text.toLowerCase();
+  return [
+    "browse",
+    "browser",
+    "shell",
+    "mcp",
+    "fetch http",
+    "use tool",
+    "sign up",
+    "sign in",
+    "signup",
+    "api key",
+    "openrouter",
+  ].some((n) => lower.includes(n));
+}
+
 /**
  * Map Friend continuous score + preference pins onto GodMode bands.
+ * Chat-first UI may send chatMode=agent by default; that alone must not
+ * force tools/hard. Only explicit tool intent (hasTools / toolish text) or
+ * auto:coding raises the tools floor.
  */
 export function bandFromScoreAndPreference(opts: {
   preference?: AutoPreference | string | null;
@@ -59,13 +83,12 @@ export function bandFromScoreAndPreference(opts: {
   chatMode?: string | null;
 }): InferenceBand {
   const pref = (opts.preference ?? "auto").trim().toLowerCase();
-  const mode = (opts.chatMode ?? "ask").toLowerCase();
 
   if (pref === "auto:fast") return "trivial";
   if (pref === "auto:chat") return "chat";
   if (pref === "auto:smart") return "hard";
 
-  if (pref === "auto:coding" || opts.hasTools || mode === "agent" || mode === "plan") {
+  if (pref === "auto:coding" || opts.hasTools) {
     return opts.score >= 0.65 ? "hard" : "tools";
   }
 
@@ -115,9 +138,7 @@ export function planLlmKnobs(opts: {
       "deep dive",
     ].some((n) => lower.includes(n)) || userText.includes("```");
 
-  const toolish = ["browse", "browser", "shell", "mcp", "fetch http", "use tool"].some(
-    (n) => lower.includes(n)
-  );
+  const toolish = isToolishUserText(userText);
 
   let enableThinking: boolean;
   let maxTokens: number;
@@ -138,8 +159,34 @@ export function planLlmKnobs(opts: {
     maxTokens = 2048;
   }
 
+  const wantsShellOrMcp =
+    /\bshell\b/i.test(userText) || lower.includes("mcp");
+  const wantsBrowser =
+    lower.includes("browse") ||
+    lower.includes("browser") ||
+    lower.includes("sign up") ||
+    lower.includes("sign in") ||
+    lower.includes("signup") ||
+    lower.includes("openrouter") ||
+    (lower.includes("api key") &&
+      (lower.includes("create") ||
+        lower.includes("mint") ||
+        lower.includes("admin")));
+
   let toolPolicy: ToolPolicy;
-  if (toolish || lower.includes("mcp")) {
+  // Browser/signup asks: light policy (Browser Use tools only) so free Groq
+  // TPM (~8k) can run the turn. Groq counts max_tokens toward Requested TPM,
+  // so keep the completion budget small here. Shell/MCP still needs full.
+  if (wantsBrowser && !wantsShellOrMcp) {
+    reasons.push("tool_policy=light");
+    // Free Groq TPM is 8k; Intelligence system prompt alone is ~7.1k, so
+    // keep completion reservation tiny so Requested stays under the cap.
+    // Keep completion reservation small so free Groq 8k TPM fits, but leave
+    // enough room for valid tool-call JSON (256 was truncating args).
+    reasons.push("max_tokens=384");
+    maxTokens = 384;
+    toolPolicy = "light";
+  } else if (toolish || wantsShellOrMcp) {
     reasons.push("tool_policy=full");
     toolPolicy = "full";
   } else if (["tool", "fetch", "http", "time"].some((n) => lower.includes(n))) {

@@ -62,7 +62,7 @@ export function missingExaKeyMessage(): string {
   return (
     `Exa API key required for web_search / fetch_url on GodMode Cloud. ` +
     `Sign up at ${EXA_SIGNUP_URL}, create an API key, then paste it into ` +
-    `Platform Vault (secret name "${EXA_API_KEY_SECRET_NAME}") or add provider ` +
+    `Vault account scope (secret name "${EXA_API_KEY_SECRET_NAME}") or add provider ` +
     `"${EXA_PROVIDER}" under the agent's API keys. There is no shared platform Exa key.`
   );
 }

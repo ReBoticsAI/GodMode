@@ -1071,7 +1071,11 @@ export const startEmbeddingEngine = () =>
 export const stopEmbeddingEngine = () =>
   actionDto<EmbeddingEngineStatus>("EmbeddingRuntime", "stop", {}, "runtime", true);
 
-export const fetchAiChats = () => api<AiChat[]>("/ai/chats");
+export const fetchAiChats = (opts?: { agentId?: string }) => {
+  const agentId = opts?.agentId?.trim();
+  const q = agentId ? `?agentId=${encodeURIComponent(agentId)}` : "";
+  return api<AiChat[]>(`/ai/chats${q}`);
+};
 export const createAiChat = (title?: string) =>
   createDto<AiChat>("ChatSession", { title });
 export const deleteAiChat = (id: string) =>
@@ -1139,12 +1143,21 @@ export interface AiChatRequest {
   chatMode?: "agent" | "plan" | "ask";
   /** Session tool autonomy: off | writes | full. */
   toolAutonomy?: "off" | "writes" | "full";
+  /**
+   * Passenger: Agent drives the GodMode shell while the User watches.
+   * Never call this takeover.
+   */
+  passengerMode?: boolean;
   /** Welcome-guide interest id. Stored message stays `message`. */
   interestId?: string;
   /** Next-step button id. Stored message stays `message`. */
   pathId?: string;
   /** Desktop OS for the local download offer: windows, macos, or linux. */
   clientOs?: string;
+  /** Directory Notebook session: grant-scoped tool pack + RAG. */
+  notebookId?: string;
+  /** Dogfood / notebook override for Systems-1 toolSet. */
+  forceToolSet?: string;
 }
 
 export interface AiStreamHandlers {
@@ -1813,10 +1826,22 @@ export interface AiTrainingJob {
   finished_at: string | null;
 }
 
+export interface AiTrainerBackend {
+  id: string;
+  kind: string;
+  label: string;
+  description?: string;
+  available: boolean;
+  supportsBudget?: boolean;
+  pluginId?: string;
+}
+
 export interface AiTrainingConfig {
   trainBaseModel: string;
   llamaCppDir: string;
   adaptersDir: string;
+  backends?: AiTrainerBackend[];
+  studioPluginId?: string;
 }
 
 export const fetchAiTrainingConfig = () => api<AiTrainingConfig>("/ai/training/config");
@@ -1883,6 +1908,9 @@ export const fetchAiTrainingJobs = () => api<{ jobs: AiTrainingJob[] }>("/ai/tra
 
 export const fetchAiTrainingJob = (id: string) => api<AiTrainingJob>(`/ai/training/jobs/${id}`);
 
+export const fetchAiTrainingBackends = () =>
+  api<{ backends: AiTrainerBackend[] }>("/ai/training/backends");
+
 export const createAiTrainingJob = (body: {
   adapterName: string;
   domain?: string;
@@ -1893,6 +1921,8 @@ export const createAiTrainingJob = (body: {
   epochs?: number;
   learningRate?: number;
   loraRank?: number;
+  backendId?: string;
+  budgetSeconds?: number;
 }) =>
   actionDto<{ id: string; job: AiTrainingJob }>("TrainingJob", "enqueue", {
     adapter_name: body.adapterName,
@@ -1904,6 +1934,8 @@ export const createAiTrainingJob = (body: {
     epochs: body.epochs,
     learning_rate: body.learningRate,
     lora_rank: body.loraRank,
+    backend_id: body.backendId,
+    budget_seconds: body.budgetSeconds,
   }, undefined, true);
 
 export const cancelAiTrainingJob = (id: string) =>
@@ -1913,6 +1945,87 @@ export const fetchAiLoraAdapters = () => api<AiLoraAdapter[]>("/ai/lora-adapters
 export const fetchAiQueue = () => api<{ jobs: AiQueueJob[] }>("/ai/queue");
 export const fetchAiAgents = () => api<{ agents: AiAgent[] }>("/ai/agents");
 export const fetchAiAgent = (id: string) => api<AiAgent>(`/ai/agents/${id}`);
+
+export type HarnessComponentId =
+  | "system_prompt"
+  | "guardrails"
+  | "memory"
+  | "skills"
+  | "tool_guidance"
+  | "scripts"
+  | "subagents"
+  | "middleware_plugins";
+
+export interface HarnessComponentSummary {
+  id: HarnessComponentId;
+  label: string;
+  description: string;
+  storage: string;
+  editable: boolean;
+  editPath: "direct_confirm" | "reflection_proposal" | "existing_tools";
+  knowledgeSubTab: "rules" | "skills" | "memory" | "tools" | "reflection" | null;
+  loadedBy: string;
+  pathOrKey: string;
+  codeOwnedNote?: string;
+  readSummary: string;
+}
+
+export interface HarnessComponentDetail extends HarnessComponentSummary {
+  content: string;
+  items?: Array<{ id: string; label: string; detail?: string }>;
+}
+
+export const fetchAiHarnessComponents = (agentId: string) =>
+  api<{ components: HarnessComponentSummary[] }>(
+    `/ai/agents/${agentId}/harness-components`
+  );
+
+export const fetchAiHarnessComponent = (agentId: string, componentId: string) =>
+  api<{ component: HarnessComponentDetail }>(
+    `/ai/agents/${agentId}/harness-components/${componentId}`
+  );
+
+export interface HarnessLibraryEntry {
+  id: string;
+  category: "harness_index" | "harness_experience" | string;
+  text: string;
+  source: string;
+  updatedAt: string;
+  score: number;
+}
+
+export const fetchAiHarnessLibrary = (
+  agentId: string,
+  task = "",
+  limit = 5
+) =>
+  api<{ entries: HarnessLibraryEntry[] }>(
+    `/ai/agents/${agentId}/harness-library?task=${encodeURIComponent(task)}&limit=${limit}`,
+    { cache: "no-store" }
+  );
+
+export const proposeAiHarnessEdit = (
+  agentId: string,
+  componentId: string,
+  body: {
+    content?: string;
+    title?: string;
+    description?: string;
+    targetId?: string;
+  }
+) =>
+  api<{
+    ok: boolean;
+    componentId: string;
+    editPath: string;
+    proposalId?: string;
+    applied?: boolean;
+    next?: string;
+    error?: string;
+  }>(`/ai/agents/${agentId}/harness-components/${componentId}/propose`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 export const createAiAgent = async (body: {
   name: string;
   description?: string;
@@ -2057,7 +2170,10 @@ export interface ReflectionProposal {
 }
 
 export const fetchAgentReflection = (agentId: string) =>
-  api<{ reflection: AgentReflectionConfig }>(`/ai/agents/${agentId}/reflection`);
+  api<{ reflection: AgentReflectionConfig }>(
+    `/ai/agents/${agentId}/reflection`,
+    { cache: "no-store" }
+  );
 
 export const patchAgentReflection = (
   agentId: string,
@@ -2085,7 +2201,8 @@ export const fetchReflectionProposals = (
   status: "pending" | "approved" | "rejected" | "all" = "pending"
 ) =>
   api<{ proposals: ReflectionProposal[] }>(
-    `/ai/agents/${agentId}/reflection/proposals?status=${status}`
+    `/ai/agents/${agentId}/reflection/proposals?status=${status}`,
+    { cache: "no-store" }
   );
 
 export const approveReflectionProposal = (id: string) =>
@@ -2093,6 +2210,131 @@ export const approveReflectionProposal = (id: string) =>
 
 export const rejectReflectionProposal = (id: string) =>
   actionDto<{ ok: boolean }>("ReflectionProposal", "reject", {}, id, true);
+
+export type RsiAutonomyMode = "off" | "propose" | "auto";
+export type RsiHarnessComponent =
+  | "system_prompt"
+  | "guardrails"
+  | "memory"
+  | "skills"
+  | "tool_guidance"
+  | "scripts";
+
+export interface RsiAutonomyConfig {
+  mode: RsiAutonomyMode;
+  killSwitch: boolean;
+  maxRunsPerDay: number;
+  maxApplyPerRun: number;
+  allowKinds: Array<"memory" | "rule" | "skill">;
+  allowHarnessComponents: RsiHarnessComponent[];
+  autoBuildGaps: boolean;
+  /** Catalog model id for reflection. null keeps Auto. */
+  modelId: string | null;
+  benchSuiteId: string | null;
+  benchRegressionTolerance: number;
+  fileCapabilityIssues: boolean;
+  schedule: { enabled: boolean; cron: string; timezone: string };
+  lastRunAt: string | null;
+}
+
+export interface RsiRun {
+  id: string;
+  kind: string;
+  mode: string;
+  source: string | null;
+  trigger: string;
+  status: string;
+  started_at: string;
+  finished_at: string | null;
+  proposal_count: number;
+  applied_count: number;
+  summary_json: string;
+  error: string | null;
+  rolled_back_at: string | null;
+}
+
+function rsiAutonomyDto(row: RecordRowClient): RsiAutonomyConfig {
+  const data = row.data ?? {};
+  return {
+    mode: (data.mode as RsiAutonomyConfig["mode"]) ?? "auto",
+    killSwitch: Boolean(data.kill_switch),
+    maxRunsPerDay: Number(data.max_runs_per_day ?? 3),
+    maxApplyPerRun: Number(data.max_apply_per_run ?? 3),
+    allowKinds: Array.isArray(data.allow_kinds)
+      ? (data.allow_kinds as RsiAutonomyConfig["allowKinds"])
+      : ["memory", "rule", "skill"],
+    allowHarnessComponents: Array.isArray(data.allow_harness_components)
+      ? (data.allow_harness_components as RsiHarnessComponent[])
+      : [
+          "system_prompt",
+          "guardrails",
+          "memory",
+          "skills",
+          "tool_guidance",
+          "scripts",
+        ],
+    autoBuildGaps:
+      data.auto_build_gaps === undefined
+        ? true
+        : Boolean(data.auto_build_gaps),
+    modelId: data.model_id ? String(data.model_id) : null,
+    benchSuiteId: data.bench_suite_id
+      ? String(data.bench_suite_id)
+      : "bench-router-trivial",
+    benchRegressionTolerance: Number(data.bench_regression_tolerance ?? 0.05),
+    fileCapabilityIssues: Boolean(data.file_capability_issues),
+    schedule:
+      data.schedule && typeof data.schedule === "object"
+        ? (data.schedule as RsiAutonomyConfig["schedule"])
+        : {
+            enabled: true,
+            cron: "0 3 * * *",
+            timezone: "America/Denver",
+          },
+    lastRunAt: data.last_run_at ? String(data.last_run_at) : null,
+  };
+}
+
+export const fetchRsiAutonomy = () =>
+  api<RecordRowClient>("/records/RsiAutonomy/rsi", { cache: "no-store" }).then(
+    (row) => ({
+      autonomy: rsiAutonomyDto(row),
+    })
+  );
+
+export const patchRsiAutonomy = (patch: Partial<RsiAutonomyConfig>) => {
+  const data: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(patch)) {
+    data[key.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)] = value;
+  }
+  return updateDto<RecordRowClient>("RsiAutonomy", "rsi", data).then(
+    (row) => ({ autonomy: rsiAutonomyDto(row) })
+  );
+};
+
+export const fetchRsiRuns = (limit = 10) =>
+  api<{ records: RecordRowClient[] }>(
+    `/records/RsiRun?limit=${limit}&direction=desc`,
+    { cache: "no-store" }
+  ).then((page) => ({ runs: page.records.map((row) => rowDto<RsiRun>(row)) }));
+
+export const runRsiCycle = () =>
+  actionDto<{ status: string; run: RsiRun; applied: unknown[]; reason?: string }>(
+    "RsiAutonomy",
+    "run_cycle",
+    {},
+    "rsi",
+    true
+  );
+
+export const rollbackRsiRun = (id: string) =>
+  actionDto<{ ok: boolean; restored: number; errors: string[] }>(
+    "RsiRun",
+    "rollback",
+    {},
+    id,
+    true
+  );
 
 export type AiAssignmentRole = "viewer" | "editor" | "owner";
 export interface AiAgentAssignment {
@@ -2304,6 +2546,50 @@ export const applyCursorToIntelligence = (model = "auto") =>
     "runtime",
     true
   );
+
+export type CliHarnessProbeStatus =
+  | "connected"
+  | "needs_vault"
+  | "not_installed"
+  | "unknown";
+
+export interface CliHarnessInfo {
+  id: string;
+  label: string;
+  description: string;
+  backend: "cli" | "acp" | "cursor";
+  command: string;
+  defaultModel: string | null;
+  vaultSecretName: string;
+  agentId: string;
+  agentName: string;
+  docsUrl: string | null;
+}
+
+export interface CliHarnessProbeResult {
+  status: CliHarnessProbeStatus;
+  ok: boolean;
+  installed: boolean;
+  loggedIn: boolean;
+  detail: string;
+  harnessId: string;
+}
+
+export const fetchCliHarnesses = () =>
+  api<{ harnesses: CliHarnessInfo[] }>("/ai/cli-harnesses");
+
+export const probeCliHarness = (
+  harnessId: string,
+  opts?: { agentId?: string | null; refresh?: boolean }
+) => {
+  const qs = new URLSearchParams();
+  if (opts?.agentId) qs.set("agentId", opts.agentId);
+  if (opts?.refresh) qs.set("refresh", "1");
+  const q = qs.toString();
+  return api<CliHarnessProbeResult>(
+    `/ai/cli-harnesses/${encodeURIComponent(harnessId)}/probe${q ? `?${q}` : ""}`
+  );
+};
 
 export type OpenAiAuthStatus = {
   connected: boolean;
@@ -3920,6 +4206,43 @@ export const browserSessionClose = (sessionId: string) =>
     { method: "DELETE" }
   );
 
+/* ----------------------------- Computer Use ----------------------------- */
+
+export type ComputerSession = {
+  id: string;
+  agentId: string;
+  tenantId: string;
+  title: string;
+  mode: "agent" | "paused" | "human";
+  novncUrl: string | null;
+  screenshotDataUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const fetchComputerStatus = () =>
+  api<{ allowed: boolean; message: string | null }>("/ai/computer/status");
+
+export const fetchComputerSessions = (agentId?: string) =>
+  api<{ sessions: ComputerSession[] }>(
+    `/ai/computer/sessions${codingQs(agentId)}`
+  );
+
+export const computerSessionSetMode = (
+  sessionId: string,
+  mode: "agent" | "paused" | "human"
+) =>
+  api<{ session: ComputerSession }>(
+    `/ai/computer/sessions/${encodeURIComponent(sessionId)}/mode`,
+    { method: "POST", body: JSON.stringify({ mode }) }
+  );
+
+export const computerSessionClose = (sessionId: string) =>
+  api<{ ok: boolean }>(
+    `/ai/computer/sessions/${encodeURIComponent(sessionId)}`,
+    { method: "DELETE" }
+  );
+
 export type CodingGitStatus = {
   branch: string;
   dirtyCount: number;
@@ -5058,6 +5381,8 @@ export interface StructureNodeDto {
   objectType: string | null;
   rightSidebar: string | null;
   agentId: string | null;
+  ownerKind: "person" | "agent" | "system";
+  ownerId: string | null;
   builtIn: boolean;
   sortOrder: number;
   children: StructureNodeDto[];
@@ -5072,16 +5397,21 @@ export async function createStructureNode(body: {
   kind?: string;
   rightSidebar?: string | null;
   objectType?: string | null;
+  ownerKind?: "person" | "agent" | "system";
+  ownerId?: string | null;
 }) {
   const row = await createRecordApi("StructureNode", {
     id: body.id,
-    parent_id: body.parentId ?? null,
+    // Omitting these lets the kernel apply the current user's Resources owner.
+    ...(body.parentId !== undefined ? { parent_id: body.parentId } : {}),
     label: body.label,
     icon: body.icon ?? "folder",
     segment: body.segment,
     kind: body.kind,
     right_sidebar: body.rightSidebar,
     object_type: body.objectType,
+    ...(body.ownerKind !== undefined ? { owner_kind: body.ownerKind } : {}),
+    ...(body.ownerId !== undefined ? { owner_id: body.ownerId } : {}),
   });
   return {
     id: row.id,
@@ -5094,6 +5424,11 @@ export async function createStructureNode(body: {
     objectType: (row.data.object_type as string | null) ?? null,
     rightSidebar: (row.data.right_sidebar as string | null) ?? null,
     agentId: (row.data.agent_id as string | null) ?? null,
+    ownerKind:
+      row.data.owner_kind === "agent" || row.data.owner_kind === "system"
+        ? row.data.owner_kind
+        : "person",
+    ownerId: (row.data.owner_id as string | null) ?? "self",
     builtIn: Boolean(row.data.built_in),
     sortOrder: Number(row.data.sort_order ?? 0),
     children: [],
@@ -5110,6 +5445,8 @@ export async function updateStructureNode(
     rightSidebar?: string | null;
     parentId?: string | null;
     objectType?: string | null;
+    ownerKind?: "person" | "agent" | "system";
+    ownerId?: string | null;
   }
 ) {
   return updateRecordApi("StructureNode", id, {
@@ -5124,6 +5461,8 @@ export async function updateStructureNode(
     ...(patch.objectType !== undefined
       ? { object_type: patch.objectType }
       : {}),
+    ...(patch.ownerKind !== undefined ? { owner_kind: patch.ownerKind } : {}),
+    ...(patch.ownerId !== undefined ? { owner_id: patch.ownerId } : {}),
   });
 }
 
@@ -6574,6 +6913,12 @@ export function fetchInstalledCatalog() {
     plugins: TenantPluginRow[];
     available: DiscoveredPlugin[];
     discovered: DiscoveredPlugin[];
+    contributions?: Array<{
+      pluginId: string;
+      objectType: string;
+      objectId: string;
+      role: "owner" | "shared";
+    }>;
   }>("/marketplace/catalog/installed");
 }
 
@@ -6929,7 +7274,7 @@ export const TRIAL_PASTE_KEY_PATH = "Vault → Inference → Supported";
 
 /** GodMode Inference packs and subscriptions. */
 export const TRIAL_PAY_GODMODE_PATH =
-  "/platform-vault?vault=inference&sub=godmode";
+  "/vault?tab=inference&sub=godmode";
 
 export const TRIAL_PRIMARY_CTA_LABEL = "Get GodMode Inference";
 export const TRIAL_PAY_CTA_LABEL = "Buy $1 more";
@@ -7445,6 +7790,8 @@ export interface GodModeInferenceConfig {
   openrouter: GodModeInferenceProviderStatus;
   groq: GodModeInferenceProviderStatus;
   googleAi: GodModeInferenceProviderStatus;
+  bag: Record<string, GodModeInferenceProviderStatus>;
+  local: GodModeInferenceProviderStatus & { ready: boolean };
   defaultTrialBudgetUsd: number;
 }
 
@@ -7463,6 +7810,15 @@ function mapGodModeInferenceConfig(
   const budgetRaw = Number(
     raw.default_trial_budget_usd ?? raw.defaultTrialBudgetUsd ?? 0.1
   );
+  const bagRaw =
+    raw.bag && typeof raw.bag === "object" && !Array.isArray(raw.bag)
+      ? (raw.bag as Record<string, unknown>)
+      : {};
+  const bag: Record<string, GodModeInferenceProviderStatus> = {};
+  for (const [id, st] of Object.entries(bagRaw)) {
+    bag[id] = asStatus(st);
+  }
+  const localRaw = (raw.local ?? {}) as Record<string, unknown>;
   return {
     configured: Boolean(raw.configured),
     deepseek: asStatus(raw.deepseek),
@@ -7472,6 +7828,11 @@ function mapGodModeInferenceConfig(
     openrouter: asStatus(raw.openrouter),
     groq: asStatus(raw.groq),
     googleAi: asStatus(raw.google_ai ?? raw.googleAi),
+    bag,
+    local: {
+      ...asStatus(localRaw),
+      ready: Boolean(localRaw.ready),
+    },
     defaultTrialBudgetUsd:
       Number.isFinite(budgetRaw) && budgetRaw > 0 ? budgetRaw : 0.1,
   };
@@ -7491,6 +7852,7 @@ export function updateGodModeInferenceConfig(body: {
   openrouterApiKey?: string;
   groqApiKey?: string;
   googleAiApiKey?: string;
+  freeProviderKeys?: Record<string, string>;
   defaultTrialBudgetUsd?: number;
 }) {
   return actionDto<RecordRowClient>(
@@ -7504,6 +7866,7 @@ export function updateGodModeInferenceConfig(body: {
       openrouter_api_key: body.openrouterApiKey,
       groq_api_key: body.groqApiKey,
       google_ai_api_key: body.googleAiApiKey,
+      free_provider_keys: body.freeProviderKeys,
       default_trial_budget_usd: body.defaultTrialBudgetUsd,
     },
     "godmode-inference",
@@ -7512,6 +7875,118 @@ export function updateGodModeInferenceConfig(body: {
     mapGodModeInferenceConfig((row?.data ?? {}) as Record<string, unknown>)
   );
 }
+
+export type AdminFreeProvider = {
+  id: string;
+  label: string;
+  signupUrl: string;
+  docsUrl?: string | null;
+  modelsDevId?: string | null;
+  baseUrl: string;
+  auth: string;
+  freeSlot: boolean;
+  paidSlot: boolean;
+  wave: string;
+  typedAdmin: boolean;
+  note: string | null;
+};
+
+export type AdminCatalogModelRow = {
+  providerId: string;
+  providerLabel: string;
+  modelId: string;
+  label: string;
+  free: boolean | null;
+  context: number | null;
+  maxOutput: number | null;
+  toolCall: boolean | null;
+  reasoning: boolean | null;
+  structuredOutput: boolean | null;
+  openWeights: boolean | null;
+  costInputPerMillion: number | null;
+  costOutputPerMillion: number | null;
+  releaseDate: string | null;
+  docUrl: string | null;
+  source: "probe" | "models_dev" | "both";
+  capabilities: string[];
+  rpmLimit: number | null;
+  rpmRemaining: number | null;
+  tpmLimit: number | null;
+  tpmRemaining: number | null;
+  probedAt: string;
+  enrichedAt: string;
+};
+
+export function fetchAdminInferenceModels(opts?: {
+  provider?: string;
+  freeOnly?: boolean;
+}) {
+  const q = new URLSearchParams();
+  if (opts?.provider) q.set("provider", opts.provider);
+  if (opts?.freeOnly) q.set("free", "1");
+  const qs = q.toString();
+  return api<{
+    models: AdminCatalogModelRow[];
+    providerProbes: Array<{
+      providerId: string;
+      label: string;
+      ok: boolean;
+      latencyMs: number | null;
+      error: string | null;
+      probedAt: string;
+      rateLimits: unknown;
+    }>;
+  }>(`/godmode-inference/admin/models${qs ? `?${qs}` : ""}`);
+}
+
+export function syncAdminInferenceModels(opts?: { probe?: boolean }) {
+  return api<{
+    modelsDev: { fetchedAt: string; fromCache: boolean };
+    probes: AdminProviderProbe[];
+    models: AdminCatalogModelRow[];
+    providerProbes: Array<{
+      providerId: string;
+      label: string;
+      ok: boolean;
+      latencyMs: number | null;
+      error: string | null;
+      probedAt: string;
+      rateLimits: unknown;
+    }>;
+  }>("/godmode-inference/admin/models/sync", {
+    method: "POST",
+    body: JSON.stringify({ probe: opts?.probe === true }),
+  });
+}
+
+export type AdminFreeModelsResult = {
+  providerId: string;
+  label: string;
+  connected: boolean;
+  models: Array<{ id: string; label: string }>;
+  strategy: string;
+};
+
+export function fetchAdminFreeProviders() {
+  return api<{ providers: AdminFreeProvider[] }>(
+    "/godmode-inference/admin/free-providers"
+  );
+}
+
+export function fetchAdminFreeModels(provider?: string) {
+  const q = provider
+    ? `?provider=${encodeURIComponent(provider)}`
+    : "";
+  return api<AdminFreeModelsResult | { providers: AdminFreeModelsResult[] }>(
+    `/godmode-inference/admin/free-models${q}`
+  );
+}
+
+export type AdminAutoRouterSystemOneAxis = {
+  choice: string;
+  confidence: number;
+  scores?: Array<{ key: string; score: number }>;
+};
 
 export type AdminAutoRouterSnapshot = {
   roster: Array<{
@@ -7527,6 +8002,7 @@ export type AdminAutoRouterSnapshot = {
     enabled?: boolean;
     capabilityScore?: number;
     tags?: string[];
+    blurb?: string;
   }>;
   available: Array<{ id: string; provider: string; model: string; band: string }>;
   quotas: Array<{
@@ -7535,6 +8011,7 @@ export type AdminAutoRouterSnapshot = {
     requests: number;
     tokens: number;
     rpmWindow: number;
+    tpmWindow?: number;
     exhausted: boolean;
   }>;
   decisions: Array<{
@@ -7551,10 +8028,18 @@ export type AdminAutoRouterSnapshot = {
     enableThinking?: boolean;
     maxTokens?: number;
     toolPolicy?: string;
+    toolSet?: string;
     confidence?: number;
     source?: string;
     reasons?: string[];
     failover?: string[];
+    systemOne?: {
+      band?: AdminAutoRouterSystemOneAxis;
+      thinking?: AdminAutoRouterSystemOneAxis;
+      toolPolicy?: AdminAutoRouterSystemOneAxis;
+      toolSet?: AdminAutoRouterSystemOneAxis;
+      rosterFitTop?: Array<{ id: string; score: number }>;
+    };
   }>;
 };
 
@@ -7567,6 +8052,319 @@ export function resetAdminAutoRouterRoster() {
     "/godmode-inference/admin/auto-router/roster",
     { method: "PUT", body: JSON.stringify({ reset: true }) }
   );
+}
+
+export type AdminAutoRouterCatalogSyncResult = {
+  sync: {
+    proposed: number;
+    added: number;
+    updated: number;
+    preserved: number;
+    roster: AdminAutoRouterSnapshot["roster"];
+  };
+  autoRouter: AdminAutoRouterSnapshot;
+};
+
+/** Merge Probe/models.dev catalog into Auto roster (Systems‑1 blurbs). */
+export function syncAdminAutoRouterFromCatalog(opts?: {
+  dryRun?: boolean;
+  freeOnly?: boolean;
+  connectedOnly?: boolean;
+  replaceAll?: boolean;
+  preserveCustomCaps?: boolean;
+}) {
+  return api<AdminAutoRouterCatalogSyncResult>(
+    "/godmode-inference/admin/auto-router/roster/sync-from-catalog",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        dryRun: opts?.dryRun === true,
+        freeOnly: opts?.freeOnly !== false,
+        connectedOnly: opts?.connectedOnly !== false,
+        replaceAll: opts?.replaceAll === true,
+        preserveCustomCaps: opts?.preserveCustomCaps !== false,
+      }),
+    }
+  );
+}
+
+export type AdminBenchScoreRecord = {
+  rosterId: string;
+  provider: string;
+  model: string;
+  suiteId: string;
+  score: number;
+  ok: boolean;
+  measuredAt: string;
+  latencyMs?: number;
+  gates?: Record<string, boolean | string | number>;
+  error?: string;
+};
+
+export type AdminBenchEvent = {
+  at: string;
+  kind:
+    | "ok"
+    | "quality_fail"
+    | "provider_error"
+    | "dogfood_fail"
+    | "tool_gate_fail";
+  suiteId: string;
+  rosterId: string;
+  provider: string;
+  model: string;
+  score: number;
+  ok: boolean;
+  latencyMs?: number;
+  cause: string;
+  error?: string;
+  gates?: Record<string, boolean | string | number>;
+};
+
+export type AdminBenchSkillScore = {
+  rosterId: string;
+  provider: string;
+  model: string;
+  skillId: string;
+  score: number;
+  ok: boolean;
+  measuredAt: string;
+  chatId?: string;
+  latencyMs?: number;
+  gates?: Record<string, boolean | string | number>;
+  error?: string;
+  evidence?: string;
+  workflowId?: string;
+  experiment?: "fresh" | "harness" | "scaffold";
+  harnessProfile?: string;
+  scaffoldHash?: string;
+  mode?: "pinned" | "auto";
+  chosenRosterId?: string;
+  routeDecision?: Record<string, unknown>;
+};
+
+export type AdminBenchAutoSummary = {
+  skillId: string;
+  auto: {
+    score: number;
+    ok: boolean;
+    latencyMs?: number;
+    chosenRosterId: string | null;
+    chatId?: string;
+    routeDecision?: Record<string, unknown>;
+  } | null;
+  bestPinned: { rosterId: string; score: number; ok: boolean } | null;
+  executionRank: number | null;
+  regretVsBest: number | null;
+};
+
+export type AdminBenchRosterRow = {
+  id: string;
+  provider: string;
+  model: string;
+  band: string;
+  capabilityScore?: number;
+  costPer1kIn?: number;
+  costPer1kOut?: number;
+  capabilities?: string[];
+};
+
+export type AdminAutoRouterBenchSnapshot = {
+  updatedAt: string;
+  skillsUpdatedAt?: string;
+  /** platform = GodMode Inference (Admin); user = Vault Inference. */
+  plane?: "platform" | "user";
+  /** Active agent that owns these missions / priors. */
+  agentId?: string;
+  suites: Array<{
+    id: string;
+    label: string;
+    workflowId: string;
+    mode?: "dogfood" | "health";
+    skillId?: string | null;
+    /** Dogfood tool surface; drives suite-fit free model pool. */
+    toolSet?: string | null;
+    agentId?: string;
+  }>;
+  skillIds?: string[];
+  skillScores?: AdminBenchSkillScore[];
+  records: AdminBenchScoreRecord[];
+  /** Rolling history (esp. failures) for operator tracking. */
+  events?: AdminBenchEvent[];
+  roster: AdminBenchRosterRow[];
+  /** Selected free bench pool (catalog-backed; empty selection = all). */
+  availableFree?: AdminBenchRosterRow[];
+  /** Full free keyed catalog pool for the picker. */
+  catalogFree?: AdminBenchRosterRow[];
+  selectedRosterIds?: string[];
+  selectionUpdatedAt?: string;
+  freeProviders?: Array<{
+    provider: string;
+    count: number;
+    modelIds: string[];
+  }>;
+  bestBySkill?: Record<
+    string,
+    Array<{ rosterId: string; score: number; source: string }>
+  >;
+  autoSummary?: Record<string, AdminBenchAutoSummary>;
+};
+
+function benchAgentQuery(opts?: {
+  agentId?: string;
+  suiteId?: string;
+  toolSet?: string | null;
+}) {
+  const params = new URLSearchParams();
+  if (opts?.agentId?.trim()) params.set("agentId", opts.agentId.trim());
+  if (opts?.suiteId?.trim()) params.set("suiteId", opts.suiteId.trim());
+  if (opts?.toolSet?.trim()) params.set("toolSet", opts.toolSet.trim());
+  const q = params.toString();
+  return q ? `?${q}` : "";
+}
+
+export function fetchAdminAutoRouterBench(opts?: {
+  suiteId?: string;
+  agentId?: string;
+  toolSet?: string | null;
+}) {
+  return api<AdminAutoRouterBenchSnapshot>(
+    `/godmode-inference/admin/auto-router/bench${benchAgentQuery(opts)}`
+  );
+}
+
+export function runAdminAutoRouterBench(opts: {
+  suiteId: string;
+  agentId?: string;
+  rosterIds?: string[];
+  mode?: "dogfood" | "health";
+  candidate?: "roster" | "auto" | "compare";
+  experiment?: "fresh" | "harness" | "scaffold";
+  harnessProfile?: string;
+  scaffoldHint?: string;
+}) {
+  return api<{
+    mode?: string;
+    plane?: string;
+    agentId?: string;
+    suiteId: string;
+    skillId?: string;
+    records: AdminBenchScoreRecord[] | AdminBenchSkillScore[];
+    ranAt: string;
+    autoSummary?: unknown;
+    autoRouter: AdminAutoRouterSnapshot;
+    bench: Partial<AdminAutoRouterBenchSnapshot> & {
+      updatedAt: string;
+      events?: AdminBenchEvent[];
+    };
+  }>("/godmode-inference/admin/auto-router/bench/run", {
+    method: "POST",
+    body: JSON.stringify({
+      suiteId: opts.suiteId,
+      mode: opts.mode ?? "dogfood",
+      candidate: opts.candidate ?? "roster",
+      experiment: opts.experiment ?? "fresh",
+      ...(opts.agentId ? { agentId: opts.agentId } : {}),
+      ...(opts.rosterIds ? { rosterIds: opts.rosterIds } : {}),
+      ...(opts.harnessProfile
+        ? { harnessProfile: opts.harnessProfile }
+        : {}),
+      ...(opts.scaffoldHint ? { scaffoldHint: opts.scaffoldHint } : {}),
+    }),
+  });
+}
+
+/** User Inference · Auto dogfood (Vault keys; private scores). */
+export function fetchUserAutoRouterBench(opts?: {
+  suiteId?: string;
+  agentId?: string;
+  toolSet?: string | null;
+}) {
+  return api<AdminAutoRouterBenchSnapshot>(
+    `/godmode-inference/user/auto-router/bench${benchAgentQuery(opts)}`
+  );
+}
+
+export function runUserAutoRouterBench(opts: {
+  suiteId: string;
+  agentId?: string;
+  rosterIds?: string[];
+  candidate?: "roster" | "auto" | "compare";
+  experiment?: "fresh" | "harness" | "scaffold";
+  harnessProfile?: string;
+  scaffoldHint?: string;
+}) {
+  return api<{
+    mode?: string;
+    plane?: string;
+    agentId?: string;
+    suiteId: string;
+    skillId?: string;
+    records: AdminBenchSkillScore[];
+    ranAt: string;
+    autoSummary?: unknown;
+    bench: Partial<AdminAutoRouterBenchSnapshot> & {
+      updatedAt: string;
+      events?: AdminBenchEvent[];
+    };
+  }>("/godmode-inference/user/auto-router/bench/run", {
+    method: "POST",
+    body: JSON.stringify({
+      suiteId: opts.suiteId,
+      candidate: opts.candidate ?? "roster",
+      experiment: opts.experiment ?? "fresh",
+      ...(opts.agentId ? { agentId: opts.agentId } : {}),
+      ...(opts.rosterIds ? { rosterIds: opts.rosterIds } : {}),
+      ...(opts.harnessProfile
+        ? { harnessProfile: opts.harnessProfile }
+        : {}),
+      ...(opts.scaffoldHint ? { scaffoldHint: opts.scaffoldHint } : {}),
+    }),
+  });
+}
+
+export function saveAdminBenchFreeSelection(
+  rosterIds: string[],
+  opts?: { toolSet?: string | null }
+) {
+  return api<{
+    selection: { updatedAt: string; rosterIds: string[] };
+    availableFree: AdminBenchRosterRow[];
+    catalogFree: AdminBenchRosterRow[];
+    freeProviders: Array<{
+      provider: string;
+      count: number;
+      modelIds: string[];
+    }>;
+  }>("/godmode-inference/admin/auto-router/bench/selection", {
+    method: "PUT",
+    body: JSON.stringify({
+      rosterIds,
+      ...(opts?.toolSet ? { toolSet: opts.toolSet } : {}),
+    }),
+  });
+}
+
+export function saveUserBenchFreeSelection(
+  rosterIds: string[],
+  opts?: { toolSet?: string | null }
+) {
+  return api<{
+    selection: { updatedAt: string; rosterIds: string[] };
+    availableFree: AdminBenchRosterRow[];
+    catalogFree: AdminBenchRosterRow[];
+    freeProviders: Array<{
+      provider: string;
+      count: number;
+      modelIds: string[];
+    }>;
+  }>("/godmode-inference/user/auto-router/bench/selection", {
+    method: "PUT",
+    body: JSON.stringify({
+      rosterIds,
+      ...(opts?.toolSet ? { toolSet: opts.toolSet } : {}),
+    }),
+  });
 }
 
 export type GodModeInferencePlan = {
@@ -7694,6 +8492,121 @@ export function revokeAdminGodModeInferenceGrant(id: string) {
   return api<{ grant: AdminGodModeInferenceGrant }>(
     `/godmode-inference/admin/grants/${encodeURIComponent(id)}/revoke`,
     { method: "POST", body: "{}" }
+  );
+}
+
+export function revokeAllAdminGodModeInferenceGrants() {
+  return api<{ revoked: number; remainingActive: number }>(
+    "/godmode-inference/admin/grants/revoke-all",
+    { method: "POST", body: "{}" }
+  );
+}
+
+export type AdminProviderProbe = {
+  providerId: string;
+  label: string;
+  ok: boolean;
+  status?: number;
+  error?: string;
+  baseUrl: string;
+  modelsUrl: string;
+  latencyMs: number;
+  models: Array<{
+    id: string;
+    label: string;
+    ownedBy?: string;
+    contextLength?: number;
+    capabilities: string[];
+    /** true = probe-confirmed free; false = paid; null = unknown. */
+    free: boolean | null;
+  }>;
+  rateLimits: {
+    limitRequests?: number;
+    remainingRequests?: number;
+    resetRequests?: string;
+    limitTokens?: number;
+    remainingTokens?: number;
+    resetTokens?: string;
+    retryAfterSec?: number;
+    raw: Record<string, string>;
+  };
+  docsUrl?: string;
+  probedAt: string;
+};
+
+export type ModelAcceptProbeRow = {
+  provider: string;
+  model: string;
+  rosterId: string;
+  ok: boolean;
+  latencyMs: number;
+  error?: string;
+  textPreview?: string;
+};
+
+export type ModelAcceptProbeResult = {
+  ranAt: string;
+  plane: "platform" | "user";
+  okCount: number;
+  failCount: number;
+  results: ModelAcceptProbeRow[];
+};
+
+export function probeAdminInferenceProviders(
+  provider?: string,
+  opts?: { acceptModels?: boolean; concurrency?: number }
+) {
+  return api<{
+    probes: AdminProviderProbe[];
+    catalogRows?: AdminCatalogModelRow[];
+    accept?: ModelAcceptProbeResult | null;
+  }>("/godmode-inference/admin/probe", {
+    method: "POST",
+    body: JSON.stringify({
+      ...(provider ? { provider } : {}),
+      ...(opts?.acceptModels === false ? { acceptModels: false } : {}),
+      ...(opts?.concurrency != null ? { concurrency: opts.concurrency } : {}),
+    }),
+  });
+}
+
+export function runAdminModelAcceptProbe(opts?: {
+  provider?: string;
+  rosterIds?: string[];
+  concurrency?: number;
+}) {
+  return api<{ accept: ModelAcceptProbeResult }>(
+    "/godmode-inference/admin/models/accept-probe",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        ...(opts?.provider ? { provider: opts.provider } : {}),
+        ...(opts?.rosterIds ? { rosterIds: opts.rosterIds } : {}),
+        ...(opts?.concurrency != null
+          ? { concurrency: opts.concurrency }
+          : {}),
+      }),
+    }
+  );
+}
+
+export function runUserModelAcceptProbe(opts?: {
+  provider?: string;
+  rosterIds?: string[];
+  concurrency?: number;
+}) {
+  return api<{ accept: ModelAcceptProbeResult }>(
+    "/godmode-inference/user/models/accept-probe",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        ...(opts?.provider ? { provider: opts.provider } : {}),
+        ...(opts?.rosterIds ? { rosterIds: opts.rosterIds } : {}),
+        ...(opts?.concurrency != null
+          ? { concurrency: opts.concurrency }
+          : {}),
+      }),
+    }
   );
 }
 
@@ -9194,4 +10107,110 @@ export function approveWikiProposal(id: string) {
 
 export function rejectWikiProposal(id: string) {
   return actionDto<{ ok: boolean }>("WikiProposal", "reject", {}, id, true);
+}
+
+export interface Notebook {
+  id: string;
+  tenant_id: string;
+  user_id: string;
+  title: string;
+  chat_session_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type NotebookSourceKind =
+  | "wiki_page"
+  | "vault_secret"
+  | "record"
+  | "plugin";
+
+export interface NotebookSource {
+  id: string;
+  notebook_id: string;
+  source_kind: NotebookSourceKind;
+  source_id: string;
+  label: string | null;
+  created_at: string;
+}
+
+export interface NotebookNote {
+  id: string;
+  notebook_id: string;
+  title: string;
+  body_markdown: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface NotebookGrantables {
+  wikiPages: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    space: string | null;
+    visibility: string;
+  }>;
+  vaultItems: Array<{
+    id: string;
+    name: string;
+    ownerKind: string;
+  }>;
+}
+
+export function fetchNotebooks() {
+  return api<{ notebooks: Notebook[] }>("/notebooks");
+}
+
+export function createNotebook(title: string) {
+  return api<{ notebook: Notebook }>("/notebooks", {
+    method: "POST",
+    body: JSON.stringify({ title }),
+  });
+}
+
+export function fetchNotebook(id: string) {
+  return api<{
+    notebook: Notebook;
+    sources: NotebookSource[];
+    notes: NotebookNote[];
+  }>(`/notebooks/${id}`);
+}
+
+export function deleteNotebook(id: string) {
+  return api<void>(`/notebooks/${id}`, { method: "DELETE" });
+}
+
+export function fetchNotebookGrantables() {
+  return api<NotebookGrantables>("/notebooks/grantables");
+}
+
+export function addNotebookSource(
+  notebookId: string,
+  body: {
+    sourceKind: NotebookSourceKind;
+    sourceId: string;
+    label?: string;
+  }
+) {
+  return api<{ source: NotebookSource }>(`/notebooks/${notebookId}/sources`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export function removeNotebookSource(notebookId: string, sourceRowId: string) {
+  return api<void>(`/notebooks/${notebookId}/sources/${sourceRowId}`, {
+    method: "DELETE",
+  });
+}
+
+export function createNotebookNote(
+  notebookId: string,
+  body: { title: string; bodyMarkdown?: string }
+) {
+  return api<{ note: NotebookNote }>(`/notebooks/${notebookId}/notes`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 }

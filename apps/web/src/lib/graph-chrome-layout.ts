@@ -30,7 +30,7 @@ export const GRAPH_PRIMARY_CHROME_Z = "z-[210]";
  */
 export const GRAPH_MODAL_Z = "z-[200]";
 
-/** Secondary surfaces (FloatingWindow, GraphPhoneSheet). Below primary chrome. */
+/** Secondary surfaces (the retired floating chrome). Below primary chrome. */
 export const GRAPH_WINDOW_Z = "z-[110]";
 
 /** Intelligence chat: above Information so Vault/Info never buries the thread. */

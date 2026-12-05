@@ -196,6 +196,7 @@ describe("runtime ObjectType actions", () => {
       "memory_maintenance_runtime",
       "autonomous_runtime",
       "training_job_runtime",
+      "research_run_runtime",
       "inference_runtime",
       "integration_runtime",
       "github_integration_service",
@@ -230,6 +231,8 @@ describe("runtime ObjectType actions", () => {
       "kick",
       "enqueue",
       "cancel",
+      "create",
+      "update_status",
       "run_inference",
       "sync",
       "status",
@@ -504,6 +507,19 @@ describe("runtime ObjectType actions", () => {
           tenantOwner
         )
       ).rejects.toThrow(/Platform administrator required/);
+      // TrainingJob enqueue uses the tenant DB manager (not the DI mock). Seed
+      // ai_datasets so admin clears the hub gate and fails on missing dataset.
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS ai_datasets (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          path TEXT NOT NULL,
+          domain TEXT,
+          row_count INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL DEFAULT (datetime('now')),
+          updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+      `);
       await expect(
         trainingJobRuntimeAdapter.actions!.enqueue(
           db,
@@ -512,7 +528,7 @@ describe("runtime ObjectType actions", () => {
           { adapter_name: "a", dataset_id: "d" },
           admin
         )
-      ).resolves.toEqual({ ok: true, jobId: "training-1" });
+      ).rejects.toThrow(/Dataset not found/i);
 
       expect(() =>
         intelligenceSettingsRuntimeAdapter.update!(

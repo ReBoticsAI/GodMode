@@ -1,6 +1,6 @@
 # Security
 
-GodMode is a self-hosted Control Center with optional AI agents that can run tools, including terminal commands and file edits when enabled. Treat every deployment as **trusted-operator** infrastructure unless you harden it deliberately.
+GodMode is a self-hosted Command Center with optional AI agents that can run tools, including terminal commands and file edits when enabled. Treat every deployment as **trusted-operator** infrastructure unless you harden it deliberately.
 
 ## Authentication
 
@@ -16,7 +16,7 @@ remain signature-auth).
 
 Do **not** point public DNS at SaaS until:
 
-1. Marketing site live (`godmode.software` via Pages at `/`, or `/www` on the app origin) and Stripe business URL accepted (`BUSINESS_WEBSITE_URL`)
+1. Public brand site live (`godmode.software` chat shell on SaaS origin after apex cutover; Pages `godmode-www` is transitional) and Stripe business URL accepted (`BUSINESS_WEBSITE_URL`)
 2. Email verify + password reset working with production mail
 3. Platform admin MFA enrolled and hard-gated (Auth interstitial + `MFA_SETUP_REQUIRED` on product APIs)
 4. CDN/proxy Full (strict) if used, origin headers, HTTPS cookies, firewall locked

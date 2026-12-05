@@ -150,7 +150,7 @@ export function marketplaceCloudSellUrl(
   return `${origin}/marketplace?tab=seller`;
 }
 
-/** Cloud Personal Vault (GitHub Connect and integrations). */
+/** Cloud Vault (GitHub Connect and integrations). */
 export function marketplaceCloudVaultUrl(
   origin =
     (import.meta.env.VITE_CLOUD_APP_ORIGIN as string | undefined)?.replace(/\/$/, "") ||
@@ -159,7 +159,7 @@ export function marketplaceCloudVaultUrl(
   return `${origin}/vault`;
 }
 
-/** Cloud Personal Vault Marketplace tab (Stripe Connect payouts). */
+/** Cloud Vault Marketplace tab (Stripe Connect payouts). */
 export function marketplaceCloudVaultMarketplaceUrl(
   origin =
     (import.meta.env.VITE_CLOUD_APP_ORIGIN as string | undefined)?.replace(/\/$/, "") ||

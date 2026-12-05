@@ -4,6 +4,8 @@ import {
   createNode,
   deleteNode,
   flattenStructureNodes,
+  PERSON_RESOURCES_NODE_ID,
+  personaAgentIdForUser,
   readStructure,
   reorderNodes,
   setNodeAgent,
@@ -25,6 +27,8 @@ function nodeToRecord(n: {
   objectType: string | null;
   rightSidebar: string | null;
   agentId: string | null;
+  ownerKind: "person" | "agent" | "system";
+  ownerId: string | null;
   builtIn: boolean;
   sortOrder: number;
   tabs: unknown;
@@ -42,6 +46,8 @@ function nodeToRecord(n: {
       object_type: n.objectType,
       right_sidebar: n.rightSidebar,
       agent_id: n.agentId,
+      owner_kind: n.ownerKind,
+      owner_id: n.ownerId,
       built_in: n.builtIn,
       sort_order: n.sortOrder,
       tabs_json: n.tabs,
@@ -85,12 +91,43 @@ function slugFromId(id: string, parentId: string | null): string {
 
 export function createStructureNodeRecord(
   db: AppDatabase,
-  data: RecordData
+  data: RecordData,
+  ctx?: { userId?: string | null; agentId?: string | null; source?: string }
 ): RecordRow {
-  const parentId =
-    data.parent_id === undefined || data.parent_id === null || data.parent_id === ""
+  const actorUserId = ctx?.userId?.trim() || null;
+  const isPersonRequest = Boolean(actorUserId && !ctx?.agentId && ctx?.source !== "agent");
+  const parentSupplied = data.parent_id !== undefined;
+  const explicitParentId =
+    data.parent_id === null || data.parent_id === ""
       ? null
       : String(data.parent_id);
+  // Older tenants and minimal kernel fixtures may not have the Resources node
+  // yet. Fall back to a root page rather than failing the write.
+  const resourcesAvailable =
+    !parentSupplied &&
+    isPersonRequest &&
+    db
+      .prepare(`SELECT 1 FROM structure_nodes WHERE id=?`)
+      .get(PERSON_RESOURCES_NODE_ID) != null;
+  const parentId = parentSupplied
+    ? explicitParentId
+    : resourcesAvailable
+      ? PERSON_RESOURCES_NODE_ID
+      : null;
+  const ownerSupplied =
+    data.owner_kind !== undefined || data.owner_id !== undefined;
+  const ownerKind =
+    data.owner_kind === "agent" || data.owner_kind === "system"
+      ? data.owner_kind
+      : isPersonRequest && !ownerSupplied
+        ? "agent"
+        : "person";
+  const ownerId =
+    data.owner_id != null && data.owner_id !== ""
+      ? String(data.owner_id)
+      : isPersonRequest && !ownerSupplied && actorUserId
+        ? personaAgentIdForUser(actorUserId)
+        : "self";
   const rawId = data.id != null ? String(data.id) : "";
   const slug = parentId ? slugFromId(rawId || String(data.segment ?? ""), parentId) : rawId;
   try {
@@ -101,6 +138,8 @@ export function createStructureNodeRecord(
       icon: String(data.icon ?? "folder"),
       segment: data.segment != null ? String(data.segment) : undefined,
       kind: data.kind != null ? String(data.kind) : undefined,
+      ownerKind,
+      ownerId,
       objectType:
         data.object_type === undefined
           ? undefined
@@ -149,6 +188,18 @@ export function updateStructureNodeRecord(
         ? null
         : String(data.parent_id);
   }
+  if (data.owner_kind !== undefined) {
+    patch.ownerKind =
+      data.owner_kind === "agent" || data.owner_kind === "system"
+        ? data.owner_kind
+        : "person";
+  }
+  if (data.owner_id !== undefined) {
+    patch.ownerId =
+      data.owner_id == null || data.owner_id === ""
+        ? "self"
+        : String(data.owner_id);
+  }
   try {
     updateNode(db, id, patch);
   } catch (err) {
@@ -185,7 +236,7 @@ export const structureNodeAdapter: RecordAdapter = {
   },
   get: (db, _def, id) => getStructureNodeRecord(db, id),
   create: (db, _def, data, ctx) => {
-    const row = createStructureNodeRecord(db, data);
+    const row = createStructureNodeRecord(db, data, ctx);
     ctx.bus?.emit("structure.node.created", {
       nodeId: row.id,
       tenantId: ctx.tenantId,
@@ -219,6 +270,25 @@ export const structureNodeAdapter: RecordAdapter = {
         tenantId: ctx.tenantId,
       });
       return getStructureNodeRecord(db, id);
+    },
+    set_owner(db, _def, id, input, ctx) {
+      const ownerKind =
+        input.owner_kind === "agent" || input.owner_kind === "system"
+          ? input.owner_kind
+          : "person";
+      const ownerId =
+        input.owner_id == null || input.owner_id === ""
+          ? "self"
+          : String(input.owner_id);
+      const row = updateStructureNodeRecord(db, id, {
+        owner_kind: ownerKind,
+        owner_id: ownerId,
+      });
+      ctx.bus?.emit("structure.node.updated", {
+        nodeId: id,
+        tenantId: ctx.tenantId,
+      });
+      return row;
     },
     move(db, _def, id, input, ctx) {
       const row = updateStructureNodeRecord(db, id, {

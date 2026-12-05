@@ -346,7 +346,12 @@ export class PartsBuilder {
 
   onToolConfirmRequired(
     id: string,
-    preview?: { previewDiff?: string; previewError?: string }
+    options?: {
+      name?: string;
+      args?: Record<string, unknown>;
+      previewDiff?: string;
+      previewError?: string;
+    }
   ): void {
     const tool = [...this.committed]
       .reverse()
@@ -356,9 +361,24 @@ export class PartsBuilder {
       );
     if (tool) {
       tool.status = "awaiting_confirm";
-      if (preview?.previewDiff) tool.previewDiff = preview.previewDiff;
-      if (preview?.previewError) tool.previewError = preview.previewError;
+      if (options?.previewDiff) tool.previewDiff = options.previewDiff;
+      if (options?.previewError) tool.previewError = options.previewError;
+      return;
     }
+
+    // A confirm can arrive before the tool call, or after a todo tool was
+    // normalized away. Keep the approval actionable in both cases.
+    this.commitSegment();
+    this.committed.push({
+      kind: "tool",
+      id,
+      name: options?.name?.trim() || "tool",
+      args: options?.args ?? {},
+      status: "awaiting_confirm",
+      startedAt: Date.now(),
+      ...(options?.previewDiff ? { previewDiff: options.previewDiff } : {}),
+      ...(options?.previewError ? { previewError: options.previewError } : {}),
+    });
   }
 
   markToolRunning(id: string): void {

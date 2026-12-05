@@ -11,6 +11,7 @@ import {
 import { useLocation } from "react-router-dom";
 import { toast } from "sonner";
 import { capturePageScreenshot } from "@/lib/capture-page-screenshot";
+import { NOTIFICATIONS_SURFACE_EVENT } from "@/lib/graph-floating-surfaces";
 import {
   createDmConversation,
   fetchDmConversations,
@@ -29,6 +30,7 @@ import {
 } from "./navigation";
 import { useStructure } from "./structure-context";
 import { useTenant } from "./tenant-context";
+import { isVisitorUser } from "./visitor-capabilities";
 import {
   focusOwnerFromGraphNode,
   type FocusOwner,
@@ -39,6 +41,7 @@ import {
   AGENTS_SECTION_KEY,
   AUTO_ACCEPT_TOOLS_KEY,
   CHAT_MODE_KEY,
+  PASSENGER_MODE_KEY,
   TOOL_AUTONOMY_KEY,
   COMPOSER_WIDTH_KEY,
   LEGACY_ACTIVE_AGENT_KEY,
@@ -137,12 +140,14 @@ interface IntelligenceContextValue {
   /** Whether the docked panel is maximized to fill the content area. */
   panelMaximized: boolean;
   setPanelMaximized: (v: boolean) => void;
-  /** Open the panel, optionally jumping to a tab, agent, conversation, and/or maximizing it. */
+  /** Open the panel, optionally jumping to a tab, agent, conversation, chat, and/or maximizing it. */
   openPanel: (opts?: {
     tab?: PanelTab;
     agentId?: string;
     conversationId?: string;
     contactUserId?: string;
+    /** Load this Intelligence ChatSession (e.g. dogfood bench:… traces). */
+    chatId?: string;
     maximized?: boolean;
     prompt?: string;
     autoSend?: boolean;
@@ -260,12 +265,18 @@ interface IntelligenceContextValue {
   /** Session toggle: auto-approve confirm-gated tools (kill-switches still prompt). */
   autoAcceptTools: boolean;
   setAutoAcceptTools: (enabled: boolean) => void;
-  /** Agent / Plan / Ask chat mode (Cursor parity). */
+  /** Legacy Agent / Plan / Ask mode. UI removed; Auto router owns routing. */
   chatMode: IntelligenceChatMode;
   setChatMode: (mode: IntelligenceChatMode) => void;
   /** Tool autonomy profile for the session. */
   toolAutonomy: ToolAutonomyLevel;
   setToolAutonomy: (level: ToolAutonomyLevel) => void;
+  /**
+   * Passenger: Agent drives the GodMode shell while the User watches.
+   * Never call this takeover.
+   */
+  passengerMode: boolean;
+  setPassengerMode: (enabled: boolean) => void;
   /** Recent chat lines for the minimized bottom ticker (pre-auth / dock). */
   chatTickerLines: string[];
   publishChatTicker: (lines: string[]) => void;
@@ -321,6 +332,7 @@ export type LeftRailTab =
   | "platform-vault"
   | "admin"
   | "wiki"
+  | "notebooks"
   | "support"
   | "settings"
   | "shared"
@@ -341,6 +353,7 @@ export type PanelTab =
   | "knowledge"
   | "bank"
   | "vault"
+  | "benchmarks"
   | "personal-vault"
   | "platform-vault"
   | "admin"
@@ -366,6 +379,7 @@ export type AgentsSection =
   | "activity";
 
 export type KnowledgeSubTab =
+  | "harness"
   | "rules"
   | "skills"
   | "memory"
@@ -504,6 +518,7 @@ function readStoredPanelTab(): PanelTab {
     v === "knowledge" ||
     v === "bank" ||
     v === "vault" ||
+    v === "benchmarks" ||
     v === "support"
     ? v
     : "chat";
@@ -603,7 +618,8 @@ function computeBreadcrumb(
 export function IntelligenceProvider({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const { departments } = useStructure();
-  const { user } = useTenant();
+  const { user, activeTenantId } = useTenant();
+  const isVisitor = isVisitorUser(user);
   const [pageSnapshot, setPageSnapshot] = useState<PageContextSnapshot | null>(
     null
   );
@@ -742,6 +758,22 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
     writeStorageKey(TOOL_AUTONOMY_KEY, level);
     setAutoAcceptToolsState(level === "full");
     writeStorageKey(AUTO_ACCEPT_TOOLS_KEY, level === "full" ? "1" : "0");
+  }, []);
+  const [passengerMode, setPassengerModeState] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const v = readStorageKey(PASSENGER_MODE_KEY);
+    return v === "1" || v === "true";
+  });
+  const setPassengerMode = useCallback((enabled: boolean) => {
+    setPassengerModeState(enabled);
+    writeStorageKey(PASSENGER_MODE_KEY, enabled ? "1" : "0");
+    // Passenger needs tools to run so the Agent can drive the shell.
+    if (enabled) {
+      setToolAutonomyState("full");
+      writeStorageKey(TOOL_AUTONOMY_KEY, "full");
+      setAutoAcceptToolsState(true);
+      writeStorageKey(AUTO_ACCEPT_TOOLS_KEY, "1");
+    }
   }, []);
   const [chatTickerLines, setChatTickerLines] = useState<string[]>([]);
   const publishChatTicker = useCallback((lines: string[]) => {
@@ -1525,6 +1557,7 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
       agentId?: string;
       conversationId?: string;
       contactUserId?: string;
+      chatId?: string;
       maximized?: boolean;
       prompt?: string;
       autoSend?: boolean;
@@ -1534,6 +1567,12 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
     }) => {
       if (opts?.conversationId) {
         setChatTarget({ kind: "conversation", conversationId: opts.conversationId });
+      } else if (opts?.chatId) {
+        setChatTarget({
+          kind: "agent",
+          agentId: opts.agentId ?? "intelligence",
+        });
+        setPendingChatId(opts.chatId);
       } else if (opts?.agentId) {
         setChatTarget({ kind: "agent", agentId: opts.agentId });
         // Agent chat uses IntelligencePanel. The page composer sends the turn.
@@ -1557,7 +1596,9 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
         opts?.tab === "channels" ||
         opts?.tab === "contacts"
           ? "chat"
-          : opts?.tab;
+          : opts?.chatId && !opts?.tab
+            ? "chat"
+            : opts?.tab;
 
       const phone = isPhoneViewport();
       const openAsInformation =
@@ -1624,6 +1665,7 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
     [
       setPanelTab,
       setChatTarget,
+      setPendingChatId,
       refreshDmConversations,
       setKnowledgeSubTab,
       navigatePhoneSurface,
@@ -1699,13 +1741,19 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
   }, [setPanelTab, navigatePhoneSurface]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isVisitor) return;
     void refreshDmConversations();
     void refreshNotificationsUnread();
-  }, [user, refreshDmConversations, refreshNotificationsUnread]);
+  }, [
+    user,
+    isVisitor,
+    activeTenantId,
+    refreshDmConversations,
+    refreshNotificationsUnread,
+  ]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isVisitor) return;
     let sock: WebSocket | null = null;
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
     const host = window.location.host;
@@ -1769,18 +1817,30 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
         if (raw.type === "notification") {
           setNotificationsUnread((n) => n + 1);
           const notif = (
-            raw.data as { notification?: { title?: string; link?: string } } | undefined
+            raw.data as {
+              notification?: {
+                id?: string;
+                title?: string;
+                body?: string;
+                link?: string;
+              };
+            } | undefined
           )?.notification;
           if (notif?.title) {
             toast(notif.title, {
-              action: notif.link
-                ? {
-                    label: "Open",
-                    onClick: () => {
-                      window.location.href = notif.link as string;
-                    },
-                  }
-                : undefined,
+              // Ties the ephemeral toast to its durable hub notification row.
+              id: notif.id ? `server-notification:${notif.id}` : undefined,
+              description: notif.body ?? undefined,
+              // The toast keeps its own link in the drawer row; this action
+              // points straight at the header bell's notification list.
+              action: {
+                label: "View notifications",
+                onClick: () => {
+                  window.dispatchEvent(
+                    new CustomEvent(NOTIFICATIONS_SURFACE_EVENT)
+                  );
+                },
+              },
             });
           }
         }
@@ -1794,6 +1854,8 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
     };
   }, [
     user,
+    isVisitor,
+    activeTenantId,
     dmMessageListeners,
     refreshDmConversations,
     panelOpen,
@@ -1967,6 +2029,8 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
       setChatMode,
       toolAutonomy,
       setToolAutonomy,
+      passengerMode,
+      setPassengerMode,
       chatTickerLines,
       publishChatTicker,
     }),
@@ -2063,6 +2127,8 @@ export function IntelligenceProvider({ children }: { children: ReactNode }) {
       setChatMode,
       toolAutonomy,
       setToolAutonomy,
+      passengerMode,
+      setPassengerMode,
       chatTickerLines,
       publishChatTicker,
     ]

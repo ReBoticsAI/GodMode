@@ -2,12 +2,16 @@
 slug: coding-stage
 title: "Coding stage"
 section: "Productivity"
-location: "/coding"
+location: "Directory → Canvas → Write"
 summary: "File tree, git status and diff, terminal, and agent git tools on the coding root."
 ---
 # Coding stage
 
-The Coding page (`/coding`) is the human surface for the same sandboxed coding root agents use.
+![Coding stage screen in GodMode](/features/coding-stage.png)
+
+Architecture: `docs/architecture/coding-stage.md`. Naming: `docs/NAMING.md`.
+
+The Coding page (`/coding`) is the backing workspace for **Directory → <firstName> → Canvas → Write**. It is the human surface for the same sandboxed coding root agents use. The standalone Coding Directory row is retired, and the route remains for legacy deep links, which now open the Write kind inside Canvas.
 
 ## What is here
 

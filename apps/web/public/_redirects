@@ -1,4 +1,7 @@
-# Cloudflare Pages: marketing at `/`. Legacy `/www/*` redirects to `/*`. SPA fallback.
+# Static host / Pages SPA fallback. Legacy `/www/*` → `/*`.
+# Chat-first apex with Bridge should terminate on the SaaS origin instead of
+# Pages alone (deploy/godmode-software-apex.md). These rules still apply when
+# nginx or Pages serves the Vite dist.
 /www  /  301
 /www/*  /:splat  301
 /*  /index.html  200

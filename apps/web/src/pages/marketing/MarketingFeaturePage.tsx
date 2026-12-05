@@ -104,7 +104,7 @@ export default function MarketingFeaturePage() {
                   type="button"
                   onClick={() => setLightbox({ src, alt: label })}
                   aria-label={`Expand ${label}`}
-                  className="group block w-full cursor-zoom-in rounded-md border border-border text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="group block w-full cursor-zoom-in overflow-hidden rounded-2xl border border-border/70 bg-card/40 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <img
                     src={src}

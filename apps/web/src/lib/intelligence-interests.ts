@@ -1,15 +1,11 @@
-/** First Intelligence landing. Instant and hardcoded. No model call. */
-export const INTELLIGENCE_GREETING_HELLO = "Hello,";
-
-/** Entry step question (Login / Explore). */
-export const INTELLIGENCE_ENTRY_QUESTION = "How would you like to get started?";
+/** First Intelligence landing shows no copy. Signup / Login is the only action. */
+export const INTELLIGENCE_ENTRY_QUESTION = "";
 
 /** @deprecated Prefer INTELLIGENCE_ENTRY_QUESTION. */
 export const INTELLIGENCE_GREETING_QUESTION = INTELLIGENCE_ENTRY_QUESTION;
 
 export const INTELLIGENCE_ENTRY_ACTIONS = [
-  { id: "login", label: "Login" },
-  { id: "explore", label: "Explore" },
+  { id: "login", label: "Signup / Login" },
 ] as const;
 
 export type IntelligenceEntryActionId =

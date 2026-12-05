@@ -70,6 +70,7 @@ export default function MarketingMarketplace() {
 
   const [official, setOfficial] = useState<PublicOfficialEntry[]>([]);
   const [community, setCommunity] = useState<PublicCatalogListing[]>([]);
+  const [communityEntries, setCommunityEntries] = useState<PublicOfficialEntry[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -86,6 +87,7 @@ export default function MarketingMarketplace() {
         if (cancelled) return;
         setOfficial(off.entries);
         setCommunity(com.listings);
+        setCommunityEntries(com.entries);
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : "Failed to load Marketplace");
@@ -184,7 +186,7 @@ export default function MarketingMarketplace() {
         <TabsContent value="community" className="mt-4">
           {loading ? (
             <p className="text-sm text-muted-foreground">Loading Community listings…</p>
-          ) : community.length === 0 ? (
+          ) : community.length === 0 && communityEntries.length === 0 ? (
             <Empty className="border">
               <EmptyHeader>
                 <EmptyMedia variant="icon">
@@ -246,6 +248,38 @@ export default function MarketingMarketplace() {
                   </Card>
                 );
               })}
+              {community.length === 0
+                ? communityEntries.map((entry) => {
+                    const title = entry.title || entry.name || entry.id;
+                    const price = formatPublicPriceCents(
+                      entry.priceCents ?? entry.price_cents
+                    );
+                    return (
+                      <Card key={`entry-${entry.id}`} className={marketingCardClass}>
+                        <CardHeader>
+                          <Badge variant="outline" className={marketingBadgeClass}>
+                            {entry.kind || "Community"}
+                          </Badge>
+                          <CardTitle className={marketingCardTitleClass}>{title}</CardTitle>
+                          <CardDescription className={marketingCardDescriptionClass}>
+                            {entry.description || "Community Marketplace entry."}
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent className="text-sm text-muted-foreground">
+                          {price}
+                        </CardContent>
+                        <CardFooter>
+                          <Button
+                            size="sm"
+                            render={<a href={cloudCommunityMarketplaceUrl()} />}
+                          >
+                            View on Cloud
+                          </Button>
+                        </CardFooter>
+                      </Card>
+                    );
+                  })
+                : null}
             </div>
           )}
         </TabsContent>

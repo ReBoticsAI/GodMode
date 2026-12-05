@@ -41,6 +41,7 @@ import {
   type WikiVisibility,
 } from "@/api";
 import { WIKI_PATH } from "@/lib/navigation";
+import { WikiArticlePanel } from "@/components/wiki/WikiArticlePanel";
 import { WikiLayout } from "@/components/wiki/WikiLayout";
 import { WikiSearch } from "@/components/wiki/WikiSearch";
 import { cn } from "@/lib/utils";
@@ -70,12 +71,26 @@ export function WikiContent({
   const [space, setSpace] = useState("");
   const [visibility, setVisibility] = useState<WikiVisibility>("internal");
   const [body, setBody] = useState("");
+  /** Embedded shell: article stays in the drawer instead of routing. */
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [articleExpanded, setArticleExpanded] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQ(q), 250);
     return () => clearTimeout(timer);
   }, [q]);
+
+  const openArticle = useCallback(
+    (slug: string) => {
+      if (embedded) {
+        setSelectedSlug(slug);
+        return;
+      }
+      navigate(`${WIKI_PATH}/${slug}`);
+    },
+    [embedded, navigate]
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -125,11 +140,11 @@ export function WikiContent({
       setTitle("");
       setSpace("");
       setBody("");
-      navigate(`${WIKI_PATH}/${res.page.slug}`);
+      openArticle(res.page.slug);
     } catch (err) {
       toast.error((err as Error).message);
     }
-  }, [title, body, space, visibility, navigate]);
+  }, [title, body, space, visibility, openArticle]);
 
   const newPageButton = (
     <Button
@@ -182,7 +197,7 @@ export function WikiContent({
               <li
                 key={p.id}
                 className={cn(
-                  "rounded-lg border bg-card shadow-sm",
+                  "rounded-2xl border border-border/70 bg-card/40",
                   embedded ? "p-3" : "p-4"
                 )}
               >
@@ -245,9 +260,9 @@ export function WikiContent({
             <li key={p.id}>
               <button
                 type="button"
-                onClick={() => navigate(`${WIKI_PATH}/${p.slug}`)}
+                onClick={() => openArticle(p.slug)}
                 className={cn(
-                  "flex w-full flex-col gap-1 rounded-lg border bg-card text-left shadow-sm transition-colors hover:bg-accent/40",
+                  "flex w-full flex-col gap-1 rounded-2xl border border-border/70 bg-card/40 text-left transition-colors hover:bg-accent/40",
                   embedded ? "p-3" : "p-4"
                 )}
               >
@@ -334,9 +349,41 @@ export function WikiContent({
 
   if (embedded) {
     return (
-      <div className="@container/wiki-embed flex flex-col gap-3">
-        {listBody}
+      <div className="@container/wiki-embed flex min-h-0 flex-1 flex-col gap-3">
+        {selectedSlug ? (
+          <WikiArticlePanel
+            slug={selectedSlug}
+            onBack={() => {
+              setSelectedSlug(null);
+              setArticleExpanded(false);
+            }}
+            onOpenSlug={setSelectedSlug}
+            showExpand
+            onExpand={() => setArticleExpanded(true)}
+          />
+        ) : (
+          listBody
+        )}
         {dialog}
+        <Dialog open={articleExpanded} onOpenChange={setArticleExpanded}>
+          <DialogContent
+            showCloseButton
+            className="flex h-[100dvh] w-[100dvw] max-w-none flex-col gap-0 rounded-none border-0 p-0 sm:max-w-none"
+          >
+            <DialogHeader className="sr-only">
+              <DialogTitle>Wiki article</DialogTitle>
+              <DialogDescription>Fullscreen wiki reader</DialogDescription>
+            </DialogHeader>
+            {selectedSlug ? (
+              <WikiArticlePanel
+                slug={selectedSlug}
+                onBack={() => setArticleExpanded(false)}
+                onOpenSlug={setSelectedSlug}
+                clearDialogClose
+              />
+            ) : null}
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }

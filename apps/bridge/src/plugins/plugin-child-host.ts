@@ -328,7 +328,8 @@ export async function loadCommunityPluginInChild(opts: {
       return applyCommunityStructureInsert(
         getTenantDb(tenantId) as AppDatabase,
         sql,
-        params
+        params,
+        { pluginId }
       );
     }
     throw new Error(`Unknown parent RPC: ${method}`);

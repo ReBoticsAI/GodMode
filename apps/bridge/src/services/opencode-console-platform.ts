@@ -23,11 +23,14 @@ export const OPENCODE_CONSOLE_API_BASE_URL =
   "https://opencode.ai/inference/openai/v1";
 
 /**
- * OpenCode Console chat catalog snapshot (2026-11-16).
+ * OpenCode Console chat catalog snapshot (2026-11-25).
  * Curated coding picks from the Console model list; every text model also
  * reaches the OpenAI-compatible endpoint, so the custom slug covers the rest.
+ * `big-pickle` is the free stealth model (limited-time). Prefer it for
+ * first-key / drive-other-signups when the workspace lists it.
  */
 export const OPENCODE_CONSOLE_CHAT_CATALOG = [
+  { id: "big-pickle", label: "Big Pickle (free)" },
   { id: "kimi-k3", label: "Kimi K3" },
   { id: "gpt-6.1-sol", label: "GPT 6.1 Sol" },
   { id: "glm-5.3", label: "GLM 5.3" },
@@ -40,6 +43,9 @@ export const OPENCODE_CONSOLE_CHAT_CATALOG = [
   { id: "grok-4.7", label: "Grok 4.7" },
   { id: "qwen3.8-max", label: "Qwen3.8 Max" },
 ] as const;
+
+/** Free Console model id used for onboarding / driving other Free Inference signups. */
+export const OPENCODE_CONSOLE_FREE_MODEL_ID = "big-pickle";
 
 export type OpencodeConsoleAuthSource = "env" | "vault" | "none";
 

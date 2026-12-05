@@ -4,6 +4,17 @@
 
 This document is the human index for [`scripts/ai-tool-parity-inventory.json`](../scripts/ai-tool-parity-inventory.json). CI (`npm run audit:kernel:strict` → `audit-ai-tool-parity.mjs`) fails when a new static `AI_TOOL_REGISTRY` tool with `write: true` is added without an inventory entry.
 
+## Surface and action coverage
+
+[`scripts/agent-capability-inventory.json`](../scripts/agent-capability-inventory.json) is the feature-level companion. `npm run audit:agent-capability` derives shell surfaces, Canvas kinds, and kernel actions from source and fails when:
+
+- a shell surface or Canvas kind has no `open_surface` path;
+- a surface is missing from `AGENT_OPEN_SURFACE_TARGETS`;
+- a declared kernel action has no generated tool or `run_record_action` path;
+- a known gap has no linked issue.
+
+Register new surfaces and actions by running `node scripts/audit-agent-capability.mjs --write`, then commit the inventory. Known gaps are allowed only with a linked issue and a non-empty missing list. The gate runs in `test:gate` and `.github/workflows/release-validation.yml`.
+
 ## Classes
 
 | Class | Meaning |

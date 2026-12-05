@@ -108,6 +108,7 @@ export class LocalLlamaBackend implements AgentBackend {
       lora: lora.length ? lora : undefined,
       maxIterations: iterationCap,
       tools: allSchemas,
+      expandAdvertisedTools: req.expandAdvertisedTools,
       toolCtx: {
         ...req.toolCtx,
         delegationDepth: req.delegationDepth ?? 0,

@@ -43,6 +43,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Surface } from "@/components/ui/surface";
 import type { ProductivityScope } from "@/lib/productivity-scope";
 import { isUserScope, scopeReadOnly } from "@/lib/productivity-scope";
 import { cn } from "@/lib/utils";
@@ -953,7 +954,7 @@ function GanttView({
 
   if (rows.length === 0) {
     return (
-      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-md border border-border text-center text-muted-foreground">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border/70 bg-card/30 text-center text-muted-foreground">
         <CalendarDays className="size-8 opacity-50" />
         <p className="text-xs">No events or activity in this range.</p>
       </div>
@@ -961,9 +962,9 @@ function GanttView({
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-border">
-      <div className="flex shrink-0 border-b border-border bg-muted/40">
-        <div className="w-32 shrink-0 border-r border-border px-2 py-1 text-[10px] font-medium text-muted-foreground">
+    <Surface className="min-h-0 flex-1 overflow-hidden">
+      <div className="flex shrink-0 border-b border-border/70 bg-muted/30">
+        <div className="w-32 shrink-0 border-r border-border/70 px-2 py-1 text-[10px] font-medium text-muted-foreground">
           Item
         </div>
         <div className="relative h-6 flex-1">
@@ -1019,7 +1020,7 @@ function GanttView({
           );
         })}
       </div>
-    </div>
+    </Surface>
   );
 }
 

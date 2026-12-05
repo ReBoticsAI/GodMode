@@ -2,11 +2,13 @@
 slug: vault-oauth-subscriptions
 title: "Vault OAuth subscription providers"
 section: "Productivity"
-location: "/settings/vault?vault=inference&sub=subscriptions"
+location: "Directory → Vault → Inference → Subscriptions (legacy settings deep links redirect)"
 summary: "Residual OAuth and product-auth subscription providers for Vault. Documents #364 foundation, active #355 scope, deferred later work, and out-of-scope Codex."
 ---
 
 # Vault OAuth subscription providers
+
+Architecture: `docs/architecture/auth-tenancy.md`, `docs/architecture/inference-router.md`. Naming: `docs/NAMING.md`.
 
 API-key subscription cards (Cursor, Z.AI Coding Plan, OpenCode Go/Zen, MiniMax Token Plan, Kimi Code, Poe, DigitalOcean Inference, Snowflake Cortex PAT) are documented in [Vault](./vault.md). This page covers **#355** providers that need OAuth, device-code, or product auth that public OSS cannot complete without operator-registered apps.
 
@@ -57,7 +59,7 @@ Reuse the GitHub Connect shape (`GithubIntegration` ObjectType for status/connec
 1. Operator registers an OAuth app with the provider.
 2. Set host env: `OAUTH_<PROVIDER>_CLIENT_ID`, `OAUTH_<PROVIDER>_CLIENT_SECRET`.
 3. Redirect URI: `{AUTH_PUBLIC_URL}/api/integrations/<provider>/callback`.
-4. Vault card starts authorize → Bridge stores account Platform Vault tokens → Apply routes into Intelligence with a transport harness (#232).
+4. Vault card starts authorize → Bridge stores account Vault tokens → Apply routes into Intelligence with a transport harness (#232).
 
 Until those env vars are set, Connect must stay unavailable (clear empty state), not a stub that fails after click.
 

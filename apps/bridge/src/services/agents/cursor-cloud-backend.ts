@@ -123,7 +123,7 @@ export const CURSOR_SESSION_STALE_CODE = "CURSOR_SESSION_STALE";
 export class CursorSessionStaleError extends Error {
   readonly code = CURSOR_SESSION_STALE_CODE;
   constructor(
-    message = "Cursor session expired for this agent run (your API key is usually still valid). Open Platform Vault → Cursor subscription → Refresh session, then retry. You do not need a new API key unless Connect itself fails."
+    message = "Cursor session expired for this agent run (your API key is usually still valid). Open Vault → Inference → Subscriptions → Cursor subscription → Refresh session, then retry. You do not need a new API key unless Connect itself fails."
   ) {
     super(`${CURSOR_SESSION_STALE_CODE}: ${message}`);
     this.name = "CursorSessionStaleError";

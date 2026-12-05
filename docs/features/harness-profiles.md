@@ -1,10 +1,12 @@
 ---
 slug: harness-profiles
 title: "Harness profiles"
-section: "Intelligence"
+section: "Platform and agents"
 summary: "Transport-aware model harness matrix (backend × provider × family)."
 ---
 # Harness profiles
+
+Architecture: `docs/architecture/harness-profiles.md`. Naming: `docs/NAMING.md`.
 
 GodMode tunes the **system around the model** (prompts, tool mode, sampling, deferred tools), not the weights. Same idea as [NVIDIA + LangChain harness engineering](https://blogs.nvidia.com/blog/nemotron-langchain-agents-open-stack/).
 

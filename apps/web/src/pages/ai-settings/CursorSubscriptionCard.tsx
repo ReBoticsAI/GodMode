@@ -36,7 +36,7 @@ import { ProviderConnectMethodBadges } from "@/pages/ai-settings/provider-connec
 const DASHBOARD_INTEGRATIONS =
   "https://cursor.com/dashboard?tab=integrations";
 
-/** Connect Cursor subscription for the Platform Vault. */
+/** Connect Cursor subscription for the Vault. */
 export function CursorSubscriptionCard({
   vaultAgentId = null,
 }: {

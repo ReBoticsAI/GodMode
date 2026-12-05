@@ -28,8 +28,15 @@ import {
   resolveGuideChoice,
   resolveGuideGraphNode,
   resolveGuideSurface,
+  resolvePublicResource,
   resolveUserChoice,
+  resolveUserSecure,
 } from "./guide-ui-tools.js";
+import { resolveAgentOpenSurface } from "./agent-surface-tools.js";
+import {
+  isVisitorChatToolAllowed,
+  visitorBrowserAllowHosts,
+} from "./public-channels.js";
 import {
   listSqliteUniverseTool,
   querySqliteUniverseTool,
@@ -67,6 +74,13 @@ export {
 import { runCursorAgent } from "./agents/cursor-backend.js";
 import { buildContractorContextBundle } from "./contractor-context.js";
 import { createAgent, getAgent, listAgents, updateAgent, withSecretValue } from "./agents/agents-db.js";
+import {
+  listHarnessComponents,
+  proposeHarnessEdit,
+  readHarnessComponent,
+  type HarnessComponentId,
+} from "./harness-components.js";
+import { searchHarnessLibrary } from "./harness-library.js";
 import { objectTypeAutoToolDefs } from "../kernel/auto-tools.js";
 import type { OperationContext } from "../kernel/adapter-registry.js";
 import {
@@ -76,6 +90,10 @@ import {
   objectTypeForKernelTool,
 } from "../kernel/tool-exec.js";
 import { isRegisteredPageKind } from "../kernel/kind-registry.js";
+import {
+  PERSON_RESOURCES_NODE_ID,
+  personaAgentIdForUser,
+} from "./structure.js";
 import { getCloudDb } from "../core-db.js";
 import { getHostUsersDb } from "../host-users-db.js";
 import { broadcastCardActivity } from "../ws-broker.js";
@@ -255,6 +273,29 @@ import {
   type WikiScope,
 } from "./wiki-service.js";
 import {
+  addNotebookSource,
+  createNotebook,
+  createNotebookNote,
+  deleteNotebook,
+  getNotebook,
+  getNotebookWikiOverride,
+  listNotebooks,
+  listNotebookNotes,
+  listNotebookSources,
+  NotebookError,
+  removeNotebookSource,
+  resolveGrantedSource,
+  updateNotebook,
+  type NotebookSourceKind,
+} from "./notebook-service.js";
+import { getAiTrainingManager } from "./ai-training-manager.js";
+import { AiDatasetBuilder } from "./ai-dataset-builder.js";
+import { recordRsiCapabilityGap } from "./rsi-autonomy.js";
+import {
+  runHarnessLoop,
+  type HarnessLoopCandidateInput,
+} from "./harness-loop.js";
+import {
   getConversationForUser,
   listConversationsForUser,
   listMessages as listDmMessages,
@@ -283,6 +324,22 @@ import {
   setBrowserSessionMode,
 } from "./browser/browser-session.js";
 import { browserStageAllowed, browserStageDeniedMessage } from "./browser/browser-access.js";
+import {
+  computerStageAllowed,
+  computerStageDeniedMessage,
+} from "./computer/computer-access.js";
+import {
+  ComputerSessionError,
+  closeComputerSession,
+  computerClick,
+  computerKey,
+  computerScreenshot,
+  computerScroll,
+  computerType,
+  createComputerSession,
+  listComputerSessions,
+  setComputerSessionMode,
+} from "./computer/computer-session.js";
 import { createFinancialServices } from "../routes/financial.js";
 import {
   listAvailablePlugins,
@@ -306,6 +363,8 @@ import { scheduleCapabilityRebuild } from "./capability-index.js";
 export interface ToolExecContext {
   db: AppDatabase;
   chatId?: string;
+  /** Active Directory Notebook id (grant-scoped tool pack). */
+  notebookId?: string;
   bridgePort?: number;
   llm?: LlmManager;
   queue?: AiQueueWorker;
@@ -334,6 +393,8 @@ export interface ToolExecContext {
   userId?: string;
   /** Platform admin (hub/SaaS host process controls). */
   isAdmin?: boolean;
+  /** Temporary visitor turn: enforce the visitor tool ceiling at execution. */
+  temporary?: boolean;
   /** Active workspace tenant (entitlement + metering scoping). */
   tenantId?: string;
   /** Session tool autonomy from composer (off | writes | full). */
@@ -520,6 +581,21 @@ async function executeStaticKernelAlias(
         },
       };
     }
+    case "open_public_resource": {
+      const resourceId = String(value(args, "resourceId") ?? "").trim();
+      const resolved = resolvePublicResource(resourceId);
+      if (!resolved.ok) {
+        return { handled: true, result: resolved };
+      }
+      return {
+        handled: true,
+        result: {
+          ok: true,
+          message: resolved.message,
+          uiAction: resolved.uiAction,
+        },
+      };
+    }
     case "ask_guide_choice": {
       const resolved = resolveGuideChoice();
       return {
@@ -528,6 +604,18 @@ async function executeStaticKernelAlias(
           ok: true,
           message: resolved.message,
           uiAction: resolved.uiAction,
+        },
+      };
+    }
+    case "request_tools": {
+      // Handled in provider/local loops via expandAdvertisedTools. If we land
+      // here, expansion was not wired for this backend.
+      return {
+        handled: true,
+        result: {
+          error:
+            "request_tools is only available on Auto turns with mid-turn expand wired.",
+          hint: "Continue in a follow-up message, or use a fuller tool policy.",
         },
       };
     }
@@ -566,6 +654,55 @@ async function executeStaticKernelAlias(
         },
       };
     }
+    case "ask_user_secure": {
+      const resolved = resolveUserSecure({
+        reason: String(value(args, "reason") ?? ""),
+        blockerKind: String(value(args, "blockerKind") ?? ""),
+        surface: String(value(args, "surface") ?? ""),
+        sessionId: String(value(args, "sessionId") ?? ""),
+        fields: args.fields,
+        choices: args.choices,
+      });
+      if (!resolved.ok) {
+        return { handled: true, result: resolved };
+      }
+      if (resolved.sessionPause) {
+        const { surface, sessionId, mode } = resolved.sessionPause;
+        try {
+          if (surface === "browser") {
+            if (!browserStageAllowed()) {
+              throw new Error(browserStageDeniedMessage());
+            }
+            setBrowserSessionMode(sessionId, mode);
+          } else {
+            if (!computerStageAllowed()) {
+              throw new Error(computerStageDeniedMessage());
+            }
+            setComputerSessionMode(sessionId, mode);
+          }
+        } catch (err) {
+          return {
+            handled: true,
+            result: {
+              ok: false,
+              error:
+                err instanceof Error
+                  ? err.message
+                  : `Failed to pause ${surface} session`,
+            },
+          };
+        }
+      }
+      return {
+        handled: true,
+        result: {
+          ok: true,
+          message: resolved.message,
+          uiAction: resolved.uiAction,
+          sessionPaused: Boolean(resolved.sessionPause),
+        },
+      };
+    }
     case "play_graph_tour": {
       const resolved = resolveGraphTour(args.stops);
       if (!resolved.ok) {
@@ -578,6 +715,24 @@ async function executeStaticKernelAlias(
           message: resolved.message,
           uiAction: resolved.uiAction,
         },
+      };
+    }
+    case "open_surface": {
+      const resolved = resolveAgentOpenSurface({
+        surface: value(args, "surface"),
+        vault: value(args, "vault"),
+        sub: value(args, "sub"),
+        label: value(args, "label"),
+      });
+      return {
+        handled: true,
+        result: resolved.ok
+          ? {
+              ok: true,
+              message: resolved.message,
+              uiAction: resolved.uiAction,
+            }
+          : resolved,
       };
     }
     case "focus_graph_node": {
@@ -1346,6 +1501,42 @@ function resolveToolWorkspaceId(ctx: ToolExecContext): string | null {
   return null;
 }
 
+/** Persist a Browser JPEG so Chat can show it without stuffing base64 into tool JSON. */
+function persistBrowserFrameArtifact(
+  ctx: ToolExecContext,
+  opts: {
+    sessionId: string;
+    mimeType?: string;
+    dataBase64?: string;
+    url?: string;
+    source: "browser_snapshot" | "browser_screenshot";
+  }
+): { artifactId: string; name: string; mimeType: string } | null {
+  const dataBase64 = String(opts.dataBase64 ?? "").trim();
+  if (!dataBase64) return null;
+  const mimeType = String(opts.mimeType ?? "image/jpeg").trim() || "image/jpeg";
+  const ext = mimeType.includes("png") ? "png" : "jpg";
+  const short = String(opts.sessionId ?? "")
+    .replace(/[^a-zA-Z0-9_-]/g, "")
+    .slice(0, 12);
+  const name = `browser-frame-${short || "session"}-${Date.now()}.${ext}`;
+  const artifact = saveArtifact(ctx.db, ctx.activeAgentId ?? "intelligence", {
+    name,
+    content: dataBase64,
+    kind: "browser_frame",
+    mimeType,
+    description: opts.url
+      ? `${opts.source} · ${opts.url}`
+      : opts.source,
+    source: opts.source,
+  });
+  return {
+    artifactId: artifact.id,
+    name: artifact.name,
+    mimeType,
+  };
+}
+
 function afterCodingMutation(
   ctx: ToolExecContext,
   eventType: string,
@@ -1378,6 +1569,47 @@ function hookScope(ctx: ToolExecContext): HookOwnerScope {
 function wikiScope(ctx: ToolExecContext): WikiScope {
   if (!ctx.tenantId) return { tenantIds: [] };
   return { tenantIds: [ctx.tenantId] };
+}
+
+/** Notebook id from the tool args, falling back to the active notebook session. */
+function notebookScope(
+  ctx: ToolExecContext,
+  args: Record<string, unknown>
+): { notebookId: string; tenantId: string; userId: string } {
+  if (!ctx.userId || !ctx.tenantId) {
+    throw new Error("Notebook tools require a signed-in user and workspace.");
+  }
+  const raw = typeof args.notebookId === "string" ? args.notebookId.trim() : "";
+  const notebookId = raw || ctx.notebookId || "";
+  if (!notebookId) {
+    throw new Error(
+      "notebookId is required when no notebook is active. Call list_notebooks first."
+    );
+  }
+  return { notebookId, tenantId: ctx.tenantId, userId: ctx.userId };
+}
+
+/** Trim training log/config blobs out of tool results. */
+function trainingJobSummary(row: {
+  id: string;
+  adapter_id: string;
+  status: string;
+  progress: number;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}) {
+  return {
+    id: row.id,
+    adapterId: row.adapter_id,
+    status: row.status,
+    progress: row.progress,
+    error: row.error,
+    createdAt: row.created_at,
+    startedAt: row.started_at,
+    finishedAt: row.finished_at,
+  };
 }
 
 function isPlatformAdmin(userId?: string): boolean {
@@ -1615,6 +1847,9 @@ export async function executeTool(
   args: Record<string, unknown>,
   ctx: ToolExecContext
 ): Promise<unknown> {
+  if (ctx.temporary && !isVisitorChatToolAllowed(name)) {
+    throw new Error("Tool unavailable in visitor mode.");
+  }
   if (ctx.codingExploreOnly && exploreToolBlocked(name)) {
     throw new Error(
       `Explore sub-run cannot call ${name}. Return findings to the parent for implementation.`
@@ -1810,9 +2045,11 @@ export async function executeTool(
       if (!browserStageAllowed()) throw new Error(browserStageDeniedMessage());
       const tenantId = resolveToolWorkspaceId(ctx);
       if (!tenantId) throw new Error("tenant required for browser session");
-      const allowHosts = Array.isArray(args.allowHosts)
-        ? args.allowHosts.map((h) => String(h))
-        : undefined;
+      const allowHosts = ctx.temporary
+        ? visitorBrowserAllowHosts()
+        : Array.isArray(args.allowHosts)
+          ? args.allowHosts.map((h) => String(h))
+          : undefined;
       const session = await createBrowserSession({
         agentId: ctx.activeAgentId ?? "intelligence",
         tenantId,
@@ -1834,7 +2071,9 @@ export async function executeTool(
         ok: true,
         session,
         openBrowserStage: true,
-        hint: "Open the Browser stage window to watch or take over this session.",
+        sessionId: session.id,
+        id: session.id,
+        hint: "Canvas → Browser opens so you can watch or Drive this session.",
       };
     }
     case "browser_session_list": {
@@ -1915,8 +2154,20 @@ export async function executeTool(
     case "browser_screenshot": {
       if (!browserStageAllowed()) throw new Error(browserStageDeniedMessage());
       try {
-        const screenshot = await browserScreenshot(String(args.sessionId ?? ""));
-        return { ok: true, screenshot };
+        const sessionId = String(args.sessionId ?? "");
+        const frame = await browserScreenshot(sessionId);
+        const screenshot = persistBrowserFrameArtifact(ctx, {
+          sessionId,
+          mimeType: frame.mimeType,
+          dataBase64: frame.dataBase64,
+          url: frame.url,
+          source: "browser_screenshot",
+        });
+        return {
+          ok: true,
+          url: frame.url,
+          ...(screenshot ? { screenshot } : {}),
+        };
       } catch (err) {
         if (err instanceof BrowserSessionError) throw new Error(err.message);
         throw err;
@@ -1925,7 +2176,23 @@ export async function executeTool(
     case "browser_snapshot": {
       if (!browserStageAllowed()) throw new Error(browserStageDeniedMessage());
       try {
-        return { ok: true, ...(await browserSnapshot(String(args.sessionId ?? ""))) };
+        const sessionId = String(args.sessionId ?? "");
+        const snap = await browserSnapshot(sessionId);
+        const screenshot = persistBrowserFrameArtifact(ctx, {
+          sessionId,
+          mimeType: snap.mimeType,
+          dataBase64: snap.dataBase64,
+          url: snap.url,
+          source: "browser_snapshot",
+        });
+        return {
+          ok: true,
+          url: snap.url,
+          title: snap.title,
+          snapshot: snap.snapshot,
+          suggestedSelectors: snap.suggestedSelectors,
+          ...(screenshot ? { screenshot } : {}),
+        };
       } catch (err) {
         if (err instanceof BrowserSessionError) throw new Error(err.message);
         throw err;
@@ -1950,6 +2217,133 @@ export async function executeTool(
       return {
         ok: true,
         session: setBrowserSessionMode(String(args.sessionId ?? ""), "agent"),
+      };
+    }
+    case "computer_session_create": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      const tenantId = resolveToolWorkspaceId(ctx);
+      if (!tenantId) throw new Error("tenant required for computer session");
+      try {
+        const session = await createComputerSession({
+          agentId: ctx.activeAgentId ?? "intelligence",
+          tenantId,
+          title: args.title ? String(args.title) : undefined,
+        });
+        return {
+          ok: true,
+          session,
+          openComputerStage: true,
+          sessionId: session.id,
+          id: session.id,
+          hint: "Canvas → Computer opens with noVNC for watch or Drive.",
+        };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_session_list": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      return {
+        sessions: listComputerSessions({
+          tenantId: resolveToolWorkspaceId(ctx) ?? undefined,
+          agentId: ctx.activeAgentId ?? undefined,
+        }),
+      };
+    }
+    case "computer_session_close": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      await closeComputerSession(String(args.sessionId ?? "").trim());
+      return { ok: true };
+    }
+    case "computer_screenshot": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      try {
+        return {
+          ok: true,
+          ...(await computerScreenshot(String(args.sessionId ?? ""))),
+        };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_click": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      try {
+        await computerClick(
+          String(args.sessionId ?? ""),
+          Number(args.x),
+          Number(args.y),
+          args.button === "right" || args.button === "middle"
+            ? args.button
+            : "left"
+        );
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_type": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      try {
+        await computerType(
+          String(args.sessionId ?? ""),
+          String(args.text ?? "")
+        );
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_key": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      try {
+        await computerKey(
+          String(args.sessionId ?? ""),
+          String(args.key ?? "")
+        );
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_scroll": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      try {
+        await computerScroll(
+          String(args.sessionId ?? ""),
+          args.direction === "up" ? "up" : "down",
+          args.amount != null ? Number(args.amount) : undefined
+        );
+        return { ok: true };
+      } catch (err) {
+        if (err instanceof ComputerSessionError) throw new Error(err.message);
+        throw err;
+      }
+    }
+    case "computer_session_pause": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      return {
+        ok: true,
+        session: setComputerSessionMode(String(args.sessionId ?? ""), "paused"),
+      };
+    }
+    case "computer_session_takeover": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      return {
+        ok: true,
+        session: setComputerSessionMode(String(args.sessionId ?? ""), "human"),
+      };
+    }
+    case "computer_session_resume": {
+      if (!computerStageAllowed()) throw new Error(computerStageDeniedMessage());
+      return {
+        ok: true,
+        session: setComputerSessionMode(String(args.sessionId ?? ""), "agent"),
       };
     }
     case "save_artifact": {
@@ -2176,6 +2570,50 @@ export async function executeTool(
         enabled: a.enabled,
       }));
     }
+    case "list_harness_components": {
+      const agentId = ctx.activeAgentId ?? "intelligence";
+      return {
+        components: listHarnessComponents(ctx.db, agentId, {
+          tenantId: ctx.tenantId ?? null,
+        }),
+      };
+    }
+    case "read_harness_component": {
+      const agentId = ctx.activeAgentId ?? "intelligence";
+      const componentId = String(args.componentId ?? "").trim();
+      if (!componentId) throw new Error("componentId required");
+      const component = readHarnessComponent(ctx.db, agentId, componentId, {
+        tenantId: ctx.tenantId ?? null,
+      });
+      if (!component) throw new Error(`Unknown harness component: ${componentId}`);
+      return { component };
+    }
+    case "propose_harness_edit": {
+      const agentId = ctx.activeAgentId ?? "intelligence";
+      const componentId = String(args.componentId ?? "").trim() as HarnessComponentId;
+      if (!componentId) throw new Error("componentId required");
+      const result = proposeHarnessEdit(ctx.db, {
+        agentId,
+        componentId,
+        content: args.content != null ? String(args.content) : undefined,
+        title: args.title != null ? String(args.title) : undefined,
+        description:
+          args.description != null ? String(args.description) : undefined,
+        targetId: args.targetId != null ? String(args.targetId) : undefined,
+      });
+      if (!result.ok) {
+        throw new Error(result.error ?? "propose_harness_edit failed");
+      }
+      return result;
+    }
+    case "search_harness_library": {
+      const agentId = ctx.activeAgentId ?? "intelligence";
+      const task = args.task != null ? String(args.task) : "";
+      const limit = Number(args.limit) || 5;
+      return {
+        entries: searchHarnessLibrary(ctx.db, agentId, task, limit),
+      };
+    }
     case "delegate_to_subagent": {
       if (!ctx.llm) throw new Error("Subagent delegation requires LLM context");
       const agentRef = String(args.agent ?? "");
@@ -2296,9 +2734,12 @@ export async function executeTool(
       const kind =
         args.kind != null ? String(args.kind) : undefined;
       if (kind && !isRegisteredPageKind(kind)) throw new Error(`invalid kind: ${kind}`);
+      const ownerId = ctx.userId?.trim()
+        ? personaAgentIdForUser(ctx.userId.trim())
+        : null;
       const body = {
         id: String(args.id ?? ""),
-        parentId: null,
+        parentId: PERSON_RESOURCES_NODE_ID,
         label: String(args.label ?? ""),
         icon: String(args.icon ?? ""),
         kind,
@@ -2312,10 +2753,13 @@ export async function executeTool(
               objectType: "StructureNode",
               data: {
                 id: body.id,
-                parent_id: null,
+                parent_id: body.parentId,
                 label: body.label,
                 icon: body.icon,
                 kind: body.kind,
+                ...(ownerId
+                  ? { owner_kind: "agent", owner_id: ownerId }
+                  : {}),
               },
             },
             kernelOperationContext(ctx)
@@ -2324,20 +2768,22 @@ export async function executeTool(
       );
     }
     case "create_division": {
-      const departmentId = String(args.departmentId ?? "");
       const kind =
         args.kind != null ? String(args.kind) : undefined;
       if (kind && !isRegisteredPageKind(kind)) throw new Error(`invalid kind: ${kind}`);
+      const ownerId = ctx.userId?.trim()
+        ? personaAgentIdForUser(ctx.userId.trim())
+        : null;
       const body = {
         id: String(args.id ?? ""),
-        parentId: departmentId,
+        parentId: PERSON_RESOURCES_NODE_ID,
         label: String(args.label ?? ""),
         icon: String(args.icon ?? ""),
         rightSidebar: args.rightSidebar != null ? String(args.rightSidebar) : undefined,
         kind,
         segment: args.segment != null ? String(args.segment) : undefined,
       };
-      return runPlatform(ctx, "create_division", { departmentId }, body, () =>
+      return runPlatform(ctx, "create_division", undefined, body, () =>
         Promise.resolve(
           executeKernelTool(
             ctx.db,
@@ -2352,6 +2798,9 @@ export async function executeTool(
                 right_sidebar: body.rightSidebar,
                 kind: body.kind,
                 segment: body.segment,
+                ...(ownerId
+                  ? { owner_kind: "agent", owner_id: ownerId }
+                  : {}),
               },
             },
             kernelOperationContext(ctx)
@@ -2360,43 +2809,42 @@ export async function executeTool(
       );
     }
     case "create_page": {
-      const departmentId = String(args.departmentId ?? "");
-      const divisionId = String(args.divisionId ?? "");
       const kind =
         args.kind != null ? String(args.kind) : undefined;
       if (kind && !isRegisteredPageKind(kind)) throw new Error(`invalid kind: ${kind}`);
+      const ownerId = ctx.userId?.trim()
+        ? personaAgentIdForUser(ctx.userId.trim())
+        : null;
       const body = {
         id: String(args.id ?? ""),
-        parentId: `${departmentId}-${divisionId}`,
+        parentId: PERSON_RESOURCES_NODE_ID,
         label: String(args.label ?? ""),
         icon: String(args.icon ?? ""),
         segment: String(args.segment ?? ""),
         kind,
       };
-      return runPlatform(
-        ctx,
-        "create_page",
-        { departmentId, divisionId },
-        body,
-        () =>
-          Promise.resolve(
-            executeKernelTool(
-              ctx.db,
-              "create_record",
-              {
-                objectType: "StructureNode",
-                data: {
-                  id: body.id,
-                  parent_id: body.parentId,
-                  label: body.label,
-                  icon: body.icon,
-                  segment: body.segment,
-                  kind: body.kind,
-                },
+      return runPlatform(ctx, "create_page", undefined, body, () =>
+        Promise.resolve(
+          executeKernelTool(
+            ctx.db,
+            "create_record",
+            {
+              objectType: "StructureNode",
+              data: {
+                id: body.id,
+                parent_id: body.parentId,
+                label: body.label,
+                icon: body.icon,
+                segment: body.segment,
+                kind: body.kind,
+                ...(ownerId
+                  ? { owner_kind: "agent", owner_id: ownerId }
+                  : {}),
               },
-              kernelOperationContext(ctx)
-            )
+            },
+            kernelOperationContext(ctx)
           )
+        )
       );
     }
     case "update_structure_node": {
@@ -2756,6 +3204,73 @@ export async function executeTool(
         pollHint:
           "Poll with list_ai_workflow_runs({ workflowId }) until a run appears, then get_ai_workflow_run({ runId }). jobId is the queue id, not the durable run id.",
       };
+    }
+    case "bench_run_inference": {
+      const {
+        runPinnedBenchInference,
+      } = await import("./inference-router/bench-runner.js");
+      const userMessage = String(args.userMessage ?? "").trim();
+      if (!userMessage) throw new Error("userMessage required");
+      return runPinnedBenchInference({
+        rosterId:
+          args.rosterId != null ? String(args.rosterId).trim() : undefined,
+        provider:
+          args.provider != null ? String(args.provider).trim() : undefined,
+        model: args.model != null ? String(args.model).trim() : undefined,
+        userMessage,
+        system: args.system != null ? String(args.system) : undefined,
+        maxTokens:
+          args.maxTokens != null ? Number(args.maxTokens) : undefined,
+      });
+    }
+    case "bench_run_suite": {
+      const { runBenchSuite, listBenchSuiteIds } = await import(
+        "./inference-router/bench-runner.js"
+      );
+      const suiteId = String(args.suiteId ?? "").trim();
+      if (!suiteId) throw new Error("suiteId required");
+      if (!listBenchSuiteIds().includes(suiteId as never)) {
+        throw new Error(
+          `Unknown suiteId "${suiteId}". Expected one of: ${listBenchSuiteIds().join(", ")}`
+        );
+      }
+      const rosterIds = Array.isArray(args.rosterIds)
+        ? args.rosterIds.map((id) => String(id))
+        : undefined;
+      return runBenchSuite({
+        suiteId: suiteId as
+          | "bench-router-trivial"
+          | "bench-router-browser-light"
+          | "bench-router-coding-light",
+        rosterIds,
+      });
+    }
+    case "record_bench_score": {
+      const { recordBenchScore } = await import(
+        "./inference-router/bench-scores.js"
+      );
+      const rosterId = String(args.rosterId ?? "").trim();
+      const provider = String(args.provider ?? "").trim();
+      const model = String(args.model ?? "").trim();
+      const suiteId = String(args.suiteId ?? "").trim();
+      if (!rosterId || !provider || !model || !suiteId) {
+        throw new Error("rosterId, provider, model, suiteId required");
+      }
+      return recordBenchScore({
+        rosterId,
+        provider,
+        model,
+        suiteId,
+        score: Number(args.score),
+        ok: args.ok === true,
+        latencyMs:
+          args.latencyMs != null ? Number(args.latencyMs) : undefined,
+        gates:
+          args.gates && typeof args.gates === "object"
+            ? (args.gates as Record<string, boolean | string | number>)
+            : undefined,
+        error: args.error != null ? String(args.error) : undefined,
+      });
     }
     case "update_workflow": {
       const id = String(args.id ?? "");
@@ -3349,7 +3864,7 @@ export async function executeTool(
       } catch (err) {
         const raw = err instanceof Error ? err.message : String(err);
         const detail = isGithubIntegrationPermissionError(raw)
-          ? `${raw}. Reconnect GitHub in Personal Vault → Integrations and accept Administration plus Contents on your personal install (not the platform org).`
+          ? `${raw}. Reconnect GitHub in Vault → Integrations and accept Administration plus Contents on your personal install (not the platform org).`
           : raw;
         createNotification({
           recipientKind: "user",
@@ -4139,6 +4654,375 @@ export async function executeTool(
       if (args.id) return getPageById(String(args.id), wikiDb);
       if (args.slug) return getPageBySlug(String(args.slug), wikiScope(ctx));
       throw new Error("id or slug required");
+    }
+
+    case "report_capability_gap": {
+      const feature = String(args.feature ?? "").trim();
+      const action = String(args.action ?? "").trim();
+      if (!feature || !action) throw new Error("feature and action required");
+      const gap = await recordRsiCapabilityGap(ctx.db, {
+        feature,
+        action,
+        detail: typeof args.detail === "string" ? args.detail : undefined,
+      });
+      return {
+        ...gap,
+        uiAction: {
+          type: "guide_choice",
+          question: "Build this capability now?",
+          why: `${feature}: ${action}`,
+          options: [
+            { id: "build_capability", label: "Build the capability now" },
+            { id: "record_gap", label: "Record the gap only" },
+          ],
+        },
+      };
+    }
+
+    case "build_capability": {
+      const feature = String(args.feature ?? "").trim();
+      const action = String(args.action ?? "").trim();
+      if (!feature || !action) throw new Error("feature and action required");
+      const detail = typeof args.detail === "string" ? args.detail.trim() : "";
+      const agentId =
+        typeof args.agentId === "string" && args.agentId.trim()
+          ? args.agentId.trim()
+          : (ctx.activeAgentId ?? "intelligence");
+      const rawCandidates = Array.isArray(args.candidates)
+        ? args.candidates
+        : [];
+      const candidates: HarnessLoopCandidateInput[] = rawCandidates
+        .filter(
+          (candidate): candidate is Record<string, unknown> =>
+            candidate != null && typeof candidate === "object"
+        )
+        .map((candidate) => ({
+          componentId: String(
+            candidate.componentId ?? "tool_guidance"
+          ) as HarnessLoopCandidateInput["componentId"],
+          content: String(candidate.content ?? ""),
+          ...(typeof candidate.title === "string"
+            ? { title: candidate.title }
+            : {}),
+        }))
+        .filter((candidate) => candidate.content.trim().length > 0);
+      if (!candidates.length) {
+        candidates.push({
+          componentId: "tool_guidance",
+          content: `For ${feature}: ${action}.${detail ? ` ${detail}` : ""}`,
+        });
+      }
+      const result = await runHarnessLoop(ctx.db, {
+        agentId,
+        task: `${feature}: ${action}.${detail ? ` ${detail}` : ""}`,
+        ...(typeof args.gapId === "string" ? { gapId: args.gapId } : {}),
+        candidates,
+      });
+      return {
+        ...result,
+        message:
+          result.status === "adopted"
+            ? `Built and adopted a ${result.candidates[result.composition.selectedIndex ?? 0]?.componentId ?? "harness"} edit for ${feature}.`
+            : result.status === "awaiting_approval"
+              ? `Staged a harness edit for ${feature}. Approve it in Knowledge > Reflection.`
+              : `No candidate improved ${feature}; the current harness was kept.`,
+        uiAction: {
+          type: "open_surface",
+          tab: "knowledge",
+          label: "Open harness knowledge",
+        },
+      };
+    }
+
+    case "list_training_backends": {
+      return getAiTrainingManager(ctx.db).listBackends();
+    }
+
+    case "list_training_jobs": {
+      const raw = Number(args.limit);
+      const limit = Number.isFinite(raw) && raw > 0 ? Math.min(100, Math.floor(raw)) : 20;
+      return getAiTrainingManager(ctx.db).listJobs(limit).map(trainingJobSummary);
+    }
+
+    case "get_training_job": {
+      const id = String(args.id ?? "").trim();
+      if (!id) throw new Error("id required");
+      const job = getAiTrainingManager(ctx.db).getJob(id);
+      if (!job) throw new Error(`Training job not found: ${id}`);
+      return trainingJobSummary(job);
+    }
+
+    case "list_training_datasets": {
+      return ctx.db
+        .prepare(
+          `SELECT id, name, domain, path, row_count, updated_at
+             FROM ai_datasets ORDER BY updated_at DESC`
+        )
+        .all();
+    }
+
+    case "start_training": {
+      if (!ctx.userId || !ctx.tenantId) {
+        throw new Error("Training requires a signed-in user and workspace.");
+      }
+      const manager = getAiTrainingManager(ctx.db);
+      const adapterName = String(args.adapterName ?? "").trim();
+      if (!adapterName) throw new Error("adapterName required");
+      const backends = manager.listBackends();
+      const requestedBackend =
+        typeof args.backendId === "string" ? args.backendId.trim() : "";
+      const backend = requestedBackend
+        ? backends.find((candidate) => candidate.id === requestedBackend)
+        : backends.find((candidate) => candidate.available);
+      if (!backend) {
+        throw new Error(
+          requestedBackend
+            ? `Unknown training backend: ${requestedBackend}. Available: ${backends.map((b) => b.id).join(", ")}.`
+            : "No training backend is available on this host. Install a Local trainer or the Train studio plugin backend."
+        );
+      }
+      if (!backend.available) {
+        throw new Error(
+          `Training backend "${backend.id}" is not available on this host. Available: ${backends.filter((b) => b.available).map((b) => b.id).join(", ") || "(none)"}.`
+        );
+      }
+      const epochs = Number(args.epochs);
+      const learningRate = Number(args.learningRate);
+      const loraRank = Number(args.loraRank);
+      const budgetSeconds = Number(args.budgetSeconds);
+      const jobId = await manager.startJob({
+        adapterName,
+        ...(typeof args.datasetId === "string" && args.datasetId.trim()
+          ? { datasetId: args.datasetId.trim() }
+          : {}),
+        ...(typeof args.datasetPath === "string" && args.datasetPath.trim()
+          ? { datasetPath: args.datasetPath.trim() }
+          : {}),
+        ...(typeof args.baseModel === "string" && args.baseModel.trim()
+          ? { baseModel: args.baseModel.trim() }
+          : {}),
+        backendId: backend.id,
+        ...(Number.isFinite(epochs) ? { epochs } : {}),
+        ...(Number.isFinite(learningRate) ? { learningRate } : {}),
+        ...(Number.isFinite(loraRank) ? { loraRank: Math.floor(loraRank) } : {}),
+        ...(Number.isFinite(budgetSeconds)
+          ? { budgetSeconds: Math.floor(budgetSeconds) }
+          : {}),
+        ...(typeof args.domain === "string" && args.domain.trim()
+          ? { domain: args.domain.trim() }
+          : {}),
+        ...(typeof args.description === "string" && args.description.trim()
+          ? { description: args.description.trim() }
+          : {}),
+      });
+      const job = manager.getJob(jobId);
+      return {
+        backendId: backend.id,
+        job: job ? trainingJobSummary(job) : { id: jobId },
+      };
+    }
+
+    case "cancel_training": {
+      const manager = getAiTrainingManager(ctx.db);
+      const id = typeof args.id === "string" ? args.id.trim() : "";
+      if (id) {
+        const job = manager.getJob(id);
+        if (!job) throw new Error(`Training job not found: ${id}`);
+      }
+      const cancelled = manager.cancelJob();
+      return {
+        cancelled,
+        message: cancelled
+          ? "Training job cancelled."
+          : "No active training job to cancel. Completed or queued jobs are unchanged.",
+      };
+    }
+
+    case "list_notebooks": {
+      if (!ctx.userId || !ctx.tenantId) {
+        throw new Error("Notebook tools require a signed-in user and workspace.");
+      }
+      return listNotebooks(ctx.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+      });
+    }
+
+    case "get_notebook": {
+      const scope = notebookScope(ctx, args);
+      return {
+        notebook: getNotebook(ctx.db, scope.notebookId, scope),
+        sources: listNotebookSources(ctx.db, scope.notebookId, scope),
+        notes: listNotebookNotes(ctx.db, scope.notebookId, scope),
+      };
+    }
+
+    case "create_notebook": {
+      if (!ctx.userId || !ctx.tenantId) {
+        throw new Error("Notebook tools require a signed-in user and workspace.");
+      }
+      return createNotebook(ctx.db, {
+        tenantId: ctx.tenantId,
+        userId: ctx.userId,
+        title: String(args.title ?? ""),
+      });
+    }
+
+    case "update_notebook": {
+      const scope = notebookScope(ctx, args);
+      return updateNotebook(ctx.db, scope.notebookId, {
+        ...scope,
+        title: String(args.title ?? ""),
+      });
+    }
+
+    case "delete_notebook": {
+      const scope = notebookScope(ctx, args);
+      deleteNotebook(ctx.db, scope.notebookId, scope);
+      return { ok: true, notebookId: scope.notebookId };
+    }
+
+    case "add_notebook_source": {
+      const scope = notebookScope(ctx, args);
+      const sourceKind = String(args.sourceKind ?? "") as NotebookSourceKind;
+      if (!["wiki_page", "vault_secret", "record", "plugin"].includes(sourceKind)) {
+        throw new Error("Invalid sourceKind");
+      }
+      const sourceId = String(args.sourceId ?? "").trim();
+      if (!sourceId) throw new Error("sourceId required");
+      try {
+        return addNotebookSource(ctx.db, scope.notebookId, {
+          ...scope,
+          sourceKind,
+          sourceId,
+          label: typeof args.label === "string" ? args.label : null,
+          wikiScope: wikiScope(ctx),
+        });
+      } catch (err) {
+        if (err instanceof NotebookError) throw new Error(err.message);
+        throw err;
+      }
+    }
+
+    case "remove_notebook_source": {
+      const scope = notebookScope(ctx, args);
+      let sourceRowId =
+        typeof args.sourceRowId === "string" ? args.sourceRowId.trim() : "";
+      if (!sourceRowId) {
+        const sourceKind = String(args.sourceKind ?? "");
+        const sourceId = String(args.sourceId ?? "");
+        const match = listNotebookSources(ctx.db, scope.notebookId, scope).find(
+          (source) =>
+            source.source_kind === sourceKind && source.source_id === sourceId
+        );
+        if (!match) throw new Error("Notebook source not found");
+        sourceRowId = match.id;
+      }
+      removeNotebookSource(ctx.db, scope.notebookId, sourceRowId, scope);
+      return { ok: true, notebookId: scope.notebookId, sourceRowId };
+    }
+
+    case "notebook_chat": {
+      const scope = notebookScope(ctx, args);
+      const notebook = getNotebook(ctx.db, scope.notebookId, scope);
+      const sources = listNotebookSources(ctx.db, scope.notebookId, scope);
+      const notes = listNotebookNotes(ctx.db, scope.notebookId, scope);
+      const query = String(args.query ?? "").trim();
+      if (!query) throw new Error("query required");
+      const maxCharsRaw = Number(args.maxChars);
+      const maxChars =
+        Number.isFinite(maxCharsRaw) && maxCharsRaw > 0
+          ? Math.min(24_000, Math.floor(maxCharsRaw))
+          : undefined;
+      return {
+        notebook,
+        sources,
+        notes,
+        context: getNotebookWikiOverride(
+          ctx.db,
+          scope.notebookId,
+          query,
+          maxChars ? { maxChars } : undefined
+        ),
+      };
+    }
+
+    case "list_notebook_sources": {
+      const scope = notebookScope(ctx, args);
+      return listNotebookSources(ctx.db, scope.notebookId, scope);
+    }
+
+    case "read_granted_source": {
+      const scope = notebookScope(ctx, args);
+      try {
+        return resolveGrantedSource(ctx.db, scope.notebookId, {
+          sourceKind: String(args.sourceKind ?? "") as NotebookSourceKind,
+          sourceId: String(args.sourceId ?? ""),
+          userId: scope.userId,
+          wikiScope: wikiScope(ctx),
+        });
+      } catch (err) {
+        if (err instanceof NotebookError) throw new Error(err.message);
+        throw err;
+      }
+    }
+
+    case "search_notebook": {
+      const scope = notebookScope(ctx, args);
+      return {
+        text: getNotebookWikiOverride(
+          ctx.db,
+          scope.notebookId,
+          String(args.q ?? "")
+        ),
+      };
+    }
+
+    case "cite_sources": {
+      const scope = notebookScope(ctx, args);
+      const raw = Array.isArray(args.citations) ? args.citations : [];
+      const sources = listNotebookSources(ctx.db, scope.notebookId, scope);
+      const granted = new Set(
+        sources.map((s) => `${s.source_kind}:${s.source_id}`)
+      );
+      const citations = [];
+      for (const c of raw) {
+        if (!c || typeof c !== "object") continue;
+        const row = c as Record<string, unknown>;
+        const sourceKind = String(row.sourceKind ?? "") as NotebookSourceKind;
+        const sourceId = String(row.sourceId ?? "");
+        const key = `${sourceKind}:${sourceId}`;
+        if (!granted.has(key)) {
+          throw new Error(`Cannot cite ungranted source ${key}`);
+        }
+        const match = sources.find(
+          (s) => s.source_kind === sourceKind && s.source_id === sourceId
+        );
+        citations.push({
+          sourceKind,
+          sourceId,
+          label: match?.label ?? sourceId,
+          quote: typeof row.quote === "string" ? row.quote : undefined,
+        });
+      }
+      return { citations };
+    }
+
+    case "write_notebook_note": {
+      const scope = notebookScope(ctx, args);
+      try {
+        return createNotebookNote(ctx.db, scope.notebookId, {
+          tenantId: scope.tenantId,
+          userId: scope.userId,
+          title: String(args.title ?? ""),
+          bodyMarkdown: args.bodyMarkdown
+            ? String(args.bodyMarkdown)
+            : undefined,
+        });
+      } catch (err) {
+        if (err instanceof NotebookError) throw new Error(err.message);
+        throw err;
+      }
     }
 
     case "create_wiki_page": {

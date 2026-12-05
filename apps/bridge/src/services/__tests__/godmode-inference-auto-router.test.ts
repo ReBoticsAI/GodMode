@@ -17,7 +17,7 @@ const ROSTER: RosterEntry[] = [
   {
     id: "cheap-trivial",
     provider: "groq",
-    model: "llama-3.1-8b-instant",
+    model: "openai/gpt-oss-20b",
     band: "trivial",
     costPer1kIn: 0,
     costPer1kOut: 0,
@@ -82,6 +82,11 @@ vi.mock("../godmode-inference-supply.js", () => ({
   supplyBaseUrlForProvider: (p: string) => `https://example.test/${p}`,
   supplySecretIdForProvider: (p: string) => `${p}-api-key`,
   GODMODE_INFERENCE_PROVIDERS: ["groq", "zai", "google_ai"],
+  GODMODE_AUTO_MODEL_ID: "godmode/auto",
+  isGodModeAutoModelId: (modelId: string | null | undefined) => {
+    const m = String(modelId ?? "").trim().toLowerCase();
+    return m === "godmode/auto" || m === "auto" || m === "godmode-auto";
+  },
 }));
 
 vi.mock("../inference-router/quota-ledger.js", async (importOriginal) => {
@@ -125,6 +130,43 @@ describe("scoreComplexity + planLlmKnobs", () => {
     expect(knobs.toolPolicy).toBe("none");
   });
 
+  it("short chat question keeps toolPolicy none on chat band", () => {
+    const text = "What profile are you using now?";
+    const score = scoreComplexity(text);
+    const knobs = planLlmKnobs({
+      userText: text,
+      preference: "auto",
+      score,
+      band: "chat",
+    });
+    expect(knobs.toolPolicy).toBe("none");
+  });
+
+  it("browse request uses toolPolicy light and a small maxTokens budget", () => {
+    const text = "browse https://example.com and summarize";
+    const score = scoreComplexity(text);
+    const knobs = planLlmKnobs({
+      userText: text,
+      preference: "auto",
+      score,
+      band: "chat",
+    });
+    expect(knobs.toolPolicy).toBe("light");
+    expect(knobs.maxTokens).toBe(384);
+  });
+
+  it("shell request still forces toolPolicy full", () => {
+    const text = "use the shell to list files in this repo";
+    const score = scoreComplexity(text);
+    const knobs = planLlmKnobs({
+      userText: text,
+      preference: "auto",
+      score,
+      band: "tools",
+    });
+    expect(knobs.toolPolicy).toBe("full");
+  });
+
   it("think hard enables thinking and larger budget", () => {
     const text = "think hard about this architecture and refactor plan";
     const score = scoreComplexity(text);
@@ -149,16 +191,26 @@ describe("classifyHeuristic", () => {
     expect(r.source).toBe("heuristic");
   });
 
-  it("maps agent mode to tools", () => {
+  it("does not force tools from chatMode agent alone", () => {
     const r = classifyHeuristic({
-      userMessage: "create a wiki page",
+      userMessage: "What profile are you using now?",
+      chatMode: "agent",
+      hasTools: false,
+    });
+    expect(r.band).not.toBe("tools");
+    expect(r.band).not.toBe("hard");
+  });
+
+  it("maps explicit tool intent to tools", () => {
+    const r = classifyHeuristic({
+      userMessage: "browse the docs and create a wiki page",
       chatMode: "agent",
       hasTools: true,
     });
     expect(r.band).toBe("tools");
   });
 
-  it("maps long agent work to hard", () => {
+  it("maps long work with tools intent to hard", () => {
     const r = classifyHeuristic({
       userMessage: "x".repeat(5000),
       chatMode: "agent",

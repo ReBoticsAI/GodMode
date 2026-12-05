@@ -13,7 +13,7 @@ npm run dev
 - Web: http://localhost:5173
 - Bridge: http://localhost:3847
 
-Fresh clone = **Control Center only** (Intelligence, wiki, tasks, structure). Copy `apps/bridge/.env.example` → `.env` before `npm run dev`. Root `.npmrc` sets `ignore-scripts=true` for Cloudflare Pages, so Bridge natives (`better-sqlite3`, `duckdb`, `node-pty`) need `npm run rebuild:natives` (or `NPM_CONFIG_IGNORE_SCRIPTS=false npm ci`). `npm run dev` / `dev:bridge` also ensure those addons before starting. Rebuild from the repo root only. Domain integrations ship as optional external plugin repos; see [docs/PLUGIN_AUTHORING.md](docs/PLUGIN_AUTHORING.md).
+Fresh clone = **Command Center only** (Intelligence, wiki, tasks, structure). Copy `apps/bridge/.env.example` → `.env` before `npm run dev`. Root `.npmrc` sets `ignore-scripts=true` for Cloudflare Pages, so Bridge natives (`better-sqlite3`, `duckdb`, `node-pty`) need `npm run rebuild:natives` (or `NPM_CONFIG_IGNORE_SCRIPTS=false npm ci`). `npm run dev` / `dev:bridge` also ensure those addons before starting. Rebuild from the repo root only. Domain integrations ship as optional external plugin repos; see [docs/PLUGIN_AUTHORING.md](docs/PLUGIN_AUTHORING.md).
 
 ## Development mode
 
@@ -46,8 +46,13 @@ offsite object storage for backups.
 ## Pull requests
 
 - Keep changes focused; match existing code style.
-- Graph / Information floating chrome: follow
-  [docs/GRAPH_CHROME.md](docs/GRAPH_CHROME.md) (ownership, z-stack, tabs, Empty/Spinner).
+- Chat shell: follow [docs/CHAT_FIRST_SHELL.md](docs/CHAT_FIRST_SHELL.md)
+  (Directory ownership, drawer, tabs, Empty/Spinner). The old Graph chrome guide
+  is historical reference only.
+- Public naming: follow [docs/NAMING.md](docs/NAMING.md). Sell copy uses
+  **Command Center** + the full manifesto; architecture pages may show internal aliases.
+- Ship Core through the [GodMode Roadmap](https://github.com/users/ReBoticsAI/projects/1)
+  Ready → Done loop (one working epic at a time).
 - Open pull requests against `main`. Docs-only clarifications (README, CONTRIBUTING, and similar markdown) are welcome without running the full kernel gate; still say in the PR that CI impact is none.
 - Run `npm run test:gate` before submitting kernel or route changes.
   `npm run audit:kernel:strict` and `npm run test:objecttypes` are available as
@@ -64,7 +69,7 @@ offsite object storage for backups.
 - Document protocol exceptions rather than disguising transport or control-plane
   operations as Record CRUD. See
   [docs/OBJECTTYPE_KERNEL.md](docs/OBJECTTYPE_KERNEL.md).
-- The current strict baseline is 74 ObjectTypes, 75 static tools, 346 generated
+- The current strict baseline is 75 ObjectTypes, 75 static tools, 346 generated
   candidates, 5 protocol exceptions, and zero legacy routes/callers, unmatched
   callers, direct writes, or tool collisions. Do not reintroduce migration debt.
 - Protocol exceptions are wire-level only: authentication cookies, read-only
@@ -89,7 +94,7 @@ Core vs plugin doctrine: [docs/CORE_VS_PLUGINS.md](docs/CORE_VS_PLUGINS.md).
 
 **Contribution shape (how we think about new work):**
 
-- Prefer **first-party Control Center depth** over bolting on SaaS APM or similar (see Platform principles above).
+- Prefer **first-party Command Center depth** over bolting on SaaS APM or similar (see Platform principles above).
 - **Owned email and domains** are Core. External calendar/mail/knowledge **sync** connectors (Gmail, Outlook, Notion, and similar) belong in **plugins**.
 - Domain-specific trading, exchange OAuth for funded agents, and vendor hardware packs belong in **plugins**, not hard core dependencies.
 - **Desktop download** (Electron + local Bridge) and **Hub PWA** (homescreen client of the hosted hub) are complementary install paths; do not collapse them into one product. Desktop installers already ship; PWA and other themes are tracked on the Roadmap.

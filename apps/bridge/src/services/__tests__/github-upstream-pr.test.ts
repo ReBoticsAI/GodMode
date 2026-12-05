@@ -12,6 +12,7 @@ describe("community Core fix PR wiring", () => {
   it("registers ask_user_choice and github_fork_repo", () => {
     const names = AI_TOOL_REGISTRY.map((t) => t.name);
     expect(names).toContain("ask_user_choice");
+    expect(names).toContain("ask_user_secure");
     expect(names).toContain("github_fork_repo");
     const pr = AI_TOOL_REGISTRY.find((t) => t.name === "github_pr_create");
     expect(pr?.parameters?.properties).toHaveProperty("upstreamOwner");

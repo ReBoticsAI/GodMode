@@ -8,28 +8,6 @@ function isTinyDataUrl(dataUrl: string | null | undefined): boolean {
   return dataUrl.length - comma < 1_500;
 }
 
-/**
- * Ask The Graph to render one frame and return gl.domElement.toDataURL.
- * Resolves null if the Graph is not mounted.
- */
-function snapshotGraphWebgl(): Promise<string | null> {
-  return new Promise((resolve) => {
-    let settled = false;
-    const finish = (url: string | null) => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(timer);
-      resolve(url);
-    };
-    const timer = window.setTimeout(() => finish(null), 400);
-    window.dispatchEvent(
-      new CustomEvent("godmode:graph-screenshot", {
-        detail: { resolve: finish },
-      })
-    );
-  });
-}
-
 type StyleSnapshot = { el: HTMLElement; cssText: string };
 
 /**
@@ -123,25 +101,11 @@ export async function capturePageScreenshot(): Promise<string | null> {
   const target =
     (document.querySelector(
       "[data-godmode-capture-root]"
-    ) as HTMLElement | null) ??
-    (document.querySelector(
-      "[data-godmode-graph-root]"
-    ) as HTMLElement | null) ??
-    document.body;
+    ) as HTMLElement | null) ?? document.body;
   if (!target) return null;
-
-  const graphShot = await snapshotGraphWebgl();
-  const graphRoot = document.querySelector("[data-godmode-graph-root]");
 
   const liveCanvases = Array.from(target.querySelectorAll("canvas"));
   const canvasSnaps = liveCanvases.map((canvas) => {
-    if (
-      graphShot &&
-      !isTinyDataUrl(graphShot) &&
-      graphRoot?.contains(canvas)
-    ) {
-      return graphShot;
-    }
     try {
       return canvas.toDataURL("image/png");
     } catch {
@@ -165,12 +129,10 @@ export async function capturePageScreenshot(): Promise<string | null> {
     });
     if (png && !isTinyDataUrl(png)) return png;
   } catch {
-    /* fall through to graph-only */
+    return null;
   } finally {
     restoreCanvasSwaps(canvasSwaps);
     restoreStyleSnaps(styleSnaps);
   }
-
-  if (graphShot && !isTinyDataUrl(graphShot)) return graphShot;
   return null;
 }

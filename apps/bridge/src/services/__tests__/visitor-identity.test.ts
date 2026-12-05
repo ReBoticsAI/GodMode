@@ -41,7 +41,7 @@ import { getCloudDb } from "../../core-db.js";
 import { verifyPassword } from "../auth/password.js";
 import { requireAuth, resolveTenant } from "../auth/middleware.js";
 import { ensurePlatformBootstrap, SYSTEM_USER_ID } from "../tenant-bootstrap.js";
-import { evictTenantDb } from "../../tenant-registry.js";
+import { evictTenantDb, getTenantDb } from "../../tenant-registry.js";
 import {
   convertTemporaryVisitor,
   createTemporaryVisitor,
@@ -176,5 +176,38 @@ describe("visitor identity", () => {
     expect(untouched.is_temporary).toBe(1);
     expect(untouched.email).not.toBe("visitor-convert@example.test");
     expect(untouched.id).toBe(other.user.id);
+  });
+
+  it("purges transient chat history before signup conversion", () => {
+    const core = getCloudDb();
+    const visitor = createTemporaryVisitor(core);
+    const db = getTenantDb(visitor.tenantId);
+    db.prepare(
+      "INSERT INTO ai_chats (id, title) VALUES ('visitor-chat', 'Visitor chat')"
+    ).run();
+    db.prepare(
+      `INSERT INTO ai_messages (id, chat_id, role, content_json)
+       VALUES ('visitor-msg', 'visitor-chat', 'user', ?)`
+    ).run(JSON.stringify({ text: "do not import me" }));
+    db.prepare(
+      "INSERT INTO ai_memories (id, text) VALUES ('visitor-memory', 'do not import me')"
+    ).run();
+    db.prepare(
+      `INSERT INTO ai_artifacts (id, agent_id, name, path)
+       VALUES ('visitor-artifact', 'intelligence', 'draft', '/tmp/draft')`
+    ).run();
+
+    convertTemporaryVisitor(core, visitor.user.id, {
+      email: "purge-check@example.test",
+      password: "secret12",
+      displayName: "Purge Check",
+    });
+
+    for (const table of ["ai_messages", "ai_chats", "ai_artifacts", "ai_memories"]) {
+      const row = db.prepare(`SELECT COUNT(*) AS count FROM ${table}`).get() as {
+        count: number;
+      };
+      expect(row.count).toBe(0);
+    }
   });
 });

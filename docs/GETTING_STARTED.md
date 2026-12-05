@@ -59,7 +59,7 @@ After signup (and email verify on Cloud), the **FirstRunWizard** guides three st
 2. **LLM**: self-host: local GGUF, Ollama, or Vault; Cloud: Vault BYOK (Cursor / cloud keys), no hosted seat chat GGUF. Shared Cloud host process is embeddings RAG only (Admin), not tenant LLM start/stop or training.
 3. **Ready**: open Chat and start with Intelligence
 
-Complete the wizard, then open **Chat** from the sidebar. Details: [ONBOARDING.md](./ONBOARDING.md).
+Complete the wizard, then talk to **Intelligence** in the chat-first shell (Directory on the left, drawer on the right). Details: [ONBOARDING.md](./ONBOARDING.md) and [CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md).
 
 ## First Intelligence chat
 
@@ -72,9 +72,7 @@ Complete the wizard, then open **Chat** from the sidebar. Details: [ONBOARDING.m
 
 Try chat modes from the composer:
 
-- **Agent** — full tool access (default)
-- **Plan** — structured planning without auto-execution
-- **Ask** — read-only Q&A
+Auto routing picks tool use from the request. The old Agent / Plan / Ask selector is retired.
 
 Slash commands (type `/` in the composer) include `/help`, `/clear`, and workspace shortcuts — see **Settings → Commands**.
 
@@ -82,7 +80,7 @@ Slash commands (type `/` in the composer) include `/help`, `/clear`, and workspa
 
 | Goal | Where |
 |------|--------|
-| Edit navigation tree | **Structure** (`/structure`) |
+| Edit navigation tree | Expand the left Directory tree and rename or add rows there |
 | Install a plugin pack | Self-host: **Marketplace → Local**. Cloud: **Marketplace → Official** or **Community** |
 | Leave Cloud / run local | **Settings → Download my database**, then place under `PLATFORM_DATA_DIR/tenants/` ([multi-tenant model](./multi-tenant-model.md#tenant-export-cloud-to-local)) |
 | Private plugin | [MARKETPLACE.md](./MARKETPLACE.md#private-plugins) |

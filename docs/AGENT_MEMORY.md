@@ -4,7 +4,7 @@ GodMode Intelligence memory maps to the classic four-layer model without externa
 
 | Layer | GodMode store | How it moves |
 |-------|---------------|--------------|
-| **Working** | Chat history (`ai_messages`) + char compaction | Compaction may drop early turns; when it does, episodic distill is enqueued |
+| **Working** | Chat history (`ai_messages`) + OpenCode-style compaction | Prune old tool outputs; near the usable context limit, LLM-summarize older turns and keep ~15k recent tokens (`session-compaction.ts`). Boundary stored on `ai_chats.compaction_json`. Episodic distill still enqueued when turns leave the live window |
 | **Semantic** | `ai_memories` (global / chat) + hybrid RAG | Every write calls `indexMemory` (FTS + optional embed); chat injects a memory section |
 | **Episodic** | Distilled episode memories (`category=episode`, `source=distill`) | Debounced job after `chat_completed` (~45s); default pending approval |
 | **Procedural** | Skills + rules + capability RAG | `create_skill` gated for playbook structure + near-duplicate rejection |
@@ -79,7 +79,7 @@ Gemma 4 harness: treat memory/wiki as already retrieved; defer `remember` on gre
 
 | Job | Trigger | Output |
 |-----|---------|--------|
-| Episodic distill | `chat_completed` debounce / compaction drops / `POST /ai/memory/distill` | Pending/active episode memories |
+| Episodic distill | `chat_completed` debounce / summary or char-drop compaction / `POST /ai/memory/distill` | Pending/active episode memories |
 | Wiki synthesize | Nightly cron / `POST /ai/memory/wiki-synthesize` | `wiki_page_proposals` for human approve |
 | Reflection | Existing idle/cron | Rules/skills/memories (skills must be playbooks) |
 
@@ -87,4 +87,6 @@ Approve episodes in **Intelligence → Memory**. Approve wiki proposals under **
 
 ## Out of scope (this architecture)
 
-OpenWiki CLI, Gmail/Notion connectors, Computer Use.
+OpenWiki CLI, Gmail/Notion connectors.
+
+Computer Use (agent Linux desktop + noVNC in Canvas) ships on Local with Docker; see bootstrap skill `computer-use`.

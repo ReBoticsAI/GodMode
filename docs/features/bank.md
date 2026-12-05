@@ -2,19 +2,21 @@
 slug: bank
 title: "Bank"
 section: "Productivity"
-location: "/bank"
+location: "Directory → Bank (ledger)"
 summary: "Ledger across connected wallets and accounts. Connect holdings under Vault."
 ---
 # Bank
 
-![bank in GodMode](/features/bank.png)
+![Bank screen in GodMode](/features/bank.png)
 
-Bank shows the **ledger** across connected wallets and accounts. Deeper bookkeeping-style accounting is on the roadmap. Also available as Chat → Bank (ledger).
+Architecture: `docs/architecture/index.md`. Naming: `docs/NAMING.md`.
 
-Connect and manage wallets and accounts under **Vault → Wallets & Accounts** (personal Platform Vault, or an agent's Vault tab for that agent). Live crypto (Moralis) and PayPal business balance credentials live on the same Platform Vault tab.
+Bank shows the **ledger** across connected wallets and accounts. Deeper bookkeeping-style accounting is on the roadmap. Open it from Directory (not a standalone chrome route).
+
+Connect and manage wallets and accounts under **Vault → Wallets & Accounts**. An agent's scoped secrets open from that agent's context. Live crypto (Moralis) and PayPal business balance credentials live on the same Vault tab.
 
 Legacy `/bank?tab=wallets` and `/bank?tab=accounts` redirect to `/vault?tab=wallets`.
 
-## Route
+## Where to open
 
-`/bank`
+**Directory → Bank** on your personal plane. Legacy `/bank` and tab deep links redirect via Vault where noted above.

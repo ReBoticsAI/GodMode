@@ -2,36 +2,39 @@
 slug: settings
 title: "Settings"
 section: "Social and extension"
-location: "/settings"
-summary: "Account, appearance, storage, and session settings. Platform Vault is a separate sidebar page."
+location: "Directory → Settings"
+summary: "Account, appearance, storage, and session settings. Vault is a separate Directory row."
 ---
 # Settings
 
-![settings in GodMode](/features/settings.png)
+![Settings screen in GodMode](/features/settings.png)
 
+Architecture: `docs/architecture/chat-first-shell.md`, `docs/architecture/auth-tenancy.md`. Naming: `docs/NAMING.md`.
 
-Settings covers account, appearance, storage, and session preferences. Platform credentials live on **Platform Vault** (sidebar, between Admin and Settings).
+Settings covers account, appearance, storage, and session preferences. Cloud, subscriptions, connections, wallets, marketplace, and secrets live on **Vault** (Directory row under your personal plane).
 
 ## Tabs
 
-- **General**: account, MFA, appearance, session, and a link to Platform Vault
+- **General**: account, MFA, appearance, session, and a link to Vault
 - **Storage**: database / data-store usage, workspace data export (SaaS owners)
 
-## Platform Vault
+## Vault
 
-Shared platform credentials for the workspace live on their own page (`/settings/vault`):
+All user-facing credentials live on one page (`/vault`):
 
 - **GodMode Cloud** (SaaS seat billing / Stripe Customer Portal)
 - **Inference → Subscriptions** (for example Cursor)
 - **Inference → API Keys** (OpenAI, Anthropic, OpenRouter, Groq, Together)
 - **Inference → Search** (Exa)
-- **All Secrets** (free-form Platform secrets)
+- **Integrations** (GitHub App)
+- **Wallets & Accounts** and **Marketplace**
+- **All Secrets** (account scope plus user scope)
 
-Agents resolve LLM and Exa keys as **Agent secrets → Platform Vault**. Personal connects (GitHub, wallets and accounts, marketplace) stay on [[vault]]. Inference Connect cards are Platform-only.
+Agents resolve LLM and Exa keys as **agent scope → account scope**. Internal `platform`, `user`, and `agent` scopes are unchanged; see [[vault]].
 
-Deep links: `/settings/vault?vault=cloud|inference|secrets` (Inference: `&sub=subscriptions|api-keys|search`).
+Deep links: `/vault?tab=cloud|inference|integrations|wallets|marketplace|secrets` (Inference: `&sub=subscriptions|api-keys|search`).
 
-Legacy `/settings/platform?tab=vault&…` redirects to Platform Vault.
+Legacy `/settings/vault?vault=…` and `/settings/platform?tab=vault&…` redirect into Vault.
 
 ## Storage tab
 
@@ -42,8 +45,8 @@ Deep link: `/settings/platform?tab=storage`.
 
 Legacy `/vault?tab=storage` redirects here.
 
-## Route
+## Where to open
 
-`/settings` (platform settings: `/settings/platform`)
+**Directory → Settings** in the drawer. Legacy `/settings` and `/settings/platform` redirect into the shell.
 
 Admin surfaces (including Updates) live under admin settings for privileged users ([[admin-updates]]).

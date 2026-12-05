@@ -18,6 +18,13 @@ import {
   type SaasSubscription,
 } from "./saas-subscriptions.js";
 import { cloudCommerceBase } from "./marketplace-cloud-checkout-client.js";
+import type { AiAgent } from "./agents/types.js";
+import {
+  GODMODE_AUTO_MODEL_ID,
+  GODMODE_AUTO_SECRET_ID,
+  GODMODE_AUTO_TRANSPORT,
+} from "./godmode-inference-supply.js";
+import { FREE_PROVIDER_REGISTRY } from "./free-inference-providers/registry.js";
 
 /** Shared GodMode Cloud lobby channels (SaaS Users hub SoR). */
 export const CLOUD_LOBBY_SLUGS = [
@@ -25,7 +32,6 @@ export const CLOUD_LOBBY_SLUGS = [
   "dev",
   "roadmap",
   "support",
-  "thegame",
 ] as const;
 
 /** @deprecated Prefer CLOUD_LOBBY_SLUGS. */
@@ -38,6 +44,62 @@ export type PublicChannelSlug = CloudLobbySlug;
 export const INSTALL_LOCAL_SLUG = "local" as const;
 
 export const PUBLIC_CHANNEL_SYSTEM_USER = "system-local";
+
+/** Visitor chat contract: Intelligence agent, GodMode Auto model. */
+export const VISITOR_CHAT_AGENT_ID = "intelligence";
+export const VISITOR_CHAT_MODEL_ID = GODMODE_AUTO_MODEL_ID;
+
+/**
+ * Visitor turns may run onboarding guidance and host-restricted browser steps.
+ * Onboarding task cards are the only durable write. Filesystem, terminal, git,
+ * records, memory, and artifact writes stay excluded.
+ */
+export const VISITOR_CHAT_TOOL_ALLOW = new Set([
+  "ask_guide_choice",
+  "ask_user_choice",
+  "ask_user_secure",
+  "browser_click",
+  "browser_navigate",
+  "browser_screenshot",
+  "browser_select",
+  "browser_session_close",
+  "browser_session_create",
+  "browser_session_list",
+  "browser_session_pause",
+  "browser_session_resume",
+  "browser_session_takeover",
+  "browser_snapshot",
+  "browser_type",
+  "focus_graph_node",
+  "open_guide_surface",
+  "open_public_resource",
+  "play_graph_tour",
+  "read_wiki_page",
+  "todo_write",
+  "use_skill",
+]);
+
+export function isVisitorChatToolAllowed(toolName: string): boolean {
+  return VISITOR_CHAT_TOOL_ALLOW.has(toolName);
+}
+
+/** Browser signup is limited to hosts published in the free-provider registry. */
+export const VISITOR_SIGNUP_HOSTS: readonly string[] = Array.from(
+  new Set(
+    FREE_PROVIDER_REGISTRY.flatMap((provider) => {
+      if (!provider.signupUrl) return [];
+      try {
+        return [new URL(provider.signupUrl).hostname];
+      } catch {
+        return [];
+      }
+    })
+  )
+);
+
+export function visitorBrowserAllowHosts(): string[] {
+  return [...VISITOR_SIGNUP_HOSTS];
+}
 
 const SCHEMA_META_KEY = "dm_public_channels_v3";
 const ROLES_META_KEY = "dm_public_channel_roles_v1";
@@ -102,6 +164,8 @@ export type PublicChatEntitlement = {
   seller: boolean;
   /** Paid Inference pack/subscription (not free trial) */
   paidInference: boolean;
+  /** Temporary visitors may chat only with the Intelligence agent. */
+  intelligenceOnly: boolean;
   /**
    * This-install `#local` allows any signed-in non-temporary account,
    * even without a Cloud seat.
@@ -429,8 +493,7 @@ export function listCloudLobbyChannels(db: CoreDatabase): PublicChannelView[] {
          WHEN 'dev' THEN 1
          WHEN 'roadmap' THEN 2
          WHEN 'support' THEN 3
-         WHEN 'thegame' THEN 4
-         ELSE 50
+          ELSE 50
        END`
     )
     .all(...CLOUD_LOBBY_SLUGS) as Array<
@@ -481,6 +544,17 @@ function hasCloudWorkspaceSeat(userId: string): boolean {
   }
 }
 
+function isTemporaryVisitorUser(userId: string): boolean {
+  try {
+    const row = getCloudDb()
+      .prepare(`SELECT is_temporary FROM users WHERE id = ?`)
+      .get(userId) as { is_temporary?: number } | undefined;
+    return Number(row?.is_temporary) === 1;
+  } catch {
+    return false;
+  }
+}
+
 function isNonTemporaryUser(userId: string): boolean {
   try {
     const row = getCloudDb()
@@ -510,10 +584,58 @@ export function getPublicChatEntitlement(userId: string): PublicChatEntitlement 
     cloudSeat,
     seller,
     paidInference,
+    intelligenceOnly: isTemporaryVisitorUser(userId),
     installLocalOk,
     reason: ok
       ? "ok"
       : "Public chat needs a GodMode Cloud seat, Seller account, or paid GodMode Inference pack.",
+  };
+}
+
+/** Visitors cannot select channel agents or coding agents. */
+export function visitorChatAgentAllowed(
+  agentId: string | null | undefined,
+  entitlement: Pick<PublicChatEntitlement, "intelligenceOnly">
+): boolean {
+  if (!entitlement.intelligenceOnly) return true;
+  const requested = typeof agentId === "string" ? agentId.trim() : "";
+  return !requested || requested === VISITOR_CHAT_AGENT_ID;
+}
+
+/** Keep normal agent selection byte-for-byte; visitors always get Intelligence. */
+export function resolveChatAgentIdForEntitlement(
+  agentId: string | null | undefined,
+  entitlement: Pick<PublicChatEntitlement, "intelligenceOnly">
+): string {
+  return entitlement.intelligenceOnly
+    ? VISITOR_CHAT_AGENT_ID
+    : (agentId ?? VISITOR_CHAT_AGENT_ID);
+}
+
+/** Turn-local agent pin: ignore workspace picker and client model overrides. */
+export function pinAgentToVisitorModel(agent: AiAgent): AiAgent {
+  const config = { ...(agent.config ?? {}) } as AiAgent["config"];
+  delete config.userVaultSupply;
+  delete config.godmodeAutoBand;
+  delete config.godmodeAutoRosterId;
+  delete config.cursorModel;
+  delete config.modelId;
+  return {
+    ...agent,
+    backend: "provider",
+    config: {
+      ...config,
+      provider: "openai_compatible",
+      model: VISITOR_CHAT_MODEL_ID,
+      transport: GODMODE_AUTO_TRANSPORT,
+      apiKeyRef: GODMODE_AUTO_SECRET_ID,
+      baseUrl: undefined,
+      openrouter: undefined,
+      groq: undefined,
+      godmodeAuto: true,
+      userAuto: false,
+      visitorReadOnly: true,
+    },
   };
 }
 

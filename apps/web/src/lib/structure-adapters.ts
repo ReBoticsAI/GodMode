@@ -49,6 +49,37 @@ export function isLeafDivision(division: DivisionNode): boolean {
   return only.segment === "" || only.id === "index";
 }
 
+/**
+ * Flatten division descendants into page routes. Nested StructureNode children
+ * (plugin groups under a plugin root) become multi-segment paths so
+ * `/you/trading/plugin/child` resolves under the trading division.
+ */
+function pagesFromDescendants(
+  node: StructureNode,
+  divisionRoot: StructureNode,
+  segmentPrefix: string[],
+  sortBase: number
+): PageNode[] {
+  const out: PageNode[] = [];
+  node.children.forEach((child, idx) => {
+    const segs = [...segmentPrefix, child.segment].filter(Boolean);
+    out.push({
+      id: pageIdFromNode(child, divisionRoot),
+      label: child.label,
+      icon: child.icon,
+      segment: segs.join("/"),
+      kind: child.kind,
+      objectType: child.objectType,
+      builtIn: child.builtIn,
+      sortOrder: child.sortOrder ?? sortBase + idx + 1,
+    });
+    out.push(
+      ...pagesFromDescendants(child, divisionRoot, segs, sortBase + (idx + 1) * 100)
+    );
+  });
+  return out;
+}
+
 function divisionFromNode(node: StructureNode, dept: StructureNode): DivisionNode {
   const indexPage: PageNode = {
     id: "index",
@@ -60,16 +91,7 @@ function divisionFromNode(node: StructureNode, dept: StructureNode): DivisionNod
     builtIn: node.builtIn,
     sortOrder: 0,
   };
-  const subPages: PageNode[] = node.children.map((child, idx) => ({
-    id: pageIdFromNode(child, node),
-    label: child.label,
-    icon: child.icon,
-    segment: child.segment,
-    kind: child.kind,
-    objectType: child.objectType,
-    builtIn: child.builtIn,
-    sortOrder: child.sortOrder ?? idx + 1,
-  }));
+  const subPages = pagesFromDescendants(node, node, [], 0);
 
   return {
     id: node.segment,

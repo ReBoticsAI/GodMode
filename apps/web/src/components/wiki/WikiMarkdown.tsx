@@ -7,13 +7,28 @@ import { WIKI_PATH } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { safeMarkdownHref } from "@/lib/safe-markdown-href";
 
+function wikiSlugFromPath(path: string): string | null {
+  const base = WIKI_PATH.endsWith("/") ? WIKI_PATH.slice(0, -1) : WIKI_PATH;
+  if (path === base || path === "/wiki") return null;
+  let slug: string | null = null;
+  if (path.startsWith(`${base}/`)) {
+    slug = decodeURIComponent(path.slice(base.length + 1).split(/[?#]/)[0] || "");
+  } else if (path.startsWith("/wiki/")) {
+    slug = decodeURIComponent(path.slice("/wiki/".length).split(/[?#]/)[0] || "");
+  }
+  return slug?.trim() ? slug : null;
+}
+
 /** Markdown for wiki pages — wikilinks, internal /wiki/… links stay in-app. */
 export function WikiMarkdown({
   content,
   pages = [],
+  onWikiSlug,
 }: {
   content: string;
   pages?: WikiLinkPage[];
+  /** When set, internal wiki links stay in-panel instead of routing. */
+  onWikiSlug?: (slug: string) => void;
 }) {
   const rendered = useMemo(
     () => preprocessWikiLinks(content, pages),
@@ -47,6 +62,18 @@ export function WikiMarkdown({
                 >
                   {children}
                 </span>
+              );
+            }
+            const wikiSlug = wikiSlugFromPath(path);
+            if (wikiSlug && onWikiSlug) {
+              return (
+                <button
+                  type="button"
+                  className="text-primary underline underline-offset-2"
+                  onClick={() => onWikiSlug(wikiSlug)}
+                >
+                  {children}
+                </button>
               );
             }
             if (path.startsWith(WIKI_PATH) || path.startsWith("/wiki/")) {

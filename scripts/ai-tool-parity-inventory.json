@@ -2,6 +2,22 @@
   "version": 1,
   "policy": "Every static AI_TOOL_REGISTRY tool with write:true must appear here before merge. Classes: kernel_generated | protocol_exception | infra_coding | infra_llm | infra_search | legacy_gap. See docs/AI_TOOL_KERNEL_PARITY.md and docs/OBJECTTYPE_KERNEL.md UI and agent parity.",
   "tools": {
+    "report_capability_gap": {
+      "class": "protocol_exception",
+      "rationale": "Writes an RSI capability-gap audit row and optionally files a GitHub issue; not an ObjectType domain mutation."
+    },
+    "build_capability": {
+      "class": "protocol_exception",
+      "rationale": "Starts the bounded Harness2 propose/probe/compose loop and delegates adoption to the kernel RsiAutonomy run_harness_loop and harness edit services."
+    },
+    "start_training": {
+      "class": "infra_llm",
+      "rationale": "Spawns a Local trainer process through AiTrainingManager; process control, not ObjectType Record CRUD."
+    },
+    "cancel_training": {
+      "class": "infra_llm",
+      "rationale": "Signals the active Local trainer process through AiTrainingManager; process control, not ObjectType Record CRUD."
+    },
     "apply_patch": {
       "class": "infra_coding",
       "rationale": "Coding-stage multi-hunk file edit; not an ObjectType domain mutation."
@@ -34,6 +50,10 @@
       "class": "protocol_exception",
       "rationale": "Browser stage type/fill on Local Playwright session; session protocol, not an ObjectType mutation."
     },
+    "bench_run_suite": {
+      "class": "infra_llm",
+      "rationale": "Inference Router dogfood/bench suite runner writing platform_meta priors; not an ObjectType domain mutation."
+    },
     "coding_workspace_clear": {
       "class": "infra_coding",
       "rationale": "Coding workspace retarget clear; Layer 2 infra."
@@ -53,6 +73,30 @@
     "coding_worktree_promote": {
       "class": "infra_coding",
       "rationale": "Tenant coding worktree promote; Layer 2 infra."
+    },
+    "computer_click": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use desktop click; session protocol, not an ObjectType mutation."
+    },
+    "computer_key": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use key press; session protocol, not an ObjectType mutation."
+    },
+    "computer_scroll": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use scroll; session protocol, not an ObjectType mutation."
+    },
+    "computer_session_close": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use desktop container close; session lifecycle protocol."
+    },
+    "computer_session_create": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use desktop sandbox create (Docker/noVNC); session lifecycle protocol."
+    },
+    "computer_type": {
+      "class": "protocol_exception",
+      "rationale": "Computer Use type into desktop; session protocol, not an ObjectType mutation."
     },
     "create_conversation": {
       "class": "kernel_generated",
@@ -178,6 +222,14 @@
       "class": "infra_coding",
       "rationale": "Layer 4 ephemeral npm/native build; authoring infra."
     },
+    "propose_harness_edit": {
+      "class": "infra_llm",
+      "rationale": "Harness2 component edit / Reflection staging for agent prompt policy; not an ObjectType domain mutation (#863)."
+    },
+    "record_bench_score": {
+      "class": "infra_llm",
+      "rationale": "Single Inference Router bench score write into platform_meta; not an ObjectType domain mutation."
+    },
     "run_terminal": {
       "class": "infra_coding",
       "rationale": "One-shot shell in coding root; coding infra."
@@ -221,6 +273,30 @@
     "write_file": {
       "class": "infra_coding",
       "rationale": "Coding-stage filesystem write; not a domain ObjectType mutation."
+    },
+    "create_notebook": {
+      "class": "protocol_exception",
+      "rationale": "Directory Notebooks binder create on Workspace SQLite; shared notebook-service with the HTTP route pending ObjectType cutover."
+    },
+    "update_notebook": {
+      "class": "protocol_exception",
+      "rationale": "Notebook binder rename on Workspace SQLite; shared notebook-service with the HTTP route pending ObjectType cutover."
+    },
+    "delete_notebook": {
+      "class": "protocol_exception",
+      "rationale": "Notebook binder delete on Workspace SQLite; shared notebook-service with the HTTP route pending ObjectType cutover."
+    },
+    "add_notebook_source": {
+      "class": "protocol_exception",
+      "rationale": "Notebook source grant on Workspace SQLite; grant-scoped ACL enforced by notebook-service."
+    },
+    "remove_notebook_source": {
+      "class": "protocol_exception",
+      "rationale": "Notebook source revoke on Workspace SQLite; grant-scoped ACL enforced by notebook-service."
+    },
+    "write_notebook_note": {
+      "class": "protocol_exception",
+      "rationale": "Directory Notebooks Phase 1 local note create on binder SoR; HTTP routes are protocol-excepted pending ObjectType cutover."
     }
   }
 }

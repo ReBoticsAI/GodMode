@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import type { LeftRailTab } from "@/lib/intelligence-context";
 import type { OpenChatWindow } from "@/lib/chat-windows";
+import type { ProductivityScope } from "@/lib/productivity-scope";
 import { isUserAgentId } from "@/lib/structure-agents";
 
 export type FocusChrome = {
@@ -84,17 +85,14 @@ export function focusChromeForLeftTab(
         Icon: ShieldCheckIcon,
       };
     case "platform-vault":
-      return { label: "Platform Vault", accent: "#fbbf24", Icon: KeyRoundIcon };
     case "personal-vault":
-      return {
-        label: "Personal Vault",
-        accent: "#f87171",
-        Icon: ShieldCheckIcon,
-      };
+      return { label: "Vault", accent: "#fbbf24", Icon: KeyRoundIcon };
     case "admin":
       return { label: "Admin", accent: "#a78bfa", Icon: ShieldIcon };
     case "wiki":
       return { label: "Wiki", accent: "#34d399", Icon: BookOpenIcon };
+    case "notebooks":
+      return { label: "Notebooks", accent: "#34d399", Icon: BookOpenIcon };
     case "support":
       return { label: "Support", accent: "#818cf8", Icon: LifeBuoyIcon };
     case "settings":
@@ -106,7 +104,7 @@ export function focusChromeForLeftTab(
     case "structure":
       return { label: "Structure", accent: "#60a5fa", Icon: LayersIcon };
     case "coding":
-      return { label: "Coding", accent: "#38bdf8", Icon: CodeIcon };
+      return { label: "Write", accent: "#38bdf8", Icon: CodeIcon };
     case "browser":
       return { label: "Browser", accent: "#22d3ee", Icon: GlobeIcon };
     case "releases":
@@ -149,6 +147,7 @@ export function isAgentScopedLeftTab(tab: LeftRailTab): boolean {
 export function fallbackAgentLabel(agentId: string): string {
   if (agentId === "intelligence") return "Intelligence";
   if (agentId === "digital-you") return "Digital You";
+  if (agentId.startsWith("user-")) return "Your persona";
   if (agentId.startsWith("channel-")) {
     return `#${agentId.slice("channel-".length)}`;
   }
@@ -174,6 +173,13 @@ export const USER_KNOWLEDGE_AGENT_ID = "digital-you";
 /** Digital You and per-user personas open You's calendar, tasks, bank, and vault. */
 export function sharesUserTooling(agentId: string | null | undefined): boolean {
   return isPersonaAgent(agentId);
+}
+
+/** Tasks and Calendar scope for an agent drawer. Personas use You's own store. */
+export function productivityScopeForAgent(agentId: string): ProductivityScope {
+  return sharesUserTooling(agentId)
+    ? { kind: "user" }
+    : { kind: "agent", agentId };
 }
 
 export function displayNameForAgent(

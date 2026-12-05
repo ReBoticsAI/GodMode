@@ -44,6 +44,8 @@ Sign-in OAuth (Google / GitHub App) is documented below. **LLM subscription OAut
 | `CODING_BUILD_MODE` | `off` | Layer 4 (#164): `off` or `ephemeral` (delegate allowlisted npm builds to host supervisor) |
 | `CODING_BUILD_SUPERVISOR_URL` | empty | Localhost HTTP base for build supervisor (`127.0.0.1`, `localhost`, or `host.docker.internal`) |
 | `CODING_BUILD_SUPERVISOR_TOKEN` | empty | Bearer token shared only with the build supervisor |
+| `USER_BOX_MODE` | `off` | Per-user runtime box registry (#781): `off` or `registry` (in-process prototype; not Cloud fleet default) |
+| `JOB_THROWAWAY_MODE` | `off` | Disposable job throwaways (#780): `off`, `stub` (lifecycle only), or `supervisor` (`POST /v1/job` on the host build supervisor) |
 | `CODING_BUILD_NET` | `none` | Layer 4 build-container network (#167 / #170): `none` or `allowlist` (`shared` unsupported). `allowlist` uses a Docker `--internal` network plus host CONNECT proxy |
 | `CODING_BUILD_EGRESS_HOSTS` | empty | Optional comma-separated CONNECT hosts for `allowlist` (falls back to `CODING_TERMINAL_EGRESS_HOSTS`, then npm/GitHub defaults) |
 | `CODING_BUILD_EGRESS_NETWORK` | `godmode-build-egress` | Docker network name for `allowlist` builds (created with `--internal` if missing; fails closed if a non-internal network already uses the name) |
@@ -208,7 +210,7 @@ Linked Tasks boards poll GitHub on an interval (last-write-wins with manual Sync
 |----------|---------|-------------|
 | `BRIDGE_PORT` | `3847` | HTTP + WebSocket port |
 | `BRIDGE_HOST` | `127.0.0.1` | Bind address |
-| `PLATFORM_DATA_DIR` | OS app data | SQLite and runtime files (`Cloud.sqlite` Cloud plane, `Users.sqlite` hub, `users/*.sqlite` Platform Vault / User DB, `tenants/*.sqlite` workspaces, backups). Cloud owners can download their workspace file from Settings; place it under `PLATFORM_DATA_DIR/tenants/` for local restore (see [multi-tenant-model.md](./multi-tenant-model.md#tenant-export-cloud-to-local)). |
+| `PLATFORM_DATA_DIR` | OS app data | SQLite and runtime files (`Cloud.sqlite` Cloud plane, `Users.sqlite` hub, `users/*.sqlite` Vault / User DB, `tenants/*.sqlite` workspaces, backups). Cloud owners can download their workspace file from Settings; place it under `PLATFORM_DATA_DIR/tenants/` for local restore (see [multi-tenant-model.md](./multi-tenant-model.md#tenant-export-cloud-to-local)). |
 | `PLATFORM_REPO_ROOT` | auto | Monorepo root override |
 
 ## Plugins and marketplace
@@ -283,7 +285,7 @@ unless a trusted signature-verification policy is configured.
 | `STRIPE_CREDITS_PER_USD` | Marketplace credit conversion rate |
 
 On SaaS installs, authenticated users open Stripe Customer Portal via
-`POST /api/saas/portal` (Platform Vault → GodMode Cloud → Manage subscription). Platform admins list
+`POST /api/saas/portal` (Vault → GodMode Cloud → Manage subscription). Platform admins list
 customers at `GET /api/admin/saas/customers`.
 
 Not used in local OSS installs. Private hubs ignore SaaS paywall env vars.

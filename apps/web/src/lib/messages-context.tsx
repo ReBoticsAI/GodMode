@@ -16,6 +16,7 @@ import {
 } from "@/api";
 import { useTenant } from "@/lib/tenant-context";
 import { readTenantId } from "@/lib/storage-keys";
+import { isVisitorUser } from "@/lib/visitor-capabilities";
 
 interface MessagesContextValue {
   panelOpen: boolean;
@@ -35,6 +36,7 @@ const MessagesContext = createContext<MessagesContextValue | null>(null);
 
 export function MessagesProvider({ children }: { children: ReactNode }) {
   const { user } = useTenant();
+  const isVisitor = isVisitorUser(user);
   const [panelOpen, setPanelOpen] = useState(false);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<DmConversation[]>([]);
@@ -81,12 +83,12 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isVisitor) return;
     void refreshConversations();
-  }, [user, refreshConversations]);
+  }, [user, isVisitor, refreshConversations]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || isVisitor) return;
     let sock: WebSocket | null = null;
 
     const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -153,6 +155,7 @@ export function MessagesProvider({ children }: { children: ReactNode }) {
     };
   }, [
     user,
+    isVisitor,
     messageListeners,
     refreshConversations,
     refreshUnread,

@@ -17,6 +17,8 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { SubscriptionCard } from "@/components/settings/SubscriptionCard";
+import { AccountDeletionCard } from "@/components/settings/AccountDeletionCard";
 import { AiSecretsCard } from "@/pages/ai-settings/AiSecretsCard";
 import { AnthropicConsoleCard } from "@/pages/ai-settings/AnthropicConsoleCard";
 import { CursorSubscriptionCard } from "@/pages/ai-settings/CursorSubscriptionCard";
@@ -89,27 +91,20 @@ export default function Vault({
   const mode: VaultMode =
     modeProp ?? (agentId ? "agent" : "user");
 
-  const tabRaw = searchParams.get("tab");
+  // `vault` is the drawer's inner-tab param. `tab` is the surface id on drawer
+  // URLs, and an inner tab only on standalone `/vault?tab=...` links.
+  const tabRaw = searchParams.get("vault") ?? searchParams.get("tab");
   const inferredTab = normalizeVaultTab(tabRaw);
 
-  // Legacy Platform Vault tabs that moved to Settings.
+  // Workspace storage remains a Settings surface.
   useEffect(() => {
     if (mode !== "user") return;
-    if (inferredTab === "inference") {
-      const sub = normalizeVaultInferenceSub(searchParams.get("sub"), tabRaw);
-      window.location.replace(platformVaultSettingsHref(sub));
-      return;
-    }
-    if (inferredTab === "cloud") {
-      window.location.replace(platformVaultSettingsHref("cloud"));
-      return;
-    }
     if (inferredTab === "storage") {
       window.location.replace(settingsStorageHref());
     }
-  }, [mode, inferredTab, searchParams, tabRaw]);
+  }, [mode, inferredTab]);
 
-  // Agent Vault no longer hosts Inference (platform-only).
+  // Agent Vault stays scoped to agent secrets and wallets.
   useEffect(() => {
     if (mode !== "agent") return;
     if (inferredTab === "inference" || tabRaw === "search") {
@@ -167,29 +162,46 @@ export default function Vault({
     );
   };
 
-  const title =
-    mode === "agent"
-      ? "Agent Vault"
-      : mode === "platform"
-        ? "Platform Vault"
-        : "Personal Vault";
+  const title = mode === "agent" ? "Agent Vault" : "Vault";
   const description =
     mode === "agent"
-      ? "Secrets and wallets private to this agent. LLM subscriptions, API keys, and search credentials live in Platform Vault."
+      ? "Secrets and wallets private to this agent. Cloud, subscriptions, and inference keys stay on your Vault."
       : mode === "platform"
-        ? "Shared platform credentials (GodMode Cloud, subscriptions, API keys, Exa). Agents fall back here when they have no matching secret of their own."
-        : "Personal connect hub for GitHub, wallets and accounts, marketplace, and secrets. GodMode Cloud and inference keys live in Platform Vault. Storage and workspace data live in Settings → Storage.";
+        ? "Cloud, subscriptions, API keys, Exa, and account secrets. Agents fall back here when they have no matching secret of their own."
+        : "Cloud, subscriptions, connections, wallets, marketplace, and secrets in one place. Agent secrets stay isolated in agent context. Storage and workspace data live in Settings → Storage.";
 
   const body = (
     <>
       {mode === "user" && (
         <Tabs value={tab} onValueChange={onTabChange} className="w-full">
           <TabsList variant="line" className="w-full flex-wrap justify-start">
+            <TabsTrigger value="cloud">GodMode Cloud</TabsTrigger>
+            <TabsTrigger value="inference">Inference</TabsTrigger>
             <TabsTrigger value="integrations">Integrations</TabsTrigger>
             <TabsTrigger value="wallets">Wallets & Accounts</TabsTrigger>
             <TabsTrigger value="marketplace">Marketplace</TabsTrigger>
             <TabsTrigger value="secrets">All Secrets</TabsTrigger>
           </TabsList>
+
+          <TabsContent value="cloud" className="mt-4 flex flex-col gap-6">
+            <section className="flex flex-col gap-3">
+              <div>
+                <h2 className="text-sm font-medium">GodMode Cloud</h2>
+                <p className="text-sm text-muted-foreground">
+                  Seat billing and Stripe Customer Portal for this account.
+                  Shown only on SaaS hosts.
+                </p>
+              </div>
+              <SubscriptionCard />
+              <AccountDeletionCard />
+            </section>
+          </TabsContent>
+          <TabsContent value="inference" className="mt-4">
+            <InferenceTab
+              sub={inferenceSub}
+              onSubChange={onInferenceSubChange}
+            />
+          </TabsContent>
 
           <TabsContent value="integrations" className="mt-4 flex flex-col gap-6">
             <section className="flex flex-col gap-3">
@@ -224,10 +236,20 @@ export default function Vault({
           <TabsContent value="secrets" className="mt-4 flex flex-col gap-6">
             <section className="flex flex-col gap-3">
               <div>
-                <h2 className="text-sm font-medium">All secrets</h2>
+                <h2 className="text-sm font-medium">Account secrets</h2>
                 <p className="text-sm text-muted-foreground">
-                  Free-form secrets in your Personal Vault. Prefer named Connect cards
-                  when one exists.
+                  Free-form account secrets shared across your workspaces. Prefer
+                  named Connect cards when one exists.
+                </p>
+              </div>
+              <AiSecretsCard vaultScope={{ ownerKind: "platform" }} />
+            </section>
+            <section className="flex flex-col gap-3">
+              <div>
+                <h2 className="text-sm font-medium">Personal secrets</h2>
+                <p className="text-sm text-muted-foreground">
+                  Free-form secrets kept with your account identity. These never
+                  feed LLM or Exa resolution.
                 </p>
               </div>
               <AiSecretsCard vaultScope={{ ownerKind: "user" }} />
@@ -247,9 +269,9 @@ export default function Vault({
               <div>
                 <h2 className="text-sm font-medium">Agent secrets</h2>
                 <p className="text-sm text-muted-foreground">
-                  Private to this agent. Platform keys are used only when this
+                  Private to this agent. Account keys are used only when this
                   agent has no matching secret. LLM subscriptions, API keys, and
-                  search (Exa) are configured under Platform Vault → Inference.
+                  search (Exa) are configured under Vault → Inference.
                 </p>
               </div>
               <AiSecretsCard
@@ -335,7 +357,7 @@ function WalletsAndAccountsSection({
   );
 }
 
-/** Platform Inference Connect cards (Platform Vault → Inference). */
+/** Account Inference Connect cards (Vault → Inference). */
 export function InferenceTab({
   sub,
   onSubChange,
@@ -374,13 +396,19 @@ export function InferenceTab({
           <InferenceConnectOverview bucket="subscriptions" />
           <CursorSubscriptionCard vaultAgentId={null} />
           <ZaiCodingPlanCard vaultAgentId={null} />
-          <OpencodeGoCard vaultAgentId={null} />
           <DigitalOceanInferenceCard vaultAgentId={null} />
           <SnowflakeCortexCard vaultAgentId={null} />
           <MinimaxTokenPlanCard vaultAgentId={null} />
           <KimiCodeCard vaultAgentId={null} />
           <PoeCard vaultAgentId={null} />
-          <OpencodeZenCard vaultAgentId={null} />
+          <div className="flex flex-col gap-2">
+            <p className="text-xs text-muted-foreground">
+              OpenCode Zen is retired for new Auto surfaces. Prefer OpenCode
+              Console or Go under Free Inference. Existing Zen keys remain
+              readable below for migration.
+            </p>
+            <OpencodeZenCard vaultAgentId={null} />
+          </div>
         </section>
       </TabsContent>
 
@@ -389,22 +417,45 @@ export function InferenceTab({
           <div>
             <h2 className="text-sm font-medium">Advanced API keys</h2>
             <p className="text-sm text-muted-foreground">
-              Unsupported metered BYOK. DeepSeek, Z.AI payg, and Qwen are
-              featured under Supported. Primary chat uses GodMode Inference
-              (welcome allowance, then packs and subscriptions).
+              All API keys GodMode accepts. Free Inference keys feed User
+              Inference · Auto. Platform GodMode Inference · Auto is separate
+              onboarding supply and is never pooled with your Vault keys.
             </p>
           </div>
           <InferenceConnectOverview bucket="api-keys" />
-          <OpenAiPlatformCard vaultAgentId={null} />
-          <AnthropicConsoleCard vaultAgentId={null} />
-          <OpenRouterCard vaultAgentId={null} />
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-sm font-medium">Free Inference</h2>
+            <p className="text-sm text-muted-foreground">
+              Free-tier friendly keys for your User Inference · Auto pool.
+              Includes OpenCode Console and Go. Prefer these when getting
+              started.
+            </p>
+          </div>
           <GroqCard vaultAgentId={null} />
+          <OpenRouterCard vaultAgentId={null} />
+          <GoogleAiStudioCard vaultAgentId={null} />
+          <OpencodeConsoleCard vaultAgentId={null} />
+          <OpencodeGoCard vaultAgentId={null} />
           <TogetherCard vaultAgentId={null} />
           <FireworksCard vaultAgentId={null} />
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <div>
+            <h2 className="text-sm font-medium">Paid and other keys</h2>
+            <p className="text-sm text-muted-foreground">
+              Metered BYOK and Supported keys. DeepSeek, Z.AI payg, and Qwen also
+              feed User Inference · Auto. Featured cards also live under
+              Supported.
+            </p>
+          </div>
+          <OpenAiPlatformCard vaultAgentId={null} />
+          <AnthropicConsoleCard vaultAgentId={null} />
           <DeepSeekCard vaultAgentId={null} />
-          <GoogleAiStudioCard vaultAgentId={null} />
           <XaiConsoleCard vaultAgentId={null} />
-          <OpencodeConsoleCard vaultAgentId={null} />
           <ZaiPaygCard vaultAgentId={null} />
           <MinimaxPaygCard vaultAgentId={null} />
           <QwenDashScopeCard vaultAgentId={null} />
@@ -418,7 +469,7 @@ export function InferenceTab({
             <h2 className="text-sm font-medium">Web search</h2>
             <p className="text-sm text-muted-foreground">
               Keys for agent web_search and fetch_url. Exa is available today.
-              Stored in the Platform Vault.
+              Stored in your Vault account scope.
             </p>
           </div>
           <InferenceConnectOverview bucket="search" />

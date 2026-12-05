@@ -20,6 +20,7 @@ import { hashPassword } from "./auth/password.js";
 import { getTenantDb, evictTenantDb } from "../tenant-registry.js";
 import { ensureUserDb } from "../user-registry.js";
 import { seedIntelligenceAgent, ensureAgentReflectionDefaults } from "./agents/agents-db.js";
+import { seedCliHarnessAgents } from "./agents/cli-harness-agents.js";
 import { seedPersonalOsForNewTenant } from "./personal-os-seed.js";
 import { ensureWelcomeWikiPage } from "./welcome-wiki.js";
 import { deletePluginDataForTenant } from "./plugin-sqlite.js";
@@ -112,6 +113,11 @@ export function createTenantForUser(
   // Regular user workspaces: personal OS seed only — not operator Trading plugins.
   seedIntelligenceAgent(db);
   ensureAgentReflectionDefaults(db);
+  try {
+    seedCliHarnessAgents(db);
+  } catch {
+    /* optional; Marketplace pack can install later */
+  }
   seedPersonalOsForNewTenant(db);
   db.close();
 

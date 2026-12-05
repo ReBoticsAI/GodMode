@@ -34,8 +34,8 @@ const INTEREST_TOURS: Record<IntelligenceInterestId, GraphTourStop[]> = {
     },
     {
       nodeId: "hub:vault-you",
-      label: "Personal Vault",
-      say: "Personal Vault keeps the keys and files that stay with you.",
+      label: "Vault",
+      say: "Vault keeps the keys and files that stay with you.",
     },
   ],
   earn: [

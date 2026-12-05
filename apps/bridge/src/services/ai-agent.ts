@@ -102,6 +102,22 @@ export interface RunAgentOptions {
     toolCallId: string,
     chunk: { sessionId: string; text: string }
   ) => void;
+  /** Systems‑1 mid-turn expand (same contract as AgentRunRequest). */
+  expandAdvertisedTools?: (opts: {
+    packs?: string[];
+    names?: string[];
+  }) => {
+    added: string[];
+    available: string[];
+    remainingExpansions: number;
+    tools: NonNullable<RunAgentOptions["tools"]>;
+  };
+  /**
+   * Force the first model step to call this tool, then fall back to auto.
+   * Used for visitor guide turns where a weak free model otherwise answers
+   * a product question without opening the matching public page.
+   */
+  forceFirstTool?: string;
 }
 
 interface CompletionChoice {
@@ -424,10 +440,12 @@ async function executeToolCalls(
     | "onTerminalOutput"
     | "onTerminalMonitor"
     | "abortSignal"
-  >
+    | "expandAdvertisedTools"
+  > & { advertisedNames?: Set<string> }
 ): Promise<AgentMessage[]> {
   const confirmFn = opts.requiresConfirmation ?? requiresConfirmation;
   const exec = opts.toolExecutor ?? executeTool;
+  const advertised = opts.advertisedNames;
 
   const results = await Promise.all(
     sanitizedToolCalls.map(async (tc) => {
@@ -435,6 +453,49 @@ async function executeToolCalls(
       const args = parseToolArgs(tc.function.arguments);
       const safeArgs = scrubSensitiveToolArgs(args);
       opts.onToolCall?.(fnName, safeArgs, tc.id);
+
+      if (fnName === "request_tools" && opts.expandAdvertisedTools) {
+        const packs = Array.isArray(args.packs)
+          ? args.packs.filter((p): p is string => typeof p === "string")
+          : [];
+        const names = Array.isArray(args.names)
+          ? args.names.filter((n): n is string => typeof n === "string")
+          : [];
+        const expanded = opts.expandAdvertisedTools({ packs, names });
+        const content = JSON.stringify(expanded);
+        opts.onToolResult?.(fnName, expanded, tc.id, false);
+        return {
+          role: "tool" as const,
+          tool_call_id: tc.id,
+          name: fnName,
+          content,
+        };
+      }
+
+      if (
+        opts.expandAdvertisedTools &&
+        advertised &&
+        !advertised.has(fnName)
+      ) {
+        const expanded = opts.expandAdvertisedTools({ names: [fnName] });
+        if (expanded.added.includes(fnName)) {
+          const result = {
+            expanded: true,
+            added: expanded.added,
+            available: expanded.available,
+            remainingExpansions: expanded.remainingExpansions,
+            message: `Tool "${fnName}" is now advertised. Call it again on the next step.`,
+          };
+          const content = JSON.stringify(result);
+          opts.onToolResult?.(fnName, result, tc.id, false);
+          return {
+            role: "tool" as const,
+            tool_call_id: tc.id,
+            name: fnName,
+            content,
+          };
+        }
+      }
 
       if (confirmFn(fnName)) {
         const approved =
@@ -533,12 +594,15 @@ export async function runAgentChat(opts: RunAgentOptions): Promise<string> {
     onConfirmRequired,
     onTerminalOutput,
     onTerminalMonitor,
+    expandAdvertisedTools,
+    forceFirstTool,
   } = opts;
   let messages = [...opts.messages];
   const iterationLimit = Math.max(1, maxIterations);
   const useGrammar = toolMode === "grammar" && nativeTools;
   /** Cross-turn identical tool signatures — Gemma/grammar often re-calls list_subagents{}. */
   const recentToolTurnKeys: string[] = [];
+  let liveTools = toolsOverride ? [...toolsOverride] : undefined;
 
   const samplingBody = {
     temperature: sampling.temperature,
@@ -554,7 +618,15 @@ export async function runAgentChat(opts: RunAgentOptions): Promise<string> {
   };
 
   const toolSchemas = () =>
-    toolsOverride ?? getToolSchemasForLlm(toolCtx.db, toolCtx.activeAgentId);
+    liveTools ?? getToolSchemasForLlm(toolCtx.db, toolCtx.activeAgentId);
+
+  const expandLocal = expandAdvertisedTools
+    ? (expandOpts: { packs?: string[]; names?: string[] }) => {
+        const out = expandAdvertisedTools(expandOpts);
+        liveTools = out.tools;
+        return out;
+      }
+    : undefined;
 
   const streamFinalText = async (finalMessages: AgentMessage[]): Promise<string> => {
     const { content } = await completionStreamStep(
@@ -606,7 +678,10 @@ export async function runAgentChat(opts: RunAgentOptions): Promise<string> {
         };
       } else {
         body.tools = toolSchemas();
-        body.tool_choice = "auto";
+        body.tool_choice =
+          i === 0 && forceFirstTool
+            ? { type: "function", function: { name: forceFirstTool } }
+            : "auto";
       }
     }
 
@@ -673,6 +748,9 @@ export async function runAgentChat(opts: RunAgentOptions): Promise<string> {
       })),
     });
 
+    const advertisedNames = new Set(
+      toolSchemas().map((s) => s.function.name)
+    );
     const toolMessages = await executeToolCalls(sanitizedToolCalls, {
       toolCtx,
       toolExecutor,
@@ -683,6 +761,8 @@ export async function runAgentChat(opts: RunAgentOptions): Promise<string> {
       onTerminalOutput,
       onTerminalMonitor,
       abortSignal,
+      expandAdvertisedTools: expandLocal,
+      advertisedNames,
     });
     messages.push(...toolMessages);
 

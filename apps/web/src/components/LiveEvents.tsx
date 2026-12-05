@@ -43,7 +43,7 @@ const CATEGORY_STYLES: Record<EventCategory, string> = {
   positions: "bg-cyan-500/15 text-cyan-400 border-cyan-500/30",
   market: "bg-amber-500/15 text-amber-400 border-amber-500/30",
   levels: "bg-emerald-500/15 text-emerald-400 border-emerald-500/30",
-  system: "bg-slate-500/15 text-slate-300 border-slate-500/30",
+  system: "bg-muted text-muted-foreground border-border",
 };
 
 // Core ships generic order/fill types; plugins register domain event types.

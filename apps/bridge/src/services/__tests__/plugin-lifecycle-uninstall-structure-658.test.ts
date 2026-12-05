@@ -1,6 +1,11 @@
 import Database from "better-sqlite3";
 import { describe, expect, it } from "vitest";
 import { prunePluginStructureNodes } from "../structure.js";
+import {
+  ensurePluginContributionsTable,
+  listPluginContributions,
+  registerPluginContribution,
+} from "../plugin-contributions.js";
 import type { AppDatabase } from "../../db.js";
 
 function openStructureDb(): AppDatabase {
@@ -42,6 +47,49 @@ describe("prunePluginStructureNodes (#658)", () => {
       .prepare(`SELECT id FROM structure_nodes ORDER BY id`)
       .all() as Array<{ id: string }>;
     expect(left.map((r) => r.id)).toEqual(["other-dept"]);
+  });
+
+  it("keeps a shared root when another plugin still owns it", () => {
+    const db = openStructureDb();
+    ensurePluginContributionsTable(db);
+    const insertNode = (id: string, parentId: string | null) =>
+      db
+        .prepare(
+          `INSERT INTO structure_nodes (id, parent_id, label, built_in)
+           VALUES (?, ?, ?, 0)`
+        )
+        .run(id, parentId, id);
+    insertNode("trading", null);
+    insertNode("trading-sierra", "trading");
+    insertNode("trading-sierra-config", "trading-sierra");
+    insertNode("trading-polymarket", "trading");
+
+    for (const pluginId of ["sierra-chart", "polymarket"]) {
+      registerPluginContribution(db, {
+        pluginId,
+        objectType: "StructureNode",
+        objectId: "trading",
+        role: "shared",
+      });
+    }
+    registerPluginContribution(db, {
+      pluginId: "sierra-chart",
+      objectType: "StructureNode",
+      objectId: "trading-sierra",
+      role: "owner",
+    });
+
+    const result = prunePluginStructureNodes(db, { pluginId: "sierra-chart" });
+    expect(result.prunedRoots).toEqual(["trading-sierra"]);
+    const left = db
+      .prepare(`SELECT id FROM structure_nodes ORDER BY id`)
+      .all() as Array<{ id: string }>;
+    expect(left.map((r) => r.id)).toEqual(["trading", "trading-polymarket"]);
+    expect(
+      listPluginContributions(db).some(
+        (c) => c.pluginId === "polymarket" && c.objectId === "trading"
+      )
+    ).toBe(true);
   });
 
   it("skips built_in roots and uses manifest department ids", () => {

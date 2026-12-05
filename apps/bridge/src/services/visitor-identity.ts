@@ -7,6 +7,7 @@ import {
   createTenantForUser,
   SYSTEM_USER_ID,
 } from "./tenant-bootstrap.js";
+import { getTenantDb } from "../tenant-registry.js";
 
 /** Synthetic mailbox. Not deliverable, and it cannot collide with a real signup. */
 export const VISITOR_EMAIL_DOMAIN = "visitors.godmode.invalid";
@@ -98,6 +99,30 @@ export function createTemporaryVisitor(
 }
 
 /**
+ * Visitor turns are disposable. Purge their transcripts and derived memory
+ * before the temporary account becomes a real account, so nothing a visitor
+ * typed is imported into the new workspace.
+ */
+function purgeVisitorHistory(core: CoreDatabase, userId: string): void {
+  const tenants = core
+    .prepare(
+      `SELECT id FROM tenants WHERE owner_user_id=? AND is_operator=0`
+    )
+    .all(userId) as Array<{ id: string }>;
+  const tables = ["ai_messages", "ai_chats", "ai_artifacts", "ai_memories"];
+  for (const tenant of tenants) {
+    const db = getTenantDb(tenant.id);
+    for (const table of tables) {
+      try {
+        db.prepare(`DELETE FROM ${table}`).run();
+      } catch {
+        // Older tenant schemas may not have every table.
+      }
+    }
+  }
+}
+
+/**
  * Signup while a visitor session is current: same user id, same workspace.
  * An email that already belongs to someone else is rejected and nothing is merged.
  */
@@ -136,6 +161,8 @@ export function convertTemporaryVisitor(
       "An account with that email already exists"
     );
   }
+
+  purgeVisitorHistory(core, userId);
 
   const displayName =
     input.displayName?.trim() || normalized.split("@")[0] || "User";

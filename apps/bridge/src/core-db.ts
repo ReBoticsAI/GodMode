@@ -799,6 +799,11 @@ export const CORE_MIGRATIONS: readonly Migration[] = [
     name: "core_public_handles_v1",
     up: ensurePublicHandlesMigration,
   },
+  {
+    version: 31,
+    name: "core_remove_thegame_handle_v1",
+    up: removeThegamePublicHandle,
+  },
 ];
 
 /** Public-graph visitors: a real user row that signup converts in place. */
@@ -823,6 +828,15 @@ function ensurePublicHandlesMigration(db: CoreDatabase): void {
     CREATE UNIQUE INDEX IF NOT EXISTS public_handles_subject_uidx
       ON public_handles(subject_kind, subject_id);
   `);
+}
+
+/** Retire the built-in #thegame channel bot handle without touching user claims. */
+function removeThegamePublicHandle(db: CoreDatabase): void {
+  if (!tableExists(db, "public_handles")) return;
+  db.prepare(
+    `DELETE FROM public_handles
+      WHERE handle='thegame' OR (subject_kind='agent' AND subject_id='channel-thegame')`
+  ).run();
 }
 
 /** Cross-tenant AI queue discovery pointers (#737). Job payloads stay in workspace DBs. */

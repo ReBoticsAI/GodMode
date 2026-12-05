@@ -5,6 +5,8 @@ import type { LlmManager } from "./llm-manager.js";
 import { executeTool, type ToolExecContext } from "./ai-tool-executor.js";
 import { runSubagent } from "./agents/runner.js";
 import { runBoundedSubagentDelegation } from "./agents/subagent-bounds.js";
+import type { WorkflowBenchContract } from "./inference-router/workflow-bench-contract.js";
+import { parseWorkflowBenchContract } from "./inference-router/workflow-bench-contract.js";
 
 /**
  * Workflows are directed graphs executed by a stateful, ready-queue runner.
@@ -90,6 +92,12 @@ export interface WorkflowGraph {
   edges: WorkflowEdge[];
   /** Optional event names that should trigger this workflow via the scheduler. */
   triggerEvents?: string[];
+  /**
+   * Optional mission bench contract. When set, Profile → Benchmarks (for the
+   * workflow's owning agent) can run a fresh dogfood session scored with
+   * invariants/outcome/path. Specialized agents only see their own benches.
+   */
+  bench?: WorkflowBenchContract;
 }
 
 export interface AiWorkflow {
@@ -116,7 +124,13 @@ function rowToWorkflow(row: WorkflowRow): AiWorkflow {
   let config: WorkflowGraph = { nodes: [], edges: [] };
   try {
     const parsed = JSON.parse(row.config_json) as WorkflowGraph;
-    config = { nodes: parsed.nodes ?? [], edges: parsed.edges ?? [], triggerEvents: parsed.triggerEvents };
+    const bench = parseWorkflowBenchContract(parsed.bench);
+    config = {
+      nodes: parsed.nodes ?? [],
+      edges: parsed.edges ?? [],
+      triggerEvents: parsed.triggerEvents,
+      ...(bench ? { bench } : {}),
+    };
   } catch {
     /* keep empty */
   }

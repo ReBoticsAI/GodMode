@@ -1,15 +1,21 @@
 /**
  * Apply Intelligence guide-tool uiAction payloads on the client.
- * Reuses Graph floating-surface events and focus selection.
+ * Reuses chat-shell surface events and focus selection.
  */
 
 import { toast } from "sonner";
-import { GUIDE_CHOICE_EVENT } from "@/lib/guide-next-choice";
+import {
+  GUIDE_CHOICE_EVENT,
+  SECURE_CAPTURE_EVENT,
+  type SecureBlockerKind,
+  type SecureCaptureField,
+} from "@/lib/guide-next-choice";
 import { isPhoneViewport } from "@/lib/graph-phone-shell";
 import {
   PHONE_OPEN_SURFACE_REQUEST_EVENT,
   type PhoneOpenSurfaceRequestDetail,
 } from "@/lib/phone-surface-stack";
+import { readPassengerModeEnabled } from "@/lib/passenger-mode";
 import { readVisualChatEnabled } from "@/lib/storage-keys";
 
 export type GraphTourStop = {
@@ -22,6 +28,7 @@ export const GRAPH_TOUR_DWELL_MS = 10_000;
 export const GRAPH_TOUR_LINE_EVENT = "godmode:graph-tour-line";
 export const GRAPH_TOUR_RESET_EVENT = "godmode:graph-tour-reset";
 export const GRAPH_TOUR_DONE_EVENT = "godmode:graph-tour-done";
+export const OPEN_PUBLIC_RESOURCE_EVENT = "godmode:open-public-resource";
 
 export type GuideUiAction =
   | {
@@ -29,6 +36,13 @@ export type GuideUiAction =
       tab: string;
       vault?: string;
       sub?: string;
+      label?: string;
+      /** Explicit agent navigation: open even when Visual chat is off. */
+      force?: boolean;
+    }
+  | {
+      type: "open_public_resource";
+      resourceId: string;
       label?: string;
     }
   | { type: "focus_node"; nodeId: string; label?: string }
@@ -38,6 +52,15 @@ export type GuideUiAction =
       question: string;
       why: string;
       options: Array<{ id: string; label: string }>;
+    }
+  | {
+      type: "user_secure_capture";
+      reason: string;
+      blockerKind: SecureBlockerKind;
+      surface?: "browser" | "computer";
+      sessionId?: string;
+      fields: SecureCaptureField[];
+      choices: Array<{ id: string; label: string }>;
     };
 
 let cancelActiveTour: (() => void) | null = null;
@@ -120,6 +143,7 @@ export function guideUiActionFromToolResult(
       vault: typeof raw.vault === "string" ? raw.vault : undefined,
       sub: typeof raw.sub === "string" ? raw.sub : undefined,
       label: typeof raw.label === "string" ? raw.label : undefined,
+      force: raw.force === true ? true : undefined,
     };
   }
   if (
@@ -130,6 +154,17 @@ export function guideUiActionFromToolResult(
     return {
       type: "focus_node",
       nodeId: raw.nodeId.trim(),
+      label: typeof raw.label === "string" ? raw.label : undefined,
+    };
+  }
+  if (
+    type === "open_public_resource" &&
+    typeof raw.resourceId === "string" &&
+    raw.resourceId.trim()
+  ) {
+    return {
+      type: "open_public_resource",
+      resourceId: raw.resourceId.trim(),
       label: typeof raw.label === "string" ? raw.label : undefined,
     };
   }
@@ -170,6 +205,91 @@ export function guideUiActionFromToolResult(
       options,
     };
   }
+  if (type === "user_secure_capture") {
+    const reason =
+      typeof raw.reason === "string" && raw.reason.trim()
+        ? raw.reason.trim()
+        : "";
+    if (!reason) return null;
+    const kindRaw =
+      typeof raw.blockerKind === "string"
+        ? raw.blockerKind.trim().toLowerCase()
+        : "other";
+    const blockerKinds: SecureBlockerKind[] = [
+      "captcha",
+      "email_verify",
+      "otp",
+      "login",
+      "api_key_paste",
+      "other",
+    ];
+    const blockerKind = (
+      blockerKinds.includes(kindRaw as SecureBlockerKind)
+        ? kindRaw
+        : "other"
+    ) as SecureBlockerKind;
+    const surfaceRaw =
+      typeof raw.surface === "string" ? raw.surface.trim().toLowerCase() : "";
+    const surface =
+      surfaceRaw === "browser" || surfaceRaw === "computer"
+        ? surfaceRaw
+        : undefined;
+    const sessionId =
+      typeof raw.sessionId === "string" && raw.sessionId.trim()
+        ? raw.sessionId.trim()
+        : undefined;
+    const fields: SecureCaptureField[] = [];
+    if (Array.isArray(raw.fields)) {
+      for (const item of raw.fields) {
+        if (!isRecord(item)) continue;
+        const id = typeof item.id === "string" ? item.id.trim() : "";
+        const label = typeof item.label === "string" ? item.label.trim() : "";
+        const destination =
+          typeof item.destination === "string" ? item.destination.trim() : "";
+        if (!id || !label || !destination) continue;
+        const inputRaw =
+          typeof item.inputType === "string"
+            ? item.inputType.trim().toLowerCase()
+            : "password";
+        const inputType =
+          inputRaw === "text" || inputRaw === "otp" || inputRaw === "password"
+            ? inputRaw
+            : "password";
+        fields.push({
+          id,
+          label,
+          inputType,
+          destination,
+          placeholder:
+            typeof item.placeholder === "string" && item.placeholder.trim()
+              ? item.placeholder.trim()
+              : undefined,
+        });
+      }
+    }
+    const choices: Array<{ id: string; label: string }> = [];
+    if (Array.isArray(raw.choices)) {
+      for (const item of raw.choices) {
+        if (!isRecord(item)) continue;
+        const id = typeof item.id === "string" ? item.id.trim() : "";
+        const label = typeof item.label === "string" ? item.label.trim() : "";
+        if (!id || !label) continue;
+        choices.push({ id, label });
+      }
+    }
+    if (choices.length === 0) {
+      choices.push({ id: "human_finished", label: "Continue" });
+    }
+    return {
+      type: "user_secure_capture",
+      reason,
+      blockerKind,
+      surface,
+      sessionId,
+      fields,
+      choices,
+    };
+  }
   return null;
 }
 
@@ -204,6 +324,21 @@ export function promptPhoneOpenSurface(action: {
  * Dispatch Graph chrome events for a guide uiAction.
  * On phone, open_surface becomes a tappable toast (no auto window swap).
  */
+/** Subscribe to `open_public_resource` UI actions. Returns an unsubscribe. */
+export function listenForPublicResourceOpen(
+  handler: (resourceId: string) => void
+): () => void {
+  if (typeof window === "undefined") return () => {};
+  const listener: EventListener = (ev) => {
+    const detail = (ev as CustomEvent<{ resourceId?: unknown }>).detail;
+    const resourceId =
+      typeof detail?.resourceId === "string" ? detail.resourceId.trim() : "";
+    if (resourceId) handler(resourceId);
+  };
+  window.addEventListener(OPEN_PUBLIC_RESOURCE_EVENT, listener);
+  return () => window.removeEventListener(OPEN_PUBLIC_RESOURCE_EVENT, listener);
+}
+
 export function applyGuideUiAction(action: GuideUiAction): void {
   if (typeof window === "undefined") return;
   if (action.type === "graph_tour") {
@@ -215,6 +350,44 @@ export function applyGuideUiAction(action: GuideUiAction): void {
     window.dispatchEvent(
       new CustomEvent(GUIDE_CHOICE_EVENT, { detail: action })
     );
+    return;
+  }
+
+  if (action.type === "open_public_resource") {
+    window.dispatchEvent(
+      new CustomEvent(OPEN_PUBLIC_RESOURCE_EVENT, {
+        detail: { resourceId: action.resourceId },
+      })
+    );
+    return;
+  }
+
+  if (action.type === "user_secure_capture") {
+    window.dispatchEvent(
+      new CustomEvent(SECURE_CAPTURE_EVENT, {
+        detail: {
+          reason: action.reason,
+          blockerKind: action.blockerKind,
+          surface: action.surface,
+          sessionId: action.sessionId,
+          fields: action.fields,
+          choices: action.choices,
+        },
+      })
+    );
+    if (action.surface === "browser") {
+      window.dispatchEvent(
+        new CustomEvent("godmode:open-browser-canvas", {
+          detail: { sessionId: action.sessionId ?? null },
+        })
+      );
+    } else if (action.surface === "computer") {
+      window.dispatchEvent(
+        new CustomEvent("godmode:open-computer-canvas", {
+          detail: { sessionId: action.sessionId ?? null },
+        })
+      );
+    }
     return;
   }
 
@@ -239,8 +412,25 @@ export function applyGuideUiAction(action: GuideUiAction): void {
     return;
   }
 
-  // Floating windows only when Visual chat is on (Settings → General).
-  if (!readVisualChatEnabled()) {
+  if (action.tab === "dashboard") {
+    if (isPhoneViewport()) {
+      promptPhoneOpenSurface({ tab: "dashboard", label: action.label ?? "Dashboard" });
+      return;
+    }
+    window.dispatchEvent(
+      new CustomEvent("godmode:open-dashboard", { detail: {} })
+    );
+    if (action.label) toast.message(`Opened ${action.label}`);
+    return;
+  }
+
+  // Floating windows only when Visual chat is on (Settings → General), or when
+  // an explicit agent open_surface call asks for it, unless Passenger is on.
+  if (
+    !action.force &&
+    !readVisualChatEnabled() &&
+    !readPassengerModeEnabled()
+  ) {
     if (action.label) {
       toast.message(`Visual chat is off. ${action.label} was not opened.`);
     }
@@ -252,13 +442,52 @@ export function applyGuideUiAction(action: GuideUiAction): void {
     return;
   }
 
+  const canvasEvent =
+    action.tab === "browser"
+      ? "godmode:open-browser-canvas"
+      : action.tab === "computer"
+        ? "godmode:open-computer-canvas"
+        : action.tab === "terminal"
+          ? "godmode:open-terminal-canvas"
+          : null;
+  if (canvasEvent) {
+    window.dispatchEvent(new CustomEvent(canvasEvent, { detail: {} }));
+    if (action.label) toast.message(`Opened ${action.label}`);
+    return;
+  }
+
+  if (
+    action.tab === "image" ||
+    action.tab === "video" ||
+    action.tab === "audio"
+  ) {
+    window.dispatchEvent(
+      new CustomEvent("godmode:open-canvas", {
+        detail: { kind: action.tab },
+      })
+    );
+    if (action.label) toast.message(`Opened ${action.label}`);
+    return;
+  }
+
   const eventName = `godmode:open-${action.tab}` as const;
+  const vaultSurface =
+    action.tab === "platform-vault" ||
+    action.tab === "api-keys" ||
+    action.tab === "personal-vault";
+  const innerVaultTab = action.vault?.trim();
   window.dispatchEvent(
     new CustomEvent(eventName, {
       detail: {
         vault: action.vault ?? null,
         sub: action.sub ?? null,
-        tab: action.tab,
+        // Vault events use `tab` for the inner Vault subtab; other surfaces
+        // keep the surface id. Legacy `vault` remains for older listeners.
+        ...(vaultSurface
+          ? innerVaultTab
+            ? { tab: innerVaultTab }
+            : {}
+          : { tab: action.tab }),
       },
     })
   );

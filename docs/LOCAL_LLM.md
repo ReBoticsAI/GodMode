@@ -75,6 +75,8 @@ Also see [AGENT_MEMORY.md](./AGENT_MEMORY.md) for **memory** vs **code** embed p
 
 Host `llama-server` must use **`--jinja`** so chat/tool templates match. With `LLAMA_EXTERNAL=true`, Bridge defaults `LLAMA_TOOL_MODE` to **native** if unset.
 
+When `LLAMA_EXTERNAL=true`, GodMode Inference Auto treats the attached server as free local supply (roster rows `local-gemma-*`) and resolves the **gemma-4** harness profile for those turns (not the OpenAI Platform profile).
+
 ### Host EmbeddingGemma 2 (knowledge + Auto router)
 
 One CPU embedder on **:8082** does double duty: memory/wiki/code RAG and Auto router enrich. Prefer **EmbeddingGemma 2** (`embeddinggemma-2-Q8_0.gguf`) over the older 300M. Example (native or Docker `llama-server`):
@@ -126,6 +128,17 @@ Flow: picker → `POST /ai/select-model` → `resolveHarnessProfile` → store `
 | Long tool loops | `maxChatIterations: 12` (+ existing identical-call breaker) |
 
 Adding a new model later = add/fill a profile entry; picker wiring stays the same. Profiles are **not** plugins — see [PLUGIN_AUTHORING.md](./PLUGIN_AUTHORING.md).
+
+## Train / LoRA studio (plugin)
+
+Adapter training and Autoresearch novel-model loops live in the Directory Plugins pack `godmode-plugin-train` (one studio, two tabs). Bridge host APIs stay generic:
+
+- `AiTrainingManager` job queue (`progress=NN%` stdout contract)
+- `TrainerBackend` registry (`peft_qlora`, optional Local `unsloth_qlora`, `scratch_budget`)
+- `ai_datasets` / `ai_adapters` / `ai_training_jobs` / `ai_research_runs`
+- llama-server LoRA scales via adapter register
+
+Public OSS core does not import Unsloth. Install the pack from Marketplace (Local path under `apps/bridge/data/marketplace-plugins/godmode-plugin-train`), then open Directory → Train → Studio, or AI Settings → Adapters → Open Train studio.
 
 ## Onboarding
 

@@ -2,6 +2,34 @@ import { detectDesktopOs, type DesktopOs } from "@/lib/desktop-os";
 
 export const GUIDE_CHOICE_EVENT = "godmode:guide-choice";
 
+/** In-chat secure capture / human-gate card (Browser or Computer blockers). */
+export const SECURE_CAPTURE_EVENT = "godmode:secure-capture";
+
+export type SecureBlockerKind =
+  | "captcha"
+  | "email_verify"
+  | "otp"
+  | "login"
+  | "api_key_paste"
+  | "other";
+
+export type SecureCaptureField = {
+  id: string;
+  label: string;
+  inputType: "password" | "text" | "otp";
+  destination: string;
+  placeholder?: string;
+};
+
+export type SecureCaptureCard = {
+  reason: string;
+  blockerKind: SecureBlockerKind;
+  surface?: "browser" | "computer";
+  sessionId?: string;
+  fields: SecureCaptureField[];
+  choices: Array<{ id: string; label: string }>;
+};
+
 export const GUIDE_NEXT_QUESTION = "How do you want to move forward?";
 
 export const GUIDE_NEXT_WHY =

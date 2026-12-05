@@ -1,6 +1,12 @@
 # Architecture
 
-GodMode is a **Control Center**: a React dashboard talks to a Node.js Bridge, which owns the data stores and orchestrates Intelligence, structure, agents, and optional plugins.
+> **Start here:** the v2 architecture hub is [`architecture/index.md`](architecture/index.md) (Command Center overview, turn timeline, per-system breakdowns). Naming: [`NAMING.md`](NAMING.md).
+>
+> **UX:** the signed-in **chat-first shell** (Directory + chat + drawer) is primary navigation. The optional 3D **Graph** is a topology map only, not first land. See [`CHAT_FIRST_SHELL.md`](CHAT_FIRST_SHELL.md).
+
+GodMode is the **Command Center** where you Create, Edit, Organize, Connect, Monitor, Execute, Validate and Govern yourself, your people and your agents. The React app talks to a Node.js Bridge, which owns the data stores and orchestrates Intelligence, structure, agents, and optional plugins.
+
+The sections below are the legacy single-file deep dive. Prefer the hub for new links.
 
 ## Layer overview
 
@@ -15,7 +21,7 @@ GodMode is a **Control Center**: a React dashboard talks to a Node.js Bridge, wh
 ## ObjectType kernel
 
 GodMode extends in-place via **ObjectTypes** (not DocTypes). The production
-registration audit discovers 74 ObjectTypes, including `StructureNode`,
+registration audit discovers 75 ObjectTypes, including `StructureNode`,
 `Release`, and `InstallationUpdateState`.
 
 ```mermaid
@@ -98,7 +104,7 @@ Cross-account hub (`getHostUsersDb`):
 
 Per signed-up account:
 
-- **Platform Vault** — Connect secrets (Cursor, LLM keys, Exa) shared across that account’s workspaces
+- **Vault account scope** (`owner_kind=platform`) — Connect secrets (Cursor, LLM keys, Exa) shared across that account’s workspaces
 
 ### Workspace database (`tenants/<id>.sqlite`)
 
@@ -180,6 +186,7 @@ Intelligence assembles context from structure scope, rules, skills, retrieved ca
 | **`provider`** | OpenAI / Anthropic (etc.) via Vault API keys |
 | **`remote`** | Shared marketplace inference endpoint |
 | **`cursor`** | CLI contractor (`cursor-agent`) — separate from subscription Intelligence |
+| **`cli` / Antigravity** | Google Antigravity CLI (`agy`); legacy Gemini CLI id `gemini_cli` aliases here |
 
 Selecting a model in the Intelligence picker resolves a **harness profile** (sampling, tool mode, discovery middleware). See [LOCAL_LLM.md](LOCAL_LLM.md#model-harness-profiles-picker-driven).
 

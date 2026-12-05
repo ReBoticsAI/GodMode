@@ -6,6 +6,7 @@ import {
   completeActiveWorkRunCard,
   formatActiveWorkHostContext,
   sanitizeRunCardUserMessage,
+  shouldBeginActiveWorkRunCard,
 } from "../active-work-run-card.js";
 import { broadcastCardActivity } from "../../ws-broker.js";
 
@@ -68,6 +69,73 @@ describe("sanitizeRunCardUserMessage", () => {
       "Build a plugin"
     );
     expect(sanitizeRunCardUserMessage("Build a plugin")).toBe("Build a plugin");
+  });
+});
+
+describe("shouldBeginActiveWorkRunCard", () => {
+  it("skips greetings and ask / toolPolicy none", () => {
+    expect(
+      shouldBeginActiveWorkRunCard({ userMessage: "Hi", chatMode: "agent" })
+    ).toBe(false);
+    for (const message of [
+      "got it, thanks",
+      "sounds good",
+      "how are you?",
+      "cool",
+      "nice, thank you",
+      "ok",
+    ]) {
+      expect(
+        shouldBeginActiveWorkRunCard({ userMessage: message, chatMode: "agent" })
+      ).toBe(false);
+    }
+    expect(
+      shouldBeginActiveWorkRunCard({
+        userMessage: "Say hi in five words.",
+        chatMode: "agent",
+      })
+    ).toBe(false);
+    expect(
+      shouldBeginActiveWorkRunCard({
+        userMessage: "Build a marketplace plugin",
+        chatMode: "ask",
+      })
+    ).toBe(false);
+    expect(
+      shouldBeginActiveWorkRunCard({
+        userMessage: "Build a marketplace plugin",
+        chatMode: "agent",
+        toolPolicy: "none",
+      })
+    ).toBe(false);
+  });
+
+  it("begins for real engineering asks", () => {
+    expect(
+      shouldBeginActiveWorkRunCard({
+        userMessage: "Good morning, build a marketplace plugin",
+        chatMode: "agent",
+      })
+    ).toBe(true);
+    expect(
+      shouldBeginActiveWorkRunCard({
+        userMessage: "Build a marketplace plugin with Stripe checkout",
+        chatMode: "agent",
+      })
+    ).toBe(true);
+    expect(
+      shouldBeginActiveWorkRunCard({
+        userMessage: "Fix the Active work title dump bug",
+        chatMode: "agent",
+        toolPolicy: "full",
+      })
+    ).toBe(true);
+  });
+
+  it("formatActiveWorkHostContext marks intentional skip", () => {
+    const text = formatActiveWorkHostContext(null, { skipped: true });
+    expect(text).toContain("greeting / chitchat");
+    expect(text).not.toContain("begin failed");
   });
 });
 

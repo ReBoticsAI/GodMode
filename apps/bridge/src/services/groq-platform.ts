@@ -19,10 +19,11 @@ export const GROQ_API_BASE_URL = "https://api.groq.com/openai/v1";
  * https://console.groq.com/docs/models
  */
 export const GROQ_CHAT_CATALOG = [
+  { id: "openai/gpt-oss-20b", label: "GPT-OSS 20B" },
+  { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B" },
+  { id: "qwen/qwen3.8-27b", label: "Qwen3.8 27B" },
   { id: "llama-3.1-8b-instant", label: "Llama 3.1 8B Instant" },
   { id: "llama-3.3-70b-versatile", label: "Llama 3.3 70B" },
-  { id: "openai/gpt-oss-120b", label: "GPT-OSS 120B" },
-  { id: "openai/gpt-oss-20b", label: "GPT-OSS 20B" },
   { id: "groq/compound", label: "Compound" },
   { id: "groq/compound-mini", label: "Compound Mini" },
 ] as const;

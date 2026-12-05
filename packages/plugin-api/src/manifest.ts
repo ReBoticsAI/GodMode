@@ -31,6 +31,25 @@ export interface PluginManifestCapabilities {
   };
 }
 
+/** Agent template seeded into Directory → Agents on plugin install. */
+export interface PluginContributedAgent {
+  id: string;
+  name: string;
+  description?: string;
+  icon?: string;
+  backend: string;
+  systemPrompt?: string;
+  toolAllow?: string[] | null;
+  config?: Record<string, unknown>;
+  parentId?: string | null;
+  team?: string | null;
+}
+
+export interface PluginManifestContributes {
+  /** Idempotent Directory agents created on tenant install. */
+  agents?: PluginContributedAgent[];
+}
+
 export interface GodmodePluginManifest {
   id: string;
   version: string;
@@ -42,6 +61,8 @@ export interface GodmodePluginManifest {
   departments?: string[];
   /** Optional capability requests for Marketplace buyer grants (#290 / #303). */
   capabilities?: PluginManifestCapabilities;
+  /** Host-applied contributions (agents, …) on install. */
+  contributes?: PluginManifestContributes;
   native?: {
     platform?: string;
     studiesDir?: string;
@@ -194,6 +215,7 @@ export function parseGodmodePluginManifest(raw: unknown): GodmodePluginManifest 
   const native = m.native as Record<string, unknown> | undefined;
   const id = m.id.trim();
   const capabilities = parseManifestCapabilities(m.capabilities, id);
+  const contributes = parseManifestContributes(m.contributes, id);
   return {
     id,
     version: m.version.trim(),
@@ -208,6 +230,7 @@ export function parseGodmodePluginManifest(raw: unknown): GodmodePluginManifest 
       ? m.departments.filter((d): d is string => typeof d === "string")
       : undefined,
     capabilities,
+    contributes,
     native: native
       ? {
           platform: typeof native.platform === "string" ? native.platform : undefined,
@@ -226,6 +249,70 @@ export function parseGodmodePluginManifest(raw: unknown): GodmodePluginManifest 
     objectTypes: parseObjectTypes(m.objectTypes, id),
     records: parseRecordSeeds(m.records),
   };
+}
+
+function parseManifestContributes(
+  raw: unknown,
+  pluginId: string
+): PluginManifestContributes | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  if (!raw || typeof raw !== "object") {
+    throw new Error(
+      `Invalid plugin manifest (${pluginId}): contributes must be an object`
+    );
+  }
+  const c = raw as Record<string, unknown>;
+  const agentsRaw = c.agents;
+  if (agentsRaw === undefined) return {};
+  if (!Array.isArray(agentsRaw)) {
+    throw new Error(
+      `Invalid plugin manifest (${pluginId}): contributes.agents must be an array`
+    );
+  }
+  const agents: PluginContributedAgent[] = [];
+  for (const [index, item] of agentsRaw.entries()) {
+    if (!item || typeof item !== "object") {
+      throw new Error(
+        `Invalid plugin manifest (${pluginId}): contributes.agents[${index}] must be an object`
+      );
+    }
+    const a = item as Record<string, unknown>;
+    if (typeof a.id !== "string" || !a.id.trim()) {
+      throw new Error(
+        `Invalid plugin manifest (${pluginId}): contributes.agents[${index}].id required`
+      );
+    }
+    if (typeof a.name !== "string" || !a.name.trim()) {
+      throw new Error(
+        `Invalid plugin manifest (${pluginId}): contributes.agents[${index}].name required`
+      );
+    }
+    if (typeof a.backend !== "string" || !a.backend.trim()) {
+      throw new Error(
+        `Invalid plugin manifest (${pluginId}): contributes.agents[${index}].backend required`
+      );
+    }
+    agents.push({
+      id: a.id.trim(),
+      name: a.name.trim(),
+      description: typeof a.description === "string" ? a.description : undefined,
+      icon: typeof a.icon === "string" ? a.icon : undefined,
+      backend: a.backend.trim(),
+      systemPrompt: typeof a.systemPrompt === "string" ? a.systemPrompt : undefined,
+      toolAllow: Array.isArray(a.toolAllow)
+        ? a.toolAllow.filter((t): t is string => typeof t === "string")
+        : a.toolAllow === null
+          ? null
+          : undefined,
+      config:
+        a.config && typeof a.config === "object" && !Array.isArray(a.config)
+          ? (a.config as Record<string, unknown>)
+          : undefined,
+      parentId: typeof a.parentId === "string" ? a.parentId : a.parentId === null ? null : undefined,
+      team: typeof a.team === "string" ? a.team : a.team === null ? null : undefined,
+    });
+  }
+  return agents.length ? { agents } : {};
 }
 
 function parseDataPlane(

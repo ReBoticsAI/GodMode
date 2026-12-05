@@ -1,4 +1,4 @@
-import {
+﻿import {
   Component,
   useCallback,
   useEffect,
@@ -22,7 +22,6 @@ import {
   MessageCircleIcon,
   Minimize2Icon,
   MinusIcon,
-  PanelLeftIcon,
   PlusIcon,
   Share2Icon,
   Trash2Icon,
@@ -31,8 +30,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useTheme } from "next-themes";
+import type { AgentDrawerSection } from "@/lib/agent-drawer-sections";
 import { ChatAttachmentImage } from "@/components/intelligence/ChatAttachmentLightbox";
 import { Button } from "@/components/ui/button";
+import { openChatShellSurface } from "@/components/chat-shell/ChatShellSurfaceHost";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -49,10 +50,22 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import {
+  Message,
+  MessageContent,
+  MessageFooter,
+  MessageHeader,
+} from "@/components/ui/message";
+import {
+  MessageScroller,
+  MessageScrollerContent,
+  MessageScrollerProvider,
+  MessageScrollerViewport,
+} from "@/components/ui/message-scroller";
 import { cn } from "@/lib/utils";
 import { GRAPH_CHAT_WINDOW_Z } from "@/lib/graph-chrome-layout";
 import { getMaximizedFocusBounds } from "@/lib/floating-window-bounds";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   clampComposerWidth,
   clampPanelHeight,
@@ -63,9 +76,6 @@ import {
 import {
   INTELLIGENCE_ALLOWANCE_OUT_MESSAGE,
   INTELLIGENCE_ENTRY_ACTIONS,
-  INTELLIGENCE_ENTRY_QUESTION,
-  INTELLIGENCE_EXPLORE_MESSAGE,
-  INTELLIGENCE_GREETING_HELLO,
   INTELLIGENCE_VISITOR_SIGNUP_MESSAGE,
   type IntelligenceEntryActionId,
 } from "@/lib/intelligence-interests";
@@ -88,7 +98,9 @@ import {
   choiceOptionsForUserAgent,
   GUIDE_CHOICE_EVENT,
   isCanonicalGuideChoice,
+  SECURE_CAPTURE_EVENT,
   type GuideChoiceCard,
+  type SecureCaptureCard,
 } from "@/lib/guide-next-choice";
 import {
   displayNameForAgent,
@@ -118,8 +130,10 @@ import {
 import { useAgentMentionSources } from "@/hooks/use-agent-mention-sources";
 import { useKanbanTodosForChat } from "@/hooks/use-kanban-todos-for-chat";
 import {
+  createAiMemory,
   deleteAiChat,
   fetchAiAgent,
+  fetchAiAgents,
   fetchAiChats,
   fetchAiChat,
   fetchAiMessages,
@@ -148,25 +162,33 @@ import {
   type PublicChatEntitlement,
 } from "@/api";
 import { useTenant } from "@/lib/tenant-context";
+import {
+  VISITOR_AGENT_ID,
+  VISITOR_MODEL_LABEL,
+  isVisitorUser,
+} from "@/lib/visitor-capabilities";
 import { WindowDensityControls } from "@/components/floating/WindowDensityControls";
 import AuthGate from "@/pages/AuthGate";
-import Bank from "@/pages/Bank";
-import Vault from "@/pages/Vault";
-import { SupportContent } from "@/pages/Support";
 import {
   getWindowDensity,
   WINDOW_DENSITY_EVENT,
 } from "@/lib/floating-window-density";
-import { CalendarBoard } from "./calendar/CalendarBoard";
-import { AutomationsPanel } from "@/pages/Automations";
-import { KnowledgePanel } from "@/pages/intelligence-flow/KnowledgePanel";
-import { NotificationsList } from "@/components/NotificationsList";
-import { ChatDirectorySidebar } from "./ChatDirectorySidebar";
+import {
+  ChatDirectorySidebar,
+  homeLabelFromUser,
+} from "./ChatDirectorySidebar";
 import { GuideChoiceChart } from "./GuideChoiceChart";
-import { AgentSearch } from "./AgentSearch";
+import { UserSecureCaptureCard } from "./UserSecureCaptureCard";
 import { ActiveWorkPanel } from "./projects/ActiveWorkPanel";
 import { Markdown } from "./Markdown";
 import { ArtifactViewerDialog, artifactViewerHref } from "./ArtifactViewerDialog";
+import { useOptionalChatShellChrome } from "@/components/chat-shell/chat-shell-chrome-context";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   applyGuideUiAction,
   cancelGraphTour,
@@ -184,8 +206,97 @@ import {
   partsAnswerText,
   type MsgPart,
 } from "./chat-parts";
-import { type ComposerSubmit } from "./IntelligenceComposer";
-import { syncMissionsAfterChat } from "@/components/graph/GraphMissionsPanel";
+import {
+  IntelligenceComposer,
+  type ComposerSubmit,
+} from "./IntelligenceComposer";
+import { syncMissionsAfterChat } from "@/lib/graph-mission-sync";
+
+/** Persist last agent ChatSession across browser tabs (#872 continuous thread). */
+function lastAgentChatStorageKey(agentId: string): string {
+  return `godmode:lastAgentChat:${agentId}`;
+}
+
+function readLastAgentChatHint(agentId: string): string | null {
+  try {
+    const v = localStorage.getItem(lastAgentChatStorageKey(agentId));
+    return v?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
+function writeLastAgentChatHint(agentId: string, chatId: string | null): void {
+  try {
+    const key = lastAgentChatStorageKey(agentId);
+    if (!chatId) {
+      localStorage.removeItem(key);
+      return;
+    }
+    localStorage.setItem(key, chatId);
+    // Resuming or opening a real chat ends an explicit fresh start.
+    localStorage.removeItem(lastAgentFreshStorageKey(agentId));
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
+/** Persist an explicit New chat so a reload does not resume the old thread. */
+function lastAgentFreshStorageKey(agentId: string): string {
+  return `godmode:lastAgentChatFresh:${agentId}`;
+}
+
+function readLastAgentFreshStart(agentId: string): boolean {
+  try {
+    return localStorage.getItem(lastAgentFreshStorageKey(agentId)) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeLastAgentFreshStart(agentId: string, fresh: boolean): void {
+  try {
+    const key = lastAgentFreshStorageKey(agentId);
+    if (fresh) localStorage.setItem(key, "1");
+    else localStorage.removeItem(key);
+  } catch {
+    // ignore quota / private mode
+  }
+}
+
+const VISITOR_PAGE_INTENTS = [
+  {
+    resourceId: "site:features",
+    label: "Features",
+    test: /\b(features?|what (can|does) godmode|capabilities|what is godmode)\b/i,
+  },
+  {
+    resourceId: "site:marketplace",
+    label: "Marketplace",
+    test: /\b(marketplace|plugins?|sell|seller|earn)\b/i,
+  },
+  {
+    resourceId: "site:pricing",
+    label: "Pricing",
+    test: /\b(pricing|price|cost|how much|plans?|subscriptions?)\b/i,
+  },
+  {
+    resourceId: "site:downloads",
+    label: "Downloads",
+    test: /\b(download|install|desktop|windows|macos|linux)\b/i,
+  },
+  {
+    resourceId: "site:security",
+    label: "Security",
+    test: /\b(security|secure|privacy)\b/i,
+  },
+] as const;
+
+function visitorPageIntent(text: string) {
+  const value = text.trim();
+  if (!value) return null;
+  return VISITOR_PAGE_INTENTS.find((item) => item.test.test(value)) ?? null;
+}
 
 interface UiMessage {
   id: string;
@@ -244,7 +355,11 @@ class PanelErrorBoundary extends Component<
         </div>
       );
     }
-    return this.props.children;
+    return (
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        {this.props.children}
+      </div>
+    );
   }
 }
 
@@ -271,28 +386,13 @@ function clampPanelPos(
   };
 }
 
-const AGENT_WINDOW_TABS = [
-  "projects",
-  "calendar",
-  "knowledge",
-  "bank",
-  "vault",
-  "notifications",
-  "support",
-] as const;
-
-type AgentWindowTab = (typeof AGENT_WINDOW_TABS)[number];
-
-function isAgentWindowTab(tab: PanelTab): tab is AgentWindowTab {
-  return (AGENT_WINDOW_TABS as readonly string[]).includes(tab);
-}
-
 function ChatHistoryMenu({
   chats,
   conversations,
   onOpenChat,
   onDeleteChat,
   onOpenConversation,
+  onNewChat,
 }: {
   chats: AiChat[];
   conversations: Array<{
@@ -303,6 +403,7 @@ function ChatHistoryMenu({
   onOpenChat: (id: string) => void;
   onDeleteChat: (id: string) => void;
   onOpenConversation: (id: string) => void;
+  onNewChat: () => void;
 }) {
   return (
     <DropdownMenu>
@@ -319,6 +420,10 @@ function ChatHistoryMenu({
         }
       />
       <DropdownMenuContent align="end" className="w-72">
+        <DropdownMenuItem onClick={onNewChat}>
+          <PlusIcon className="size-3.5" />
+          New chat
+        </DropdownMenuItem>
         <DropdownMenuLabel>Agent chats</DropdownMenuLabel>
         {chats.length === 0 && (
           <DropdownMenuItem disabled>No saved chats</DropdownMenuItem>
@@ -365,79 +470,9 @@ function ChatHistoryMenu({
   );
 }
 
-function ChatWindowTabs({
-  tab,
-  onTabChange,
-}: {
-  tab: PanelTab;
-  onTabChange: (tab: PanelTab) => void;
-}) {
-  const group = isAgentWindowTab(tab) ? "intelligence" : "chat";
-  const [agentTab, setAgentTab] = useState<AgentWindowTab>("projects");
-
-  useEffect(() => {
-    if (isAgentWindowTab(tab)) setAgentTab(tab);
-  }, [tab]);
-
-  const subtabClass = "min-w-max px-3 text-xs";
-  const topTabClass =
-    "inline-flex h-[calc(100%-1px)] min-w-0 flex-1 items-center justify-center rounded-md px-2 py-0.5 text-sm font-medium";
-
-  return (
-    <div className="flex min-w-0 shrink-0 flex-col gap-1 pt-1">
-      <div className="px-2">
-        <div
-          role="tablist"
-          aria-label="Social"
-          className="flex h-9 w-full items-center rounded-lg bg-muted p-[3px]"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={group === "chat"}
-            className={cn(
-              topTabClass,
-              group === "chat"
-                ? "bg-background text-foreground shadow-sm dark:bg-input/30 dark:text-foreground"
-                : "text-foreground/60 hover:text-foreground dark:text-muted-foreground dark:hover:text-foreground"
-            )}
-            onClick={() => onTabChange("chat")}
-          >
-            Chat
-          </button>
-          <AgentSearch
-            appearance="tab"
-            active={group === "intelligence"}
-            onActivate={() => onTabChange(agentTab)}
-          />
-        </div>
-      </div>
-      {group === "intelligence" && (
-        <Tabs
-          value={tab}
-          onValueChange={(value) => onTabChange(value as PanelTab)}
-          className="min-w-0"
-        >
-          <TabsList
-            variant="line"
-            className="h-auto w-full min-w-0 flex-nowrap justify-start overflow-x-auto px-1 pb-1.5"
-          >
-            <TabsTrigger value="projects" className={subtabClass}>Automations</TabsTrigger>
-            <TabsTrigger value="calendar" className={subtabClass}>Calendar</TabsTrigger>
-            <TabsTrigger value="knowledge" className={subtabClass}>Knowledge</TabsTrigger>
-            <TabsTrigger value="bank" className={subtabClass}>Bank</TabsTrigger>
-            <TabsTrigger value="vault" className={subtabClass}>Agent Vault</TabsTrigger>
-            <TabsTrigger value="notifications" className={subtabClass}>Notifications</TabsTrigger>
-            <TabsTrigger value="support" className={subtabClass}>Support</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      )}
-    </div>
-  );
-}
-
 export function IntelligencePanel({
   chromeLocks,
+  layout = "floating",
 }: {
   chromeLocks?: {
     lockClose?: boolean;
@@ -448,10 +483,14 @@ export function IntelligencePanel({
     onLockedCreate?: () => void;
     onActiveChatId?: (id: string | null) => void;
   };
+  /** `shell` = chat-first AppShell (fill parent, no floating chrome). */
+  layout?: "floating" | "shell";
 } = {}) {
+  const isShell = layout === "shell";
   const {
     panelOpen,
     setPanelOpen,
+    openPanel,
     autoSendPrompt,
     setAutoSendPrompt,
     pendingComposerImages,
@@ -485,7 +524,9 @@ export function IntelligencePanel({
     requestNewChat,
     clearNewChatRequest,
     toolAutonomy,
+    passengerMode,
     chatMode,
+    seedText,
     setSeedText,
     phoneCanGoBack,
     phoneGoBack,
@@ -496,8 +537,9 @@ export function IntelligencePanel({
   const onLockedClose = chromeLocks?.onLockedClose;
   const onLockedResize = chromeLocks?.onLockedResize;
   const onLockedCreate = chromeLocks?.onLockedCreate;
-  const { user, authenticated } = useTenant();
-  /** Discord directory for signed-in users and temporary visitors. */
+  const { user, authenticated, activeTenantId } = useTenant();
+  const isVisitor = isVisitorUser(user);
+  /** Directory is visible in the shell beside the chat. Visitors see public resources only. */
   const showChatDirectory = Boolean(user);
   const [installChannels, setInstallChannels] = useState<PublicChannelRow[]>(
     []
@@ -506,7 +548,7 @@ export function IntelligencePanel({
   const [cloudLobbyOnline, setCloudLobbyOnline] = useState(true);
   const [publicEntitlement, setPublicEntitlement] =
     useState<PublicChatEntitlement | null>(null);
-  const { status } = useAiStatus({ enabled: panelOpen });
+  const { status } = useAiStatus({ enabled: panelOpen || isShell });
   const [activeModel, setActiveModel] = useState<CatalogModel | null>(null);
   const [modelCatalog, setModelCatalog] = useState<CatalogModel[]>([]);
   const isMobile = useIsMobile();
@@ -524,27 +566,41 @@ export function IntelligencePanel({
   const { resolvedTheme } = useTheme();
   const isLight = resolvedTheme === "light";
   const isDmMode = chatTarget.kind === "conversation";
-  const agentDmRows = useMemo(() => {
-    const rows: Array<{ agentId: string; label: string }> = [
-      { agentId: "intelligence", label: "Intelligence" },
-    ];
-    if (user?.id) {
-      rows.push({
-        agentId: `user-${user.id}`,
-        label: "Digital You",
-      });
+  const homeLabel = useMemo(() => homeLabelFromUser(user), [user]);
+  const digitalHomeLabel = useMemo(
+    () => `Digital ${homeLabel}`,
+    [homeLabel]
+  );
+  const homeAgentId = !isVisitor && user?.id ? `user-${user.id}` : null;
+
+  // Visitors never own a persona or specialized agent. Their turns stay on
+  // Intelligence even if the UI was restored from an earlier signed-in state.
+  useEffect(() => {
+    if (!isVisitor) return;
+    if (activeAgentId !== VISITOR_AGENT_ID) {
+      setActiveAgentId(VISITOR_AGENT_ID);
     }
-    const seen = new Set(rows.map((r) => r.agentId));
-    for (const c of [...installChannels, ...cloudChannels]) {
-      if (!c.agentId || seen.has(c.agentId)) continue;
-      seen.add(c.agentId);
-      rows.push({ agentId: c.agentId, label: `#${c.slug}` });
+    if (chatTarget.kind !== "agent" || chatTarget.agentId !== VISITOR_AGENT_ID) {
+      setChatTarget({ kind: "agent", agentId: VISITOR_AGENT_ID });
     }
-    return rows;
-  }, [user?.id, installChannels, cloudChannels]);
+    if (panelTab !== "chat") setPanelTab("chat");
+  }, [
+    activeAgentId,
+    chatTarget,
+    isVisitor,
+    panelTab,
+    setActiveAgentId,
+    setChatTarget,
+    setPanelTab,
+  ]);
+
+  /** Specialized agents only (not Intelligence, persona, or channel-*). */
+  const [otherAgents, setOtherAgents] = useState<
+    Array<{ agentId: string; label: string }>
+  >([]);
   // Possess public channel agents when Chat is on that public conversation.
   useEffect(() => {
-    if (chatTarget.kind !== "conversation") return;
+    if (isVisitor || chatTarget.kind !== "conversation") return;
     const channel = [...installChannels, ...cloudChannels].find(
       (c) => c.id === chatTarget.conversationId
     );
@@ -556,12 +612,13 @@ export function IntelligencePanel({
     chatTarget,
     cloudChannels,
     installChannels,
+    isVisitor,
     setActiveAgentId,
   ]);
 
   // When Chat is on a channel-agent DM, possess that agent for secondary tabs.
   useEffect(() => {
-    if (chatTarget.kind !== "conversation") return;
+    if (isVisitor || chatTarget.kind !== "conversation") return;
     const conv = dmConversations.find((c) => c.id === chatTarget.conversationId);
     if (!conv || conv.kind === "public") return;
     const agentMember = conv.members.find(
@@ -574,25 +631,16 @@ export function IntelligencePanel({
     activeAgentId,
     chatTarget,
     dmConversations,
+    isVisitor,
     setActiveAgentId,
   ]);
-  const allowedTabs: PanelTab[] = [
-    "chat",
-    "support",
-    "notifications",
-    "calendar",
-    "projects",
-    "knowledge",
-    "bank",
-    "vault",
-  ];
-  const effectiveTab: PanelTab = allowedTabs.includes(panelTab)
-    ? panelTab
-    : "chat";
+  // Product surfaces moved to the Directory tree and unified drawer. The chat
+  // window itself is always the conversation pane.
+  const effectiveTab: PanelTab = "chat";
   const userTooling = sharesUserTooling(activeAgentId);
   useAgentMentionSources(
     activeAgentId,
-    !isDmMode && panelOpen && effectiveTab === "chat"
+    !isDmMode && (panelOpen || isShell) && effectiveTab === "chat"
   );
   const activeConversationId =
     chatTarget.kind === "conversation" ? chatTarget.conversationId : null;
@@ -629,21 +677,28 @@ export function IntelligencePanel({
       : null;
   // Cloud lobby needs a seat/Seller/paid Inference. This-install `#local`
   // unlocks for any signed-in non-temporary account (installLocalOk).
-  const publicChatLocked = Boolean(activePublicConversation) &&
-    (activePublicConversation?.plane === "cloud"
-      ? publicEntitlement?.ok !== true
-      : publicEntitlement?.installLocalOk !== true);
-  const channelAgentWriteLocked = useMemo(() => {
-    if (!activeAgentId.startsWith("channel-")) return false;
-    const row = [...installChannels, ...cloudChannels].find(
-      (c) => c.agentId === activeAgentId
-    );
-    return row?.viewerRole !== "admin";
-  }, [activeAgentId, cloudChannels, installChannels]);
-
+  const publicChatLocked =
+    Boolean(activePublicConversation) &&
+    (isVisitor ||
+      (activePublicConversation?.plane === "cloud"
+        ? publicEntitlement?.ok !== true
+        : publicEntitlement?.installLocalOk !== true));
+  // Directory is visible in the shell beside the chat. Fetch lobbies and
+  // specialized agents for signed-in users whenever the shell/panel is open.
   useEffect(() => {
-    if (!user || !panelOpen || effectiveTab !== "chat") return;
+    if (!user) return;
+    if (!isShell && (!panelOpen || effectiveTab !== "chat")) return;
     let cancelled = false;
+    if (isVisitor) {
+      setInstallChannels([]);
+      setCloudChannels([]);
+      setCloudLobbyOnline(false);
+      setPublicEntitlement(null);
+      setOtherAgents([]);
+      return () => {
+        cancelled = true;
+      };
+    }
     void fetchDmDirectory()
       .then((res) => {
         if (cancelled) return;
@@ -659,10 +714,35 @@ export function IntelligencePanel({
         setCloudChannels([]);
         setCloudLobbyOnline(false);
       });
+    void fetchAiAgents()
+      .then((res) => {
+        if (cancelled) return;
+        const rows = res.agents
+          .filter((a) => a.enabled && !a.isTemplate)
+          .filter((a) => a.id !== "intelligence")
+          .filter((a) => !isPersonaAgent(a.id))
+          .filter((a) => !isChannelAgentId(a.id))
+          .map((a) => ({
+            agentId: a.id,
+            label: a.name?.trim() || a.id,
+          }));
+        setOtherAgents(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setOtherAgents([]);
+      });
     return () => {
       cancelled = true;
     };
-  }, [user, panelOpen, effectiveTab, refreshDmConversations]);
+  }, [
+    user,
+    activeTenantId,
+    isVisitor,
+    panelOpen,
+    isShell,
+    effectiveTab,
+    refreshDmConversations,
+  ]);
 
   const activeConversation =
     activeConversationId
@@ -699,6 +779,10 @@ export function IntelligencePanel({
   const [tourLines, setTourLines] = useState<Array<{ label: string; say: string }>>([]);
   const [holdTourReply, setHoldTourReply] = useState(false);
   const [guideChoice, setGuideChoice] = useState<GuideChoiceCard | null>(null);
+  const [secureCapture, setSecureCapture] = useState<SecureCaptureCard | null>(
+    null
+  );
+  const [inlineAuth, setInlineAuth] = useState(false);
   const allowanceOutNudgedRef = useRef(false);
   const tourReplyId = useMemo(() => {
     if (tourLines.length === 0) return null;
@@ -709,13 +793,27 @@ export function IntelligencePanel({
     return null;
   }, [messages, tourLines.length]);
   const [chats, setChats] = useState<AiChat[]>([]);
-  const [directoryOpen, setDirectoryOpen] = useState(false);
+  const shellChrome = useOptionalChatShellChrome();
+  const selectedResourceId =
+    shellChrome?.drawer?.kind === "public-resource"
+      ? shellChrome.drawer.resourceId
+      : null;
+  const [localDirectoryOpen, setLocalDirectoryOpen] = useState(false);
+  const directoryOpen = shellChrome?.directoryOpen ?? localDirectoryOpen;
+  const setDirectoryOpen =
+    shellChrome?.setDirectoryOpen ?? setLocalDirectoryOpen;
+  /** Directory sheet is mobile-only. Desktop docks the rail when open. */
+  const directoryAsSheet = isMobile;
   const [activeChatId, setActiveChatId] = useState<string | null>(null);
+  /** When true, skip auto-resume until the user sends or picks History. */
+  const forceNewChatRef = useRef(false);
+  const resumeInFlightRef = useRef<string | null>(null);
   const kanbanTodoCards = useKanbanTodosForChat(
     activeAgentId,
     activeChatId,
     !isDmMode && effectiveTab === "chat"
   );
+  const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   // "Engine vs Work" UI state: whether the active agent is shared TO the user
   // (so chats save to THEIR workspace), the opt-in to contribute new memories
@@ -1081,18 +1179,27 @@ export function IntelligencePanel({
       .then((a) => {
         if (cancelled) return;
         setAgentShared(Boolean(a.shared));
-        setAgentName(displayNameForAgent(a.id, a.name));
+        // Persona chat is named after the user: Digital You, Digital <firstName>, etc.
+        setAgentName(
+          isPersonaAgent(a.id)
+            ? digitalHomeLabel
+            : displayNameForAgent(a.id, a.name)
+        );
       })
       .catch(() => {
         if (!cancelled) {
           setAgentShared(false);
-          setAgentName(fallbackAgentLabel(activeAgentId));
+          setAgentName(
+            isPersonaAgent(activeAgentId)
+              ? digitalHomeLabel
+              : fallbackAgentLabel(activeAgentId)
+          );
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [activeAgentId]);
+  }, [activeAgentId, digitalHomeLabel]);
 
   // Resolve whether the open chat is already a collaborative shared session.
   useEffect(() => {
@@ -1130,12 +1237,18 @@ export function IntelligencePanel({
     }
   }, [activeChatId, activeAgentId]);
 
+  // Seed text from launchers / Edit into the composer.
+  useEffect(() => {
+    if (!seedText) return;
+    setInput(seedText);
+    setSeedText("");
+  }, [seedText, setSeedText]);
+
   const loadChat = useCallback(
-    async (chatId: string) => {
+    async (chatId: string, opts?: { agentId?: string }): Promise<boolean> => {
       try {
         const stored = await fetchAiMessages(chatId);
-        setMessages(
-          stored.map((m) => {
+        const loadedMessages = stored.map((m) => {
             const answer =
               m.role === "user"
                 ? m.content.text ?? ""
@@ -1172,15 +1285,147 @@ export function IntelligencePanel({
               thinking: m.content.thinking ?? null,
               parts,
             };
-          })
-        );
+          });
+        setMessages(loadedMessages);
+        const lastGuideAction = [...loadedMessages]
+          .reverse()
+          .flatMap((m) => (m.role === "assistant" ? m.parts ?? [] : []))
+          .map((part) =>
+            part.kind === "tool" && part.result
+              ? guideUiActionFromToolResult(part.result)
+              : null
+          )
+          .find((action) => action?.type === "guide_choice");
+        if (lastGuideAction && lastGuideAction.type === "guide_choice") {
+          setGuideChoice({
+            question: lastGuideAction.question,
+            why: lastGuideAction.why ?? "",
+            options: lastGuideAction.options,
+          });
+        }
         setActiveChatId(chatId);
+        forceNewChatRef.current = false;
+        const agentForHint = opts?.agentId ?? activeAgentId;
+        if (agentForHint) writeLastAgentChatHint(agentForHint, chatId);
+        return true;
       } catch {
         setErrorMsg("Failed to load chat");
         setErrorCode(null);
+        return false;
       }
     },
-    []
+    [activeAgentId]
+  );
+
+  const resumeLatestAgentChat = useCallback(
+    async (agentId: string) => {
+      if (!agentId || isDmMode) return;
+      if (forceNewChatRef.current) return;
+      if (readLastAgentFreshStart(agentId)) return;
+      if (resumeInFlightRef.current === agentId) return;
+      resumeInFlightRef.current = agentId;
+      try {
+        const hint = readLastAgentChatHint(agentId);
+        if (hint) {
+          const ok = await loadChat(hint, { agentId });
+          if (ok) return;
+          writeLastAgentChatHint(agentId, null);
+        }
+        const list = await fetchAiChats({ agentId });
+        const latest = list[0];
+        if (latest?.id) {
+          await loadChat(latest.id, { agentId });
+        }
+      } catch {
+        // leave empty starter; user can still send
+      } finally {
+        if (resumeInFlightRef.current === agentId) {
+          resumeInFlightRef.current = null;
+        }
+      }
+    },
+    [isDmMode, loadChat]
+  );
+
+  const onDirectorySelectAgent = useCallback(
+    (id: string, label?: string, section?: AgentDrawerSection) => {
+      if (isVisitor && id !== VISITOR_AGENT_ID) return;
+      if (isChannelAgentId(id)) {
+        void ensureAgentDm(id)
+          .then((res) => {
+            setChatTarget({
+              kind: "conversation",
+              conversationId: res.conversation.id,
+            });
+            setActiveAgentId(id, { retainChatTarget: true });
+            setPanelTab("chat");
+            if (!isVisitor) shellChrome?.openAgentDrawer(id, { label });
+            void refreshDmConversations();
+            if (directoryAsSheet) setDirectoryOpen(false);
+          })
+          .catch((err) => {
+            toast.error(
+              err instanceof Error
+                ? err.message
+                : "Could not open channel agent DM"
+            );
+          });
+        return;
+      }
+      // Persona / specialist rows select the chat target and keep the right
+      // drawer open on that agent's own surfaces. The left sheet may still
+      // close on narrow screens.
+      setChatTarget({ kind: "agent", agentId: id });
+      setActiveAgentId(id);
+      setPanelTab("chat");
+      if (!isVisitor) {
+        shellChrome?.openAgentDrawer(id, {
+          label,
+          ...(section ? { section } : {}),
+        });
+      }
+      if (directoryAsSheet) setDirectoryOpen(false);
+    },
+    [
+      directoryAsSheet,
+      isVisitor,
+      refreshDmConversations,
+      setActiveAgentId,
+      setChatTarget,
+      setDirectoryOpen,
+      setPanelTab,
+      shellChrome,
+    ]
+  );
+
+  const onDirectorySelectConversation = useCallback(
+    (id: string) => {
+      if (isVisitor) return;
+      setChatTarget({ kind: "conversation", conversationId: id });
+      if (directoryAsSheet) setDirectoryOpen(false);
+    },
+    [directoryAsSheet, isVisitor, setChatTarget, setDirectoryOpen]
+  );
+
+  const onDirectorySelectCloudChannel = useCallback(
+    (slug: string) => {
+      if (isVisitor) return;
+      const cloudRow = cloudChannels.find((c) => c.slug === slug);
+      if (!cloudRow) return;
+      setChatTarget({
+        kind: "conversation",
+        conversationId: cloudRow.id,
+      });
+      if (directoryAsSheet) setDirectoryOpen(false);
+    },
+    [cloudChannels, directoryAsSheet, isVisitor, setChatTarget, setDirectoryOpen]
+  );
+
+  const onOpenPublicResource = useCallback(
+    (resourceId: string) => {
+      shellChrome?.openPublicResourceDrawer(resourceId);
+    },
+    [shellChrome]
   );
 
   const recoverAfterBridgeDrop = useCallback(
@@ -1320,8 +1565,8 @@ export function IntelligencePanel({
       const say = detail?.say?.trim();
       if (!say) return;
       setHoldTourReply(true);
-      // Phone narration lives on GraphTourCaption while Social is dismissed.
-      // Do not also dump tour lines into the chat transcript.
+      // Phone narration stays in the chat composer cards. Do not also dump
+      // tour lines into the chat transcript.
       if (isPhoneViewport()) return;
       setTourLines((prev) => [
         ...prev,
@@ -1354,14 +1599,33 @@ export function IntelligencePanel({
         options: detail.options,
       });
     };
+    const onSecureCapture = (ev: Event) => {
+      const detail = (ev as CustomEvent<SecureCaptureCard>).detail;
+      if (!detail?.reason?.trim()) return;
+      setSecureCapture({
+        reason: detail.reason,
+        blockerKind: detail.blockerKind ?? "other",
+        surface: detail.surface,
+        sessionId: detail.sessionId,
+        fields: Array.isArray(detail.fields) ? detail.fields : [],
+        choices: Array.isArray(detail.choices) ? detail.choices : [],
+      });
+    };
     const onCloudDone = () => setHoldTourReply(false);
     const onOfferDone = () => setHoldTourReply(false);
+    const onInlineAuth = () => {
+      setInlineAuth(true);
+      setGuideChoice(null);
+      setSecureCapture(null);
+    };
     window.addEventListener(GRAPH_TOUR_LINE_EVENT, onLine);
     window.addEventListener(GRAPH_TOUR_RESET_EVENT, onReset);
     window.addEventListener(GRAPH_TOUR_DONE_EVENT, onDone);
     window.addEventListener(CLOUD_GUIDE_DONE_EVENT, onCloudDone);
     window.addEventListener(INFERENCE_OFFER_DONE_EVENT, onOfferDone);
     window.addEventListener(GUIDE_CHOICE_EVENT, onChoice);
+    window.addEventListener(SECURE_CAPTURE_EVENT, onSecureCapture);
+    window.addEventListener("godmode:open-inline-auth", onInlineAuth);
     return () => {
       window.removeEventListener(GRAPH_TOUR_LINE_EVENT, onLine);
       window.removeEventListener(GRAPH_TOUR_RESET_EVENT, onReset);
@@ -1369,10 +1633,16 @@ export function IntelligencePanel({
       window.removeEventListener(CLOUD_GUIDE_DONE_EVENT, onCloudDone);
       window.removeEventListener(INFERENCE_OFFER_DONE_EVENT, onOfferDone);
       window.removeEventListener(GUIDE_CHOICE_EVENT, onChoice);
+      window.removeEventListener(SECURE_CAPTURE_EVENT, onSecureCapture);
+      window.removeEventListener("godmode:open-inline-auth", onInlineAuth);
       // Do not cancelGraphTour() here: on phone the tour dismisses Social so
       // the Graph stays visible, which unmounts this panel mid-tour.
     };
   }, []);
+
+  useEffect(() => {
+    if (!isVisitor) setInlineAuth(false);
+  }, [isVisitor]);
 
   useEffect(() => {
     activeChatIdRef.current = activeChatId;
@@ -1555,10 +1825,21 @@ export function IntelligencePanel({
     setTourLines([]);
     setHoldTourReply(false);
     setGuideChoice(null);
+    setSecureCapture(null);
     setEmptyOnboardingStep("entry");
     setActiveChatId(null);
     allowanceOutNudgedRef.current = false;
-  }, [chatTarget]);
+    forceNewChatRef.current = false;
+    void resumeLatestAgentChat(chatTarget.agentId);
+  }, [chatTarget, resumeLatestAgentChat]);
+
+  // Continuous thread: resume latest ChatSession for this agent on first open
+  // (activeChatId is not persisted across browsers) (#872).
+  useEffect(() => {
+    if (chatTarget.kind !== "agent" || isDmMode) return;
+    if (activeChatIdRef.current || forceNewChatRef.current) return;
+    void resumeLatestAgentChat(chatTarget.agentId);
+  }, [chatTarget, isDmMode, resumeLatestAgentChat]);
 
   const newChat = () => {
     abortRef.current?.();
@@ -1567,11 +1848,19 @@ export function IntelligencePanel({
     setTourLines([]);
     setHoldTourReply(false);
     setGuideChoice(null);
+    setSecureCapture(null);
     blockCanonicalPlansRef.current = false;
     setEmptyOnboardingStep("entry");
     allowanceOutNudgedRef.current = false;
+    forceNewChatRef.current = true;
+    const newChatAgentId =
+      chatTarget.kind === "agent" ? chatTarget.agentId : activeAgentId;
+    if (newChatAgentId) {
+      writeLastAgentChatHint(newChatAgentId, null);
+      writeLastAgentFreshStart(newChatAgentId, true);
+    }
     if (isDmMode) {
-      setChatTarget({ kind: "agent", agentId: activeAgentId });
+      setChatTarget({ kind: "agent", agentId: newChatAgentId });
     } else {
       setActiveChatId(null);
     }
@@ -1632,24 +1921,9 @@ export function IntelligencePanel({
     setGuideChoice(canonicalGuideChoice());
   }, []);
 
-  const handleEntryAction = (actionId: IntelligenceEntryActionId) => {
+  const handleEntryAction = (_actionId: IntelligenceEntryActionId) => {
     if (busy) return;
-    if (actionId === "login") {
-      setEmptyOnboardingStep("login");
-      return;
-    }
-    setEmptyOnboardingStep("entry");
-    setErrorMsg(null);
-    setErrorCode(null);
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `a-explore-${Date.now()}`,
-        role: "assistant",
-        text: INTELLIGENCE_EXPLORE_MESSAGE,
-      },
-    ]);
-    setGuideChoice(canonicalGuideChoice());
+    setEmptyOnboardingStep("login");
   };
 
   const handleVisitorSignup = () => {
@@ -1702,9 +1976,18 @@ export function IntelligencePanel({
     // Typing a freeform question leaves Explore buy cards behind so the user
     // bubble is not sandwiched between the intro and Plans.
     setGuideChoice(null);
+    setSecureCapture(null);
     blockCanonicalPlansRef.current = true;
     setErrorMsg(null);
     setErrorCode(null);
+
+    if (isVisitor && isDmMode) {
+      setChatTarget({ kind: "agent", agentId: VISITOR_AGENT_ID });
+      return;
+    }
+    const visitorPage =
+      isVisitor && !isDmMode ? visitorPageIntent(text) : null;
+    const turnAgentId = isVisitor ? VISITOR_AGENT_ID : activeAgentId;
 
     if (isDmMode && activeConversationId) {
       if (publicChatLocked) {
@@ -1792,7 +2075,7 @@ export function IntelligencePanel({
       const artifactSources = await Promise.all(
         artifactMentions.map(async (a) => {
           try {
-            const r = await fetchAiArtifact(a.id, activeAgentId, true);
+            const r = await fetchAiArtifact(a.id, turnAgentId, true);
             return {
               id: `artifact:${a.id}`,
               label: a.name,
@@ -1835,11 +2118,12 @@ export function IntelligencePanel({
         history,
         platformContext,
         images,
-        agentId: activeAgentId,
+        agentId: turnAgentId,
         contributeMemory: agentShared ? contributeMemory : undefined,
         chatMode,
         toolAutonomy,
-        autoAcceptTools: toolAutonomy === "full",
+        passengerMode,
+        autoAcceptTools: toolAutonomy === "full" || passengerMode,
         interestId,
         pathId,
         clientOs:
@@ -1851,6 +2135,8 @@ export function IntelligencePanel({
         onChatId: (chatId) => {
           activeChatIdRef.current = chatId;
           if (!activeChatId) setActiveChatId(chatId);
+          forceNewChatRef.current = false;
+          if (turnAgentId) writeLastAgentChatHint(turnAgentId, chatId);
         },
         onStatus: ({ message }) => {
           setMessages((prev) =>
@@ -1904,11 +2190,55 @@ export function IntelligencePanel({
             "openBrowserStage" in result &&
             (result as { openBrowserStage?: boolean }).openBrowserStage
           ) {
-            window.dispatchEvent(new CustomEvent("godmode:open-browser"));
+            const sessionId =
+              "sessionId" in result &&
+              typeof (result as { sessionId?: unknown }).sessionId === "string"
+                ? (result as { sessionId: string }).sessionId
+                : "id" in result &&
+                    typeof (result as { id?: unknown }).id === "string"
+                  ? (result as { id: string }).id
+                  : null;
+            window.dispatchEvent(
+              new CustomEvent("godmode:open-browser-canvas", {
+                detail: { sessionId },
+              })
+            );
+          }
+          if (
+            !isError &&
+            name === "computer_session_create" &&
+            result &&
+            typeof result === "object"
+          ) {
+            const sessionId =
+              "sessionId" in result &&
+              typeof (result as { sessionId?: unknown }).sessionId === "string"
+                ? (result as { sessionId: string }).sessionId
+                : "id" in result &&
+                    typeof (result as { id?: unknown }).id === "string"
+                  ? (result as { id: string }).id
+                  : null;
+            window.dispatchEvent(
+              new CustomEvent("godmode:open-computer-canvas", {
+                detail: { sessionId },
+              })
+            );
           }
           if (!isError) {
             const uiAction = guideUiActionFromToolResult(result);
-            if (uiAction) applyGuideUiAction(uiAction);
+            if (uiAction) {
+              if (uiAction.type === "open_public_resource") {
+                onOpenPublicResource(uiAction.resourceId);
+              } else {
+                // An explicit ask_guide_choice result from this turn must render
+                // even after a freeform send; the guard only suppresses old
+                // Explore-card reinjection.
+                if (uiAction.type === "guide_choice") {
+                  blockCanonicalPlansRef.current = false;
+                }
+                applyGuideUiAction(uiAction);
+              }
+            }
           }
           sync();
         },
@@ -1951,11 +2281,22 @@ export function IntelligencePanel({
             String(error ?? "").trim() ||
             "Chat connection dropped. Try sending again.";
           const staleFromMsg = raw.includes("CURSOR_SESSION_STALE");
-          const errorText = raw.replace(/^CURSOR_SESSION_STALE:\s*/i, "");
+          const toolUseFailure =
+            /tool_use_failed|Tool choice is none|model called a tool/i.test(raw);
+          const errorText = toolUseFailure
+            ? visitorPage
+              ? `I opened the ${visitorPage.label} page in the right sidebar. Ask me anything about it.`
+              : "I hit a tool error while preparing that answer. Try asking again in a shorter sentence."
+            : raw.replace(/^CURSOR_SESSION_STALE:\s*/i, "");
           const convertLine = meta?.convertHint
             ? `\n\n${meta.convertHint}`
             : "";
-          const display = `⚠️ ${errorText}${convertLine}`;
+          const display = toolUseFailure
+            ? errorText
+            : `⚠️ ${errorText}${convertLine}`;
+          if (toolUseFailure && visitorPage) {
+            onOpenPublicResource(visitorPage.resourceId);
+          }
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantId
@@ -1972,7 +2313,7 @@ export function IntelligencePanel({
                 : m
             )
           );
-          setErrorMsg(errorText);
+          setErrorMsg(toolUseFailure ? null : errorText);
           setErrorCode(
             code === "CURSOR_SESSION_STALE" || staleFromMsg
               ? "CURSOR_SESSION_STALE"
@@ -1989,6 +2330,8 @@ export function IntelligencePanel({
         },
         onToolConfirmRequired: (payload) => {
           builder.onToolConfirmRequired(payload.toolCallId, {
+            name: payload.name,
+            args: payload.args,
             previewDiff: payload.previewDiff,
             previewError: payload.previewError,
           });
@@ -2006,14 +2349,21 @@ export function IntelligencePanel({
 
   // Auto-send onboarding or launcher prompts (e.g. "Create New Agent").
   useEffect(() => {
-    if (!autoSendPrompt || !panelOpen || effectiveTab !== "chat" || busy) return;
+    if (
+      !autoSendPrompt ||
+      !(panelOpen || isShell) ||
+      effectiveTab !== "chat" ||
+      busy
+    ) {
+      return;
+    }
     const text = autoSendPrompt;
     const images = pendingComposerImages.slice();
     setAutoSendPrompt(null);
     setPendingComposerImages([]);
     void send({ text, images, mentionIds: [] });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoSendPrompt, panelOpen, panelTab, busy, setAutoSendPrompt]);
+  }, [autoSendPrompt, panelOpen, isShell, panelTab, busy, setAutoSendPrompt]);
 
   const resolveInlineToolConfirm = useCallback((toolCallId: string, approved: boolean) => {
     const builder = pendingConfirmRef.current;
@@ -2079,20 +2429,26 @@ export function IntelligencePanel({
     catalogGodModeInference.find((m) => m.active) ??
     catalogGodModeInference[0] ??
     null;
-  const shownModel = authenticated ? activeModel : signedOutModel;
+  const shownModel = isVisitor
+    ? null
+    : authenticated
+      ? activeModel
+      : signedOutModel;
 
-  const modelLabel =
-    shownModel?.label ??
-    (!authenticated
-      ? "Select model"
-      : running
-        ? status?.modelName?.replace(/\.gguf$/i, "") ?? "Model"
-        : status?.state === "starting"
-          ? "Starting…"
-          : "Select model");
+  const modelLabel = isVisitor
+    ? VISITOR_MODEL_LABEL
+    : shownModel?.label ??
+      (!authenticated
+        ? "Select model"
+        : running
+          ? status?.modelName?.replace(/\.gguf$/i, "") ?? "Model"
+          : status?.state === "starting"
+            ? "Starting…"
+            : "Select model");
 
-  const modelDotClass =
-    shownModel?.source === "local"
+  const modelDotClass = isVisitor
+    ? "bg-sky-500"
+    : shownModel?.source === "local"
       ? running
         ? "bg-emerald-500"
         : status?.state === "starting"
@@ -2104,6 +2460,7 @@ export function IntelligencePanel({
 
   const handleCatalogSelect = useCallback(
     async (model: CatalogModel) => {
+      if (isVisitor) return;
       try {
         const res = await selectIntelligenceModel({
           id: model.id,
@@ -2114,24 +2471,35 @@ export function IntelligencePanel({
           endpointId: model.endpointId,
           transport: model.transport,
         });
-        if (!res.active || typeof res.active.id !== "string") {
-          throw new Error("Model catalog returned no active model");
+        // select_model is queued as a durable operation; the action can resolve
+        // before the new active model is reflected in the catalog. Poll briefly.
+        let active =
+          res.active && typeof res.active.id === "string" ? res.active : null;
+        for (let attempt = 0; !active && attempt < 20; attempt++) {
+          await new Promise((resolve) => setTimeout(resolve, 250));
+          const catalog = await fetchModelCatalog();
+          if (catalog.active && catalog.active.id === model.id) {
+            active = catalog.active;
+          }
         }
-        setActiveModel(res.active);
+        if (!active) {
+          throw new Error("Model switch did not apply");
+        }
+        setActiveModel(active);
         setModelCatalog((prev) =>
           prev
             .filter((m) => m && typeof m.id === "string")
-            .map((m) => ({ ...m, active: m.id === res.active.id }))
+            .map((m) => ({ ...m, active: m.id === active.id }))
         );
         window.dispatchEvent(new Event("godmode:model-selected"));
-        toast.success(`Using ${res.active.label}`);
+        toast.success(`Using ${active.label}`);
       } catch (err) {
         toast.error(
           err instanceof Error ? err.message : "Failed to switch model"
         );
       }
     },
-    []
+    [isVisitor]
   );
 
   useEffect(() => {
@@ -2226,9 +2594,9 @@ export function IntelligencePanel({
     setPanelHeight,
   ]);
 
-  if (!panelOpen) return null;
+  if (!isShell && !panelOpen) return null;
   // Phone: open (playfield fullscreen) or closed only. Minimized is treated as closed.
-  if (isPhone && panelMinimized) return null;
+  if (!isShell && isPhone && panelMinimized) return null;
 
   const panelAccent = isDmMode ? "#38bdf8" : "#a78bfa";
   const panelShadow = isLight
@@ -2237,48 +2605,55 @@ export function IntelligencePanel({
   const panelBorder = isLight ? `${panelAccent}55` : `${panelAccent}88`;
   const panelBorderMax = isLight ? `${panelAccent}40` : `${panelAccent}66`;
 
+  const shellAsideStyle: CSSProperties | undefined = isShell
+    ? undefined
+    : isPhone
+      ? {
+          top: "var(--graph-top-chrome-band, 5.625rem)",
+          bottom: "var(--graph-composer-band, 7.25rem)",
+          borderColor: panelBorderMax,
+        }
+      : isMaximized
+        ? {
+            left: bounds.x,
+            top: bounds.y,
+            width: bounds.width,
+            height: bounds.height,
+            maxWidth: bounds.width,
+            maxHeight: bounds.height,
+            borderColor: panelBorderMax,
+          }
+        : {
+            left: pos.x,
+            top: pos.y,
+            width: currentWidth,
+            height: currentHeight,
+            maxWidth: bounds.width,
+            maxHeight: bounds.height,
+            borderColor: panelBorder,
+            boxShadow: panelShadow,
+          };
+
   return (
     <aside
       ref={asideRef}
-      style={
-        isPhone
-          ? {
-              top: "var(--graph-top-chrome-band, 5.625rem)",
-              bottom: "var(--graph-composer-band, 7.25rem)",
-              borderColor: panelBorderMax,
-            }
-          : isMaximized
-            ? {
-                left: bounds.x,
-                top: bounds.y,
-                width: bounds.width,
-                height: bounds.height,
-                maxWidth: bounds.width,
-                maxHeight: bounds.height,
-                borderColor: panelBorderMax,
-              }
-            : {
-                left: pos.x,
-                top: pos.y,
-                width: currentWidth,
-                height: currentHeight,
-                maxWidth: bounds.width,
-                maxHeight: bounds.height,
-                borderColor: panelBorder,
-                boxShadow: panelShadow,
-              }
-      }
+      style={shellAsideStyle}
       className={cn(
-        "flex min-h-0 flex-col overflow-hidden bg-muted text-foreground shadow-xl",
-        isPhone
-          ? cn(
-              "fixed inset-x-0 rounded-t-xl border-t",
-              GRAPH_CHAT_WINDOW_Z
+        "flex min-h-0 flex-col overflow-hidden text-foreground",
+        isShell
+          ? "relative min-h-0 w-full flex-1 border-0 bg-background shadow-none"
+          : cn(
+              "bg-muted shadow-xl",
+              isPhone
+                ? cn(
+                    "fixed inset-x-0 rounded-t-xl border-t",
+                    GRAPH_CHAT_WINDOW_Z
+                  )
+                : `absolute ${GRAPH_CHAT_WINDOW_Z} rounded-xl border-2 shadow-2xl`
             )
-          : `absolute ${GRAPH_CHAT_WINDOW_Z} rounded-xl border-2 shadow-2xl`
       )}
     >
-      {!isPhone && !isMaximized && !lockResize && (
+      {!isShell && !isPhone && !isMaximized && !lockResize && (
         <>
           <div
             role="separator"
@@ -2315,12 +2690,15 @@ export function IntelligencePanel({
         </>
       )}
 
+      {!isShell ? (
       <div
         className="h-1 w-full shrink-0"
         style={{ backgroundColor: panelAccent }}
         aria-hidden
       />
+      ) : null}
 
+      {!isShell ? (
       <header
         data-floating-title
         data-window-id="chat"
@@ -2432,116 +2810,114 @@ export function IntelligencePanel({
           </Button>
         </div>
       </header>
+      ) : null}
 
       <div
         data-phone-sole-scroll={
-          isPhone && effectiveTab !== "chat" ? "" : undefined
+          // Graph floating phone sheets only. Shell keeps a real flex column so
+          // Profile tabs fill the pane and pin the footer.
+          !isShell && isPhone && effectiveTab !== "chat" ? "" : undefined
         }
         className={cn(
-          "min-h-0 flex-1",
-          // Phone non-chat tabs: sheet owns scroll (zoom + overflow-hidden clips).
-          // Chat keeps a nested flex scrollport for the message list.
-          isPhone && effectiveTab !== "chat"
-            ? "overflow-y-auto overscroll-y-contain touch-pan-y"
-            : "flex flex-col overflow-hidden"
+          "flex min-h-0 flex-1 overflow-hidden",
+          // Desktop with directory rail (hidden while unified drawer owns a pane).
+          showChatDirectory &&
+            !directoryAsSheet &&
+            (isShell || effectiveTab === "chat")
+            ? "flex-row"
+            : "flex-col",
+          // Floating Graph phone: sole scrollport for tall Profile tabs.
+          !isShell &&
+            isPhone &&
+            effectiveTab !== "chat" &&
+            "overflow-y-auto overscroll-y-contain touch-pan-y"
         )}
         style={
           {
-            zoom: contentDensity,
-            ["--gm-window-density"]: String(contentDensity),
+            // Zoom on the shell flex column breaks height containment on mobile.
+            ...(isShell
+              ? { ["--gm-window-density"]: String(contentDensity) }
+              : {
+                  zoom: contentDensity,
+                  ["--gm-window-density"]: String(contentDensity),
+                }),
             WebkitOverflowScrolling: "touch",
           } as CSSProperties
         }
       >
-      <ChatWindowTabs tab={effectiveTab} onTabChange={setPanelTab} />
+      {showChatDirectory &&
+      (isShell || effectiveTab === "chat") &&
+      directoryAsSheet ? (
+        <Sheet open={directoryOpen} onOpenChange={setDirectoryOpen}>
+          <SheetContent side="left" className="w-[min(92vw,18rem)] p-0">
+            <SheetHeader className="sr-only">
+              <SheetTitle>Directory</SheetTitle>
+            </SheetHeader>
+            <ChatDirectorySidebar
+              homeLabel={homeLabel}
+              homeAgentId={homeAgentId}
+              otherAgents={otherAgents}
+              chatTarget={chatTarget}
+              conversations={
+                isVisitor
+                  ? []
+                  : dmConversations.filter(
+                      (c) => c.kind === "direct" || c.kind === "group"
+                    )
+              }
+              installChannels={installChannels}
+              cloudChannels={cloudChannels}
+              cloudLobbyOnline={cloudLobbyOnline}
+              entitlement={publicEntitlement}
+              isVisitor={isVisitor}
+              selectedResourceId={selectedResourceId}
+              className="w-full border-0"
+              onSelectAgent={onDirectorySelectAgent}
+              onSelectConversation={onDirectorySelectConversation}
+              onSelectCloudChannel={onDirectorySelectCloudChannel}
+              onOpenResource={onOpenPublicResource}
+              onCreated={() => void refreshDmConversations()}
+              onOpenDocument={() => {
+                openChatShellSurface({ tab: "write" });
+              }}
+            />
+          </SheetContent>
+        </Sheet>
+      ) : null}
 
+      {showChatDirectory &&
+      (isShell || effectiveTab === "chat") &&
+      !directoryAsSheet &&
+      directoryOpen ? (
+        <ChatDirectorySidebar
+          homeLabel={homeLabel}
+          homeAgentId={homeAgentId}
+          otherAgents={otherAgents}
+          chatTarget={chatTarget}
+          conversations={dmConversations.filter(
+            (c) => c.kind === "direct" || c.kind === "group"
+          )}
+          installChannels={installChannels}
+          cloudChannels={cloudChannels}
+          cloudLobbyOnline={cloudLobbyOnline}
+          entitlement={publicEntitlement}
+          isVisitor={isVisitor}
+          selectedResourceId={selectedResourceId}
+          onSelectAgent={onDirectorySelectAgent}
+          onSelectConversation={onDirectorySelectConversation}
+          onSelectCloudChannel={onDirectorySelectCloudChannel}
+          onOpenResource={onOpenPublicResource}
+          onCreated={() => void refreshDmConversations()}
+          onOpenDocument={() => {
+            openChatShellSurface({ tab: "write" });
+          }}
+        />
+      ) : null}
+
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
       <PanelErrorBoundary resetKey={effectiveTab}>
         {effectiveTab === "chat" && (
-          <div className="relative flex min-h-0 flex-1 overflow-hidden">
-            {showChatDirectory && isPhone && directoryOpen ? (
-              <button
-                type="button"
-                className="absolute inset-0 z-10 bg-background/40"
-                aria-label="Hide conversations"
-                onClick={() => setDirectoryOpen(false)}
-              />
-            ) : null}
-            {showChatDirectory ? (
-              <ChatDirectorySidebar
-                agentId={activeAgentId}
-                agentName={agentName}
-                agentRows={agentDmRows}
-                chatTarget={chatTarget}
-                conversations={dmConversations.filter(
-                  (c) => c.kind === "direct" || c.kind === "group"
-                )}
-                installChannels={installChannels}
-                cloudChannels={cloudChannels}
-                cloudLobbyOnline={cloudLobbyOnline}
-                entitlement={publicEntitlement}
-                className={cn(
-                  isPhone && !directoryOpen && "hidden",
-                  isPhone &&
-                    directoryOpen &&
-                    "absolute inset-y-0 left-0 z-20 w-64 shadow-md"
-                )}
-                onSelectAgent={(id) => {
-                  if (isChannelAgentId(id)) {
-                    void ensureAgentDm(id)
-                      .then((res) => {
-                        setChatTarget({
-                          kind: "conversation",
-                          conversationId: res.conversation.id,
-                        });
-                        setActiveAgentId(id, { retainChatTarget: true });
-                        void refreshDmConversations();
-                        setDirectoryOpen(false);
-                      })
-                      .catch((err) => {
-                        toast.error(
-                          err instanceof Error
-                            ? err.message
-                            : "Could not open channel agent DM"
-                        );
-                      });
-                    return;
-                  }
-                  setChatTarget({ kind: "agent", agentId: id });
-                  setActiveAgentId(id);
-                  setDirectoryOpen(false);
-                }}
-                onSelectConversation={(id) => {
-                  setChatTarget({ kind: "conversation", conversationId: id });
-                  setDirectoryOpen(false);
-                }}
-                onSelectCloudChannel={(slug) => {
-                  const cloudRow = cloudChannels.find((c) => c.slug === slug);
-                  if (!cloudRow) return;
-                  setChatTarget({
-                    kind: "conversation",
-                    conversationId: cloudRow.id,
-                  });
-                  setDirectoryOpen(false);
-                }}
-                onCreated={() => void refreshDmConversations()}
-              />
-            ) : null}
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-              {showChatDirectory && isPhone ? (
-                <div className="flex shrink-0 items-center border-b px-2 py-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Show conversations"
-                    aria-expanded={directoryOpen}
-                    onClick={() => setDirectoryOpen((open) => !open)}
-                  >
-                    <PanelLeftIcon data-icon="inline-start" />
-                    Conversations
-                  </Button>
-                </div>
-              ) : null}
+          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
         {effectiveTab === "chat" && !isDmMode && agentShared && (
           <div className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-muted/30 px-3 py-1.5 text-[11px] text-muted-foreground">
             <span className="inline-flex items-center gap-1">
@@ -2585,23 +2961,32 @@ export function IntelligencePanel({
             </Button>
           </div>
         )}
-        {effectiveTab === "chat" && !isDmMode && (
+        {effectiveTab === "chat" && !isDmMode && !isVisitor && (
           <ActiveWorkPanel
             agentId={activeAgentId}
             chatId={activeChatId}
-            onOpenBoard={() => setPanelTab("projects")}
+            onOpenBoard={() => {
+              openChatShellSurface({ tab: "workflows" });
+            }}
           />
         )}
         {effectiveTab === "chat" && (
-        <div
-          ref={scrollRef}
-          className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3"
-        >
+        <MessageScrollerProvider autoScroll={false}>
+          <MessageScroller className="min-h-0 flex-1">
+            <MessageScrollerViewport ref={scrollRef} className="px-3 py-3">
+              <MessageScrollerContent className="gap-3">
           {messages.length === 0 &&
             !isDmMode &&
             activeAgentId === "intelligence" &&
             (!authenticated || user?.temporary) && (
-            <Empty className="@container/intel-greeting h-full gap-5 border-0 px-4 @min-[32rem]/intel-greeting:gap-6">
+            <Empty
+              className={cn(
+                "@container/intel-greeting h-full border-0 px-4",
+                emptyOnboardingStep === "login"
+                  ? "gap-5 @min-[32rem]/intel-greeting:gap-6"
+                  : "gap-3"
+              )}
+            >
               {emptyOnboardingStep === "login" ? (
                 <EmptyContent className="max-w-md">
                   <AuthGate embedded onVisitorSignup={handleVisitorSignup} />
@@ -2615,39 +3000,23 @@ export function IntelligencePanel({
                   </Button>
                 </EmptyContent>
               ) : (
-                <>
-                  <EmptyHeader className="max-w-xl gap-3">
-                    <EmptyMedia
-                      variant="icon"
-                      className="mb-1 size-[clamp(3.5rem,min(14cqi,28cqb),6rem)] rounded-xl [&_svg:not([class*='size-'])]:size-[55%]"
-                    >
-                      <BotIcon />
-                    </EmptyMedia>
-                    <EmptyTitle className="text-[clamp(1.25rem,min(3.4cqi,4.8cqb),1.625rem)]">
-                      {INTELLIGENCE_GREETING_HELLO}
-                    </EmptyTitle>
-                    <EmptyDescription className="text-[clamp(1.05rem,min(3cqi,4.2cqb),1.35rem)] text-foreground">
-                      {INTELLIGENCE_ENTRY_QUESTION}
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <EmptyContent className="max-w-2xl">
-                    <div className="flex w-full flex-col gap-2.5 @min-[28rem]/intel-greeting:flex-row @min-[28rem]/intel-greeting:gap-3">
-                      {INTELLIGENCE_ENTRY_ACTIONS.map((item) => (
-                        <Button
-                          key={item.id}
-                          type="button"
-                          variant="outline"
-                          size="lg"
-                          className="h-11 flex-1 @min-[40rem]/intel-greeting:h-12"
-                          disabled={busy}
-                          onClick={() => handleEntryAction(item.id)}
-                        >
-                          {item.label}
-                        </Button>
-                      ))}
-                    </div>
-                  </EmptyContent>
-                </>
+                <EmptyContent className="max-w-2xl">
+                  <div className="flex w-full justify-center">
+                    {INTELLIGENCE_ENTRY_ACTIONS.map((item) => (
+                      <Button
+                        key={item.id}
+                        type="button"
+                        variant="outline"
+                        size="lg"
+                        className="h-14 px-8 text-base"
+                        disabled={busy}
+                        onClick={() => handleEntryAction(item.id)}
+                      >
+                        {item.label}
+                      </Button>
+                    ))}
+                  </div>
+                </EmptyContent>
               )}
             </Empty>
           )}
@@ -2699,61 +3068,67 @@ export function IntelligencePanel({
             if (deferTourReply && visibleParts.length === 0) return null;
             if (own) {
               return (
-                <div
+                <Message
                   key={m.id}
+                  align="end"
                   data-chat-msg={m.id}
-                  className="group flex flex-col items-end gap-0.5"
+                  className="group"
                 >
-                  <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-muted px-3 py-2 text-sm">
-                    {m.images && m.images.length > 0 && (
-                      <div className="mb-1.5 flex flex-wrap gap-1.5">
-                        {m.images.map((img, i) => (
-                          <ChatAttachmentImage
-                            key={i}
-                            src={img}
-                            alt="attachment"
-                          />
-                        ))}
-                      </div>
+                  <MessageContent>
+                    <Bubble align="end" variant="muted">
+                      <BubbleContent>
+                        {m.images && m.images.length > 0 && (
+                          <div className="mb-1.5 flex flex-wrap gap-1.5">
+                            {m.images.map((img, i) => (
+                              <ChatAttachmentImage
+                                key={i}
+                                src={img}
+                                alt="attachment"
+                              />
+                            ))}
+                          </div>
+                        )}
+                        <span className="whitespace-pre-wrap">{m.text}</span>
+                      </BubbleContent>
+                    </Bubble>
+                    {!isDmMode && (
+                      <MessageFooter className="gap-2 opacity-0 transition-opacity group-hover:opacity-100">
+                        <button
+                          type="button"
+                          className="text-[10px] text-muted-foreground hover:text-foreground"
+                          onClick={() => copyMessage(m.text)}
+                        >
+                          Copy
+                        </button>
+                        <button
+                          type="button"
+                          className="text-[10px] text-muted-foreground hover:text-foreground"
+                          onClick={() => {
+                            setSeedText(m.text);
+                            void handleDeleteMessage(m.id);
+                          }}
+                        >
+                          Edit
+                        </button>
+                      </MessageFooter>
                     )}
-                    <span className="whitespace-pre-wrap">{m.text}</span>
-                  </div>
-                  {!isDmMode && (
-                    <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
-                      <button
-                        type="button"
-                        className="text-[10px] text-muted-foreground hover:text-foreground"
-                        onClick={() => copyMessage(m.text)}
-                      >
-                        Copy
-                      </button>
-                      <button
-                        type="button"
-                        className="text-[10px] text-muted-foreground hover:text-foreground"
-                        onClick={() => {
-                          setSeedText(m.text);
-                          void handleDeleteMessage(m.id);
-                        }}
-                      >
-                        Edit
-                      </button>
-                    </div>
-                  )}
-                </div>
+                  </MessageContent>
+                </Message>
               );
             }
             return (
-              <div
+              <Message
                 key={m.id}
                 data-chat-msg={m.id}
-                className="group flex max-w-[90%] flex-col gap-0.5"
+                className="group max-w-[90%]"
               >
-                {m.dmSenderName && (
-                  <span className="mb-0.5 text-[10px] font-medium text-muted-foreground">
-                    {m.dmSenderKind === "agent" ? "🤖 " : ""}
-                    {m.dmSenderName}
-                  </span>
-                )}
+                <MessageContent>
+                  {m.dmSenderName && (
+                    <MessageHeader>
+                      {m.dmSenderKind === "agent" ? "🤖 " : ""}
+                      {m.dmSenderName}
+                    </MessageHeader>
+                  )}
                 {m.images && m.images.length > 0 && (
                   <div className="mb-1.5 flex flex-wrap gap-1.5">
                     {m.images.map((img, i) => (
@@ -2766,7 +3141,9 @@ export function IntelligencePanel({
                   </div>
                 )}
                 {(() => {
-                  const hasParts = !isDmMode && visibleParts && visibleParts.length > 0;
+                  const hasParts = Boolean(
+                    visibleParts && visibleParts.length > 0
+                  );
                   const showWorking =
                     m.streaming && !hasParts && !m.text;
                   if (showWorking) {
@@ -2807,13 +3184,15 @@ export function IntelligencePanel({
                     return <Markdown content={m.text} artifactLinks />;
                   }
                   return (
-                    <div className="rounded-2xl rounded-bl-sm bg-muted/60 px-3 py-2 text-sm whitespace-pre-wrap">
-                      {m.text}
-                    </div>
+                    <Bubble variant="muted">
+                      <BubbleContent className="whitespace-pre-wrap">
+                        {m.text}
+                      </BubbleContent>
+                    </Bubble>
                   );
                 })()}
-                {!isDmMode && !m.streaming && !deferTourReply && (
-                  <div className="flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                  {!isDmMode && !m.streaming && !deferTourReply && (
+                    <MessageFooter className="gap-2 opacity-0 transition-opacity group-hover:opacity-100">
                     <button
                       type="button"
                       className="text-[10px] text-muted-foreground hover:text-foreground"
@@ -2844,11 +3223,31 @@ export function IntelligencePanel({
                     >
                       Delete
                     </button>
-                  </div>
-                )}
-              </div>
+                    </MessageFooter>
+                  )}
+                </MessageContent>
+              </Message>
             );
           })}
+          {inlineAuth && (
+            <div className="w-full max-w-lg rounded-2xl border border-border/70 bg-card/40 p-4">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <p className="text-sm font-medium">
+                  Sign in or create your account
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Close sign in"
+                  onClick={() => setInlineAuth(false)}
+                >
+                  <XIcon />
+                </Button>
+              </div>
+              <AuthGate embedded onVisitorSignup={handleVisitorSignup} />
+            </div>
+          )}
           {tourLines.map((line, index) => (
             <div
               key={`${line.label}-${index}`}
@@ -2897,6 +3296,21 @@ export function IntelligencePanel({
               </div>
             );
           })()}
+          {secureCapture && !holdTourReply && (
+            <UserSecureCaptureCard
+              card={secureCapture}
+              disabled={busy}
+              agentId={userTooling ? null : activeAgentId}
+              onDismiss={() => setSecureCapture(null)}
+              onChoice={(choice) => {
+                void send({
+                  text: choice.label,
+                  images: [],
+                  mentionIds: [],
+                });
+              }}
+            />
+          )}
           {guideChoice && !holdTourReply && (
             <GuideChoiceChart
               question={guideChoice.question}
@@ -2939,80 +3353,11 @@ export function IntelligencePanel({
               }}
             />
           )}
-        </div>
+              </MessageScrollerContent>
+            </MessageScrollerViewport>
+          </MessageScroller>
+        </MessageScrollerProvider>
         )}
-            </div>
-          </div>
-        )}
-
-{effectiveTab === "notifications" && (
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
-              <NotificationsList compact />
-            </div>
-          )}
-
-          {channelAgentWriteLocked &&
-            (effectiveTab === "calendar" ||
-              effectiveTab === "projects" ||
-              effectiveTab === "knowledge" ||
-              effectiveTab === "bank" ||
-              effectiveTab === "vault") && (
-              <div className="shrink-0 border-b px-3 py-2">
-                <p className="text-xs text-muted-foreground">
-                  Looking only: channel Admins can edit this channel agent&apos;s
-                  surfaces.
-                </p>
-              </div>
-            )}
-
-          {effectiveTab === "calendar" && (
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-2">
-              <CalendarBoard
-                scope={
-                  userTooling
-                    ? { kind: "user" }
-                    : { kind: "agent", agentId: activeAgentId }
-                }
-              />
-            </div>
-          )}
-
-        {effectiveTab === "projects" && (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <AutomationsPanel
-              agentId={userTooling ? undefined : activeAgentId}
-              userOwned={userTooling}
-              showTasks
-              showEvents
-            />
-          </div>
-        )}
-
-        {effectiveTab === "knowledge" && (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            <KnowledgePanel />
-          </div>
-        )}
-
-        {effectiveTab === "bank" && (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
-            <Bank embedded agentId={userTooling ? null : activeAgentId} />
-          </div>
-        )}
-
-        {effectiveTab === "vault" && (
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-2">
-            {userTooling ? (
-              <Vault mode="user" embedded />
-            ) : (
-              <Vault mode="agent" agentId={activeAgentId} embedded />
-            )}
-          </div>
-        )}
-
-        {effectiveTab === "support" && (
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-            <SupportContent embedded />
           </div>
         )}
 
@@ -3082,6 +3427,45 @@ export function IntelligencePanel({
             )}
           </div>
         )}
+
+        {effectiveTab === "chat" && (
+          <div className="shrink-0 px-3 pb-2 pt-1">
+            <IntelligenceComposer
+              variant="panel"
+              value={input}
+              onChange={setInput}
+              onSubmit={send}
+              busy={busy}
+              onStop={stop}
+              disabled={publicChatLocked}
+              dmMode={!isVisitor && isDmMode}
+              visitor={isVisitor}
+              onNewChat={newChat}
+              onOpenRules={
+                isVisitor
+                  ? undefined
+                  : () => openPanel({ tab: "knowledge", knowledgeSubTab: "rules" })
+              }
+              onMemoryAdd={
+                isVisitor
+                  ? undefined
+                  : async (text) => {
+                      await createAiMemory({
+                        text,
+                        agentId: activeAgentId,
+                        scope: "global",
+                      });
+                      toast("Memory saved");
+                    }
+              }
+              placeholder={
+                !isVisitor && isDmMode
+                  ? `Message ${dmTitle}…  (Enter to send, Shift+Enter for newline)`
+                  : `Ask ${agentName} anything…  (Enter to send, Shift+Enter for newline)`
+              }
+            />
+          </div>
+        )}
       </PanelErrorBoundary>
 
       <footer className="flex h-7 shrink-0 items-center justify-between gap-2 border-t px-2 text-[10px] text-muted-foreground">
@@ -3098,23 +3482,36 @@ export function IntelligencePanel({
               <span className="min-w-0 truncate pl-3">{dmMemberSummary}</span>
             )}
             <span className="ml-auto inline-flex shrink-0 items-center">
-              <ChatHistoryMenu
-                chats={chats}
-                conversations={dmConversations}
-                onOpenChat={(id) => {
-                  setChatTarget({ kind: "agent", agentId: activeAgentId });
-                  void loadChat(id);
-                }}
-                onDeleteChat={(id) => void handleDeleteChat(id)}
-                onOpenConversation={(id) =>
-                  setChatTarget({ kind: "conversation", conversationId: id })
-                }
-              />
+              {!isVisitor ? (
+                <ChatHistoryMenu
+                  chats={chats}
+                  conversations={dmConversations}
+                  onNewChat={newChat}
+                  onOpenChat={(id) => {
+                    setChatTarget({ kind: "agent", agentId: activeAgentId });
+                    void loadChat(id);
+                  }}
+                  onDeleteChat={(id) => void handleDeleteChat(id)}
+                  onOpenConversation={(id) =>
+                    setChatTarget({ kind: "conversation", conversationId: id })
+                  }
+                />
+              ) : null}
             </span>
           </>
         ) : (
           <>
-            {authenticated ? (
+            {isVisitor ? (
+              <span
+                className="inline-flex max-w-[55%] items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
+                title={VISITOR_MODEL_LABEL}
+              >
+                <span
+                  className={cn("size-1.5 shrink-0 rounded-full", modelDotClass)}
+                />
+                <span className="truncate">{modelLabel}</span>
+              </span>
+            ) : (
             <DropdownMenu>
               <DropdownMenuTrigger
                 render={
@@ -3194,7 +3591,7 @@ export function IntelligencePanel({
                   <>
                     <DropdownMenuSeparator />
                     <DropdownMenuLabel>
-                      Cloud API (Platform Vault keys)
+                      Cloud API (Vault keys)
                     </DropdownMenuLabel>
                     {catalogVaultProviders.map((m) => (
                       <DropdownMenuItem
@@ -3227,21 +3624,20 @@ export function IntelligencePanel({
                   </>
                 )}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem disabled className="text-[11px]">
-                  Add cloud keys in Platform Vault · manage in Builder
+                <DropdownMenuItem
+                  className="text-[11px]"
+                  onClick={() =>
+                    window.dispatchEvent(
+                      new CustomEvent("godmode:open-platform-vault", {
+                        detail: { vault: "inference", sub: "api-keys" },
+                      })
+                    )
+                  }
+                >
+                  Manage API keys (Vault)
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            ) : (
-              <span
-                className="inline-flex max-w-[55%] items-center gap-1 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground"
-                title="Model"
-              >
-                <span
-                  className={cn("size-1.5 shrink-0 rounded-full", modelDotClass)}
-                />
-                <span className="truncate">{modelLabel}</span>
-              </span>
             )}
             <span className="inline-flex shrink-0 items-center gap-1.5">
               {status?.tokensPerSecond != null && running && (
@@ -3249,18 +3645,21 @@ export function IntelligencePanel({
                   {status.tokensPerSecond.toFixed(1)} t/s
                 </span>
               )}
-              <ChatHistoryMenu
-                chats={chats}
-                conversations={dmConversations}
-                onOpenChat={(id) => {
-                  setChatTarget({ kind: "agent", agentId: activeAgentId });
-                  void loadChat(id);
-                }}
-                onDeleteChat={(id) => void handleDeleteChat(id)}
-                onOpenConversation={(id) =>
-                  setChatTarget({ kind: "conversation", conversationId: id })
-                }
-              />
+              {!isVisitor ? (
+                <ChatHistoryMenu
+                  chats={chats}
+                  conversations={dmConversations}
+                  onNewChat={newChat}
+                  onOpenChat={(id) => {
+                    setChatTarget({ kind: "agent", agentId: activeAgentId });
+                    void loadChat(id);
+                  }}
+                  onDeleteChat={(id) => void handleDeleteChat(id)}
+                  onOpenConversation={(id) =>
+                    setChatTarget({ kind: "conversation", conversationId: id })
+                  }
+                />
+              ) : null}
               <span className="relative size-3">
                 <svg viewBox="0 0 36 36" className="size-3 -rotate-90">
                   <circle
@@ -3291,6 +3690,7 @@ export function IntelligencePanel({
           </>
         )}
       </footer>
+      </div>
       </div>
 
       <ArtifactViewerDialog />

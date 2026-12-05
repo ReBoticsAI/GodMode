@@ -29,6 +29,12 @@ import {
 import { unregisterObjectTypesByPlugin } from "../kernel/registry.js";
 import { emitKernelStructureChanged } from "../kernel/adapter-registry.js";
 import { prunePluginStructureNodes } from "./structure.js";
+import {
+  cleanupWrongPluginContributions,
+  registerPluginContribution,
+  removePluginContributionsForPlugin,
+  syncPluginStructureContributions,
+} from "./plugin-contributions.js";
 import { listInstalledPlugins } from "../plugins/plugin-install.js";
 import { revokeCapabilityGrants } from "./plugin-capabilities.js";
 import { getPluginChild } from "../plugins/plugin-child-registry.js";
@@ -41,6 +47,11 @@ import {
   toPluginLoopError,
 } from "./plugin-loop-error.js";
 import { config } from "../config.js";
+import {
+  ensureAgentFromTemplate,
+  type AgentTemplateInput,
+} from "./agents/cli-harness-agents.js";
+import type { AgentBackendKind } from "./agents/types.js";
 
 const hostRequire = createRequire(import.meta.url);
 const HOST_LINKED_PACKAGES = ["plugin-api", "plugin-host"] as const;
@@ -220,6 +231,66 @@ function syncPluginKnowledgeForTenant(
   }
 }
 
+const AGENT_BACKEND_KINDS = new Set<AgentBackendKind>([
+  "local",
+  "provider",
+  "cli",
+  "acp",
+  "remote",
+  "cursor",
+  "cursor_cloud",
+]);
+
+/** Host-applied `contributes.agents` from the plugin manifest (Directory seed). */
+export function applyPluginContributedAgents(
+  tenantId: string,
+  pluginId: string,
+  agents: Array<{
+    id: string;
+    name: string;
+    description?: string;
+    icon?: string;
+    backend: string;
+    systemPrompt?: string;
+    toolAllow?: string[] | null;
+    config?: Record<string, unknown>;
+    parentId?: string | null;
+    team?: string | null;
+  }> | undefined
+): { created: string[]; updated: string[] } {
+  const created: string[] = [];
+  const updated: string[] = [];
+  if (!agents?.length) return { created, updated };
+  const db = getTenantDb(tenantId);
+  for (const a of agents) {
+    const backend = AGENT_BACKEND_KINDS.has(a.backend as AgentBackendKind)
+      ? (a.backend as AgentBackendKind)
+      : "cli";
+    const template: AgentTemplateInput = {
+      id: a.id,
+      name: a.name,
+      description: a.description,
+      icon: a.icon,
+      backend,
+      systemPrompt: a.systemPrompt,
+      toolAllow: a.toolAllow,
+      config: a.config,
+      parentId: a.parentId,
+      team: a.team,
+    };
+    const result = ensureAgentFromTemplate(db, template);
+    registerPluginContribution(db, {
+      pluginId,
+      objectType: "Agent",
+      objectId: result.agentId,
+      role: "owner",
+    });
+    if (result.created) created.push(result.agentId);
+    else updated.push(result.agentId);
+  }
+  return { created, updated };
+}
+
 export async function installPluginForTenant(
   core: CoreDatabase,
   tenantId: string,
@@ -246,7 +317,21 @@ export async function installPluginForTenant(
   try {
     applyPluginObjectTypeSeeds(getTenantDb(tenantId), loaded.manifest);
     await pluginRuntime.installPluginForTenant(pluginId, tenantId);
+    applyPluginContributedAgents(
+      tenantId,
+      pluginId,
+      loaded.manifest.contributes?.agents
+    );
     syncPluginKnowledgeForTenant(tenantId, pluginId, root);
+    {
+      const tenantDb = getTenantDb(tenantId);
+      cleanupWrongPluginContributions(tenantDb, pluginId, []);
+      syncPluginStructureContributions(
+        tenantDb,
+        pluginId,
+        loaded.manifest.departments
+      );
+    }
     core
       .prepare(
         `UPDATE tenant_plugins SET state='active', last_error=NULL,
@@ -366,6 +451,7 @@ export async function uninstallPluginForTenant(
         pruneErr instanceof Error ? pruneErr.message : pruneErr
       );
     }
+    removePluginContributionsForPlugin(getTenantDb(tenantId), pluginId);
     await pluginRuntime.uninstallPluginForTenant(pluginId, tenantId);
     core.prepare(`DELETE FROM tenant_plugins WHERE tenant_id=? AND plugin_id=?`).run(
       tenantId,
@@ -578,6 +664,36 @@ export async function reconcilePluginLifecycle(
     console.log(
       "[plugins] SaaS: skipping operator auto-install of host-wide loaded plugins (control plane)"
     );
+  }
+
+  // Installs created before the contribution registry existed still need their
+  // declared departments attributed to the plugin, or their pages merge into
+  // the owner's personal Directory tree.
+  const activeInstalls = core
+    .prepare(
+      `SELECT tenant_id, plugin_id FROM tenant_plugins WHERE state='active'`
+    )
+    .all() as Array<{ tenant_id: string; plugin_id: string }>;
+  for (const row of activeInstalls) {
+    const loaded = pluginRuntime.getPlugin(row.plugin_id);
+    if (!loaded?.manifest.departments?.length) continue;
+    try {
+      cleanupWrongPluginContributions(
+        getTenantDb(row.tenant_id),
+        row.plugin_id,
+        []
+      );
+      syncPluginStructureContributions(
+        getTenantDb(row.tenant_id),
+        row.plugin_id,
+        loaded.manifest.departments
+      );
+    } catch (error) {
+      console.warn(
+        `[plugins] contribution sync failed for ${row.tenant_id}/${row.plugin_id}:`,
+        error instanceof Error ? error.message : error
+      );
+    }
   }
 
   const interrupted = core

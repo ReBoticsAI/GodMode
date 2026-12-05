@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 import {
   ChevronRightIcon,
   FileIcon,
@@ -146,6 +148,57 @@ function TreeNode({
         ))}
       </CollapsibleContent>
     </Collapsible>
+  );
+}
+
+function FilePreview({
+  path,
+  content,
+}: {
+  path: string | null;
+  content: string;
+}) {
+  if (!path) {
+    return (
+      <Empty className="flex-1 border-0">
+        <EmptyHeader>
+          <EmptyTitle>Select a file</EmptyTitle>
+          <EmptyDescription>
+            Open a file to render a preview here.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    );
+  }
+
+  const extension = path.split(".").pop()?.toLowerCase();
+  if (extension === "md" || extension === "markdown") {
+    return (
+      <ScrollArea className="min-h-[24rem] flex-1 rounded-md border p-4">
+        <div className="mx-auto max-w-3xl space-y-2 text-sm leading-relaxed">
+          <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+        </div>
+      </ScrollArea>
+    );
+  }
+
+  if (extension === "html" || extension === "htm") {
+    return (
+      <iframe
+        title={`Preview ${path}`}
+        srcDoc={content}
+        sandbox=""
+        className="min-h-[24rem] w-full flex-1 rounded-md border bg-white"
+      />
+    );
+  }
+
+  return (
+    <ScrollArea className="min-h-[24rem] flex-1 rounded-md border bg-muted/30">
+      <pre className="whitespace-pre-wrap p-3 font-mono text-xs">
+        {content || "(empty file)"}
+      </pre>
+    </ScrollArea>
   );
 }
 
@@ -322,15 +375,18 @@ export default function CodingWorkspacePage({
       <Tabs defaultValue="files" className="flex min-h-0 flex-1 flex-col gap-4">
         <TabsList variant="line" className="w-full shrink-0 justify-start">
           <TabsTrigger value="files">Files</TabsTrigger>
+          <TabsTrigger value="preview">Preview</TabsTrigger>
           <TabsTrigger value="git" onClick={() => void refreshGit()}>
             Git
           </TabsTrigger>
-          <TabsTrigger value="terminal">Terminal</TabsTrigger>
+          {!embedded ? (
+            <TabsTrigger value="terminal">Terminal</TabsTrigger>
+          ) : null}
         </TabsList>
 
         <TabsContent value="files" className="mt-0 min-h-0 flex-1">
           <div className="flex min-h-[28rem] flex-col gap-4 md:flex-row md:items-stretch">
-            <aside className="flex w-full shrink-0 flex-col gap-2 rounded-xl border bg-card md:w-64">
+            <aside className="flex w-full shrink-0 flex-col gap-2 rounded-2xl border border-border/70 bg-card/40 md:w-64">
               <div className="flex items-center gap-1 border-b p-2">
                 <Button
                   type="button"
@@ -392,7 +448,7 @@ export default function CodingWorkspacePage({
               ) : null}
             </aside>
 
-            <section className="flex min-w-0 flex-1 flex-col gap-2 rounded-xl border bg-card p-3">
+            <section className="flex min-w-0 flex-1 flex-col gap-2 rounded-2xl border border-border/70 bg-card/40 p-3">
               {!selectedPath ? (
                 <Empty className="flex-1 border-0">
                   <EmptyHeader>
@@ -451,8 +507,19 @@ export default function CodingWorkspacePage({
           </div>
         </TabsContent>
 
+        <TabsContent
+          value="preview"
+          className="mt-0 flex min-h-[28rem] flex-col gap-2"
+        >
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <code className="min-w-0 flex-1 truncate">{selectedPath ?? "No file selected"}</code>
+            {dirty ? <Badge variant="secondary">Unsaved changes</Badge> : null}
+          </div>
+          <FilePreview path={selectedPath} content={content} />
+        </TabsContent>
+
         <TabsContent value="git" className="mt-0">
-          <section className="flex flex-col gap-3 rounded-xl border bg-card p-3">
+          <section className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/40 p-3">
             <div className="flex flex-wrap items-center gap-2">
               <GitBranchIcon className="size-4 text-muted-foreground" />
               <span className="text-sm font-medium">
@@ -508,9 +575,11 @@ export default function CodingWorkspacePage({
           </section>
         </TabsContent>
 
-        <TabsContent value="terminal" className="mt-0">
-          <CodingTerminalPanel />
-        </TabsContent>
+        {!embedded ? (
+          <TabsContent value="terminal" className="mt-0">
+            <CodingTerminalPanel />
+          </TabsContent>
+        ) : null}
       </Tabs>
 
       <Dialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)}>

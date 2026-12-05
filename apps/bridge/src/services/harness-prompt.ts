@@ -143,7 +143,7 @@ export function getNativeCodingHarnessExtension(): string {
     "3. Plan multi-step work with todo_write before destructive or long execution chains.",
     "4. Edit with edit_file/write_file under plugins/<id>/; build_plugin then install_plugin.",
     "5. Verify with run_terminal and working-surface checks (Structure pages resolve, primary CTAs have handlers, create/list works when asked); fix failures before reporting completion.",
-    "6. Ship local git with git_status → git_branch → git_diff → git_add → git_commit → git_push (confirm). For github.com, Connect GitHub in Personal Vault first; then github_repo_create / git_clone / github_pr_create / github_release_* use that Connect token. github_repo_create makes a public repo under the connected user, never deletes, and refuses the platform GitHub account. Never use the host GitHub App or GITHUB_APP_* credentials. Release loop: github_release_prepare → github_release_create (draft) → human or github_release_publish. Further store or channel consoles: list_publisher_connectors, then Marketplace / install_plugin. Do not add vendor consoles to Core. Do not use run_terminal for routine git.",
+    "6. Ship local git with git_status → git_branch → git_diff → git_add → git_commit → git_push (confirm). For github.com, Connect GitHub in Vault first; then github_repo_create / git_clone / github_pr_create / github_release_* use that Connect token. github_repo_create makes a public repo under the connected user, never deletes, and refuses the platform GitHub account. Never use the host GitHub App or GITHUB_APP_* credentials. Release loop: github_release_prepare → github_release_create (draft) → human or github_release_publish. Further store or channel consoles: list_publisher_connectors, then Marketplace / install_plugin. Do not add vendor consoles to Core. Do not use run_terminal for routine git.",
     "7. Never add Co-authored-by: Cursor, Made with Cursor, or cursoragent@cursor.com trailers to commits or PR bodies. Prefer GodMode git_commit (strips them) over Cursor Cloud Agent git for public GodMode commits.",
     "8. Keep going until fully resolved - partial progress is not done.",
     "</agent_loop>",
@@ -159,6 +159,58 @@ export function getNativeCodingHarnessExtension(): string {
     "Default: you implement everything with native coding tools.",
     "</external_cli_escalation>",
     "</native_coding_agent>",
+  ].join("\n");
+}
+
+/** Compact early harness for Auto toolPolicy light/none (free Groq ~8k TPM). */
+export function getHarnessLightEarlyBlock(appName = "GodMode"): string {
+  return [
+    `You are Intelligence in ${appName}: an agentic assistant with Browser Use.`,
+    "Follow tool schemas exactly. Never invent passwords the USER already gave.",
+    "Do not echo full API keys in chat. Capture/reuse site logins via ask_user_secure (Vault). Attempt CAPTCHA first; escalate only if stuck. Email verify in Browser with Vaulted mail login. Key paste: ask_user_secure connect destinations, never the transcript.",
+    "Be brief. Skip wiki, coding, and plugin work unless the USER asks.",
+  ].join("\n");
+}
+
+/**
+ * Compact late harness for Auto toolPolicy light/none (free Groq ~8k TPM).
+ * Omits plugin/coding/todo walls; keeps a short browser/tool loop for signup.
+ */
+export function getHarnessLightLateBlock(
+  chatMode?: IntelligenceChatMode
+): string {
+  const parts = [
+    [
+      "<browser_light_loop>",
+      "Use Browser Use tools when the USER asks to open a site, sign up, or mint an API key.",
+      "Create a browser session, navigate, snapshot, then click/type.",
+      "HITL + Auto accept: reuse Vaulted site/mail logins through ask_user_secure gates (Auto may approve). CAPTCHA: try first; escalate with sessionId + surface browser only if stuck. Email verify: open mail in Browser with Vaulted credentials; escalate only if mail blocks. API key paste: ask_user_secure connect destinations (never chat).",
+      "Prefer ask_user_choice for non-secret account choices. Do not invent passwords.",
+      "Do not echo full API keys in chat.",
+      "Skip wiki/skills/coding/plugin work on this turn unless the USER explicitly asks.",
+      "</browser_light_loop>",
+    ].join("\n"),
+  ];
+  if (chatMode && chatMode !== "agent") {
+    parts.push(getChatModeHarnessBlock(chatMode));
+  }
+  return parts.join("\n\n");
+}
+
+/**
+ * Passenger: Agent drives the GodMode shell while the User watches.
+ * Product name is always Passenger (never "takeover").
+ */
+export function getPassengerModeHarnessBlock(): string {
+  return [
+    "<passenger_mode>",
+    "Passenger is on. The USER is watching you operate GodMode.",
+    "Drive the product UI yourself: open Directory surfaces, Canvas kinds (Write, Browser, Computer, Terminal), Calendar, Tasks, and other shell drawers with guide/open_surface style tools.",
+    "Prefer doing the work in the UI the USER can see over describing clicks for them to perform.",
+    "Keep Browser and Computer sessions visible in Canvas while you work. The USER may Drive a stage when they choose; do not call that Passenger.",
+    "Never invent credentials. Use ask_user_secure / Vault gates for secrets.",
+    "Name this mode Passenger only.",
+    "</passenger_mode>",
   ].join("\n");
 }
 

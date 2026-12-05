@@ -162,7 +162,8 @@ describe("record API", () => {
       CREATE TABLE structure_nodes (
         id TEXT PRIMARY KEY, parent_id TEXT, label TEXT NOT NULL, icon TEXT NOT NULL,
         segment TEXT NOT NULL, kind TEXT NOT NULL, object_type TEXT, right_sidebar TEXT,
-        agent_id TEXT, built_in INTEGER NOT NULL DEFAULT 0,
+        agent_id TEXT, owner_kind TEXT NOT NULL DEFAULT 'person', owner_id TEXT,
+        built_in INTEGER NOT NULL DEFAULT 0,
         sort_order INTEGER NOT NULL DEFAULT 0, tabs_json TEXT
       )
     `);

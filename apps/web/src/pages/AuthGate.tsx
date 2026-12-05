@@ -33,6 +33,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { MfaEnrollForm } from "@/components/auth/MfaEnrollForm";
 
 type Mode =
@@ -529,15 +530,19 @@ export default function AuthGate({
       <Card
         className={
           embedded
-            ? `w-full border-0 bg-transparent shadow-none ${showSaasPlan ? "max-w-md" : "max-w-sm"}`
+            ? "w-full gap-0 border-0 bg-transparent p-0 shadow-none ring-0"
             : `w-full ${showSaasPlan ? "max-w-md" : "max-w-sm"}`
         }
       >
-        <CardHeader className="text-center">
+        <CardHeader className={embedded ? "gap-1 px-0 pt-0 text-left" : "text-center"}>
           {!embedded ? (
-            <div className="mb-1 text-3xl font-bold tracking-tight">{APP_NAME}</div>
+            <div className="mb-1 text-2xl font-semibold tracking-tight">{APP_NAME}</div>
           ) : null}
-          <CardTitle>{title}</CardTitle>
+          <CardTitle
+            className={embedded ? "font-heading text-base font-medium" : undefined}
+          >
+            {title}
+          </CardTitle>
           <CardDescription>
             {mode === "forgot"
               ? "We will email a reset link if an account exists."
@@ -564,7 +569,12 @@ export default function AuthGate({
                             : "Create your account. The first signup becomes platform admin."}
           </CardDescription>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent
+          className={cn(
+            "flex flex-col gap-4",
+            embedded && "px-0 pb-0"
+          )}
+        >
           {awaitingSignupSurface && (
             <p className="text-center text-sm text-muted-foreground">
               Loading plans…
@@ -582,10 +592,10 @@ export default function AuthGate({
                       key={plan.id}
                       type="button"
                       onClick={() => setSelectedPlanId(plan.id)}
-                      className={`rounded-md border p-3 text-left transition-colors ${
+                      className={`rounded-xl border p-3 text-left transition-colors ${
                         selected
-                          ? "border-foreground bg-muted/60"
-                          : "border-border bg-background hover:bg-muted/40"
+                          ? "border-primary/60 bg-primary/5"
+                          : "border-border/70 bg-card/40 hover:bg-muted/40"
                       }`}
                     >
                       <div className="flex items-baseline justify-between gap-2">
@@ -618,7 +628,7 @@ export default function AuthGate({
                 };
                 return (
                   <>
-                    <div className="rounded-md border border-border bg-muted/40 p-3">
+                    <div className="rounded-xl border border-border/70 bg-muted/40 p-3">
                       <p className="text-sm font-medium">GodMode Cloud</p>
                       <p className="mt-1 text-sm text-muted-foreground">
                         Hosted convenience: we run the infrastructure. Prefer to
@@ -649,7 +659,7 @@ export default function AuthGate({
                 );
               })()}
 
-              <div className="rounded-md border border-border p-3 text-left">
+              <div className="rounded-xl border border-border/70 bg-card/40 p-3 text-left">
                 <p className="text-sm font-medium">Refund policy</p>
                 <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
                   All sales are final. There are no refunds and no liability for

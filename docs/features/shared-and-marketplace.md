@@ -2,17 +2,18 @@
 slug: shared-and-marketplace
 title: "Shared and Marketplace"
 section: "Hubs"
-location: "Sidebar → Shared; /marketplace"
+location: "Directory → Shared · Directory → Platform → Marketplace / Plugins"
 summary: "Live grants and the pack marketplace at a glance."
 ---
 # Shared and Marketplace
 
-![shared-and-marketplace in GodMode](/features/shared-and-marketplace.png)
+![Shared and Marketplace screen in GodMode](/features/shared-and-marketplace.png)
 
+Architecture: `docs/architecture/federation.md`, `docs/architecture/marketplace.md`. Naming: `docs/NAMING.md`.
 
 ## Shared
 
-When another GodMode user **shares** a resource with you, it appears under **Shared** in your sidebar. You get live access according to the grant, not a static copy.
+When another GodMode user **shares** a resource with you, it appears under **Shared** in your Directory tree. You get live access according to the grant, not a static copy.
 
 See [[shared]].
 

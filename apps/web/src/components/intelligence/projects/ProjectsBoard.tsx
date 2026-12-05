@@ -151,7 +151,7 @@ const PRIORITY_META: Record<number, { label: string; badge: string }> = {
   0: { label: "P0", badge: "bg-red-500/20 text-red-400 border-red-500/40" },
   1: { label: "P1", badge: "bg-orange-500/20 text-orange-400 border-orange-500/40" },
   2: { label: "P2", badge: "bg-amber-500/20 text-amber-300 border-amber-500/40" },
-  3: { label: "P3", badge: "bg-slate-500/20 text-slate-400 border-slate-500/40" },
+  3: { label: "P3", badge: "bg-muted text-muted-foreground border-border" },
 };
 
 function priorityMeta(p: number | null | undefined) {
@@ -471,7 +471,7 @@ function SortableCard({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "group relative rounded-md border bg-card p-2.5 text-xs shadow-sm",
+        "group relative rounded-xl border border-border/70 bg-card/40 p-2.5 text-xs",
         isDragging && "opacity-60"
       )}
     >
@@ -1390,7 +1390,7 @@ function CardEditorDialog({
           </div>
 
           {showGithubFields ? (
-            <div className="grid gap-3 rounded-lg border bg-card p-3 shadow-sm">
+            <div className="grid gap-3 rounded-2xl border border-border/70 bg-card/40 p-3">
               <div className="flex items-center justify-between gap-2">
                 <Label className="text-sm">GitHub</Label>
                 {(githubCommentsLoading || githubTimelineLoading) && hasGithubIssue ? (
@@ -2942,7 +2942,7 @@ export function ProjectsBoard({
           )}
           <DragOverlay>
             {activeId ? (
-              <div className="rounded-md border bg-card p-2 text-xs shadow-lg opacity-90">
+              <div className="rounded-xl border border-border/70 bg-card/50 p-2 text-xs opacity-90">
                 {cards.find((c) => c.id === activeId)?.title}
               </div>
             ) : null}

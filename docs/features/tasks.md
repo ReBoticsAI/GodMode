@@ -2,15 +2,16 @@
 slug: tasks
 title: "Tasks"
 section: "Productivity"
-location: "/tasks"
+location: "Directory → Tasks (shared with Digital You)"
 summary: "Multiple personal kanban boards; optional GitHub Project sync; tag a card auto for autonomous agent work."
 ---
 # Tasks
 
-![tasks in GodMode](/features/tasks.png)
+![Tasks screen in GodMode](/features/tasks.png)
 
+Architecture: `docs/architecture/automations.md`, `docs/architecture/directory-structure.md`. Naming: `docs/NAMING.md`.
 
-Tasks are personal Kanban boards with columns, priorities (P0–P3), subtasks, and comments. Create as many boards as you need (personal, family, roadmap, …) on the same sidebar workspace. Tag a card `auto` to queue autonomous agent work. The board layout scrolls horizontally so every column stays reachable; card detail opens in a side panel.
+Tasks are personal Kanban boards with columns, priorities (P0–P3), subtasks, and comments. Create as many boards as you need (personal, family, roadmap, …) under **Directory → Tasks**. Tag a card `auto` to queue autonomous agent work. The board layout scrolls horizontally so every column stays reachable; card detail opens in a side panel.
 
 ## Filter, search, and sort
 
@@ -22,9 +23,9 @@ Optional **Group by** on the board toolbar: None, Priority (P0–P3 lanes), or A
 
 ## Multiple boards
 
-Use the board switcher on `/tasks` to create, rename, or archive boards. The default **My Tasks** board is always available. Board settings also cover optional GitHub linking (below).
+Use the board switcher in **Directory → Tasks** to create, rename, or archive boards. The default **My Tasks** board is always available. Board settings also cover optional GitHub linking (below). Legacy `/tasks` redirects into the drawer.
 
-Sidebar **Project** (tenant/workspace) is separate: use Tasks boards for kanbans, not `+` new workspace.
+The Directory **Project** row (tenant/workspace) is separate: use Tasks boards for kanbans, not `+` new workspace.
 
 ## Columns
 
@@ -72,8 +73,8 @@ Kanban parity epic #259 (Done); GitHub App epic #266 (Done). Board filter / sear
 - Timeline does not merge Issue comments into one chronological feed with activity lines (comments stay in their own list).
 - App / token scopes must allow reading the Issue timeline and Project V2 fields; otherwise enrichment falls back to generic Project move copy.
 
-## Route
+## Where to open
 
-`/tasks`
+**Directory → Tasks** on your personal plane (shared with Digital You via `sharesUserTooling`). Legacy `/tasks` redirects.
 
-The Automations tab in Chat shows the agent board ([[automations]]).
+Agent kanban for autonomous cards: **Directory → agent drawer → Workflows** ([[automations]]).

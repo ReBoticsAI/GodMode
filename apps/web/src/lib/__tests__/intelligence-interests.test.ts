@@ -5,7 +5,6 @@ import {
   INTELLIGENCE_ENTRY_QUESTION,
   INTELLIGENCE_EXPLORE_MESSAGE,
   INTELLIGENCE_GRAPH_ORIENTATION,
-  INTELLIGENCE_GREETING_HELLO,
   INTELLIGENCE_GREETING_QUESTION,
   INTELLIGENCE_INTERESTS,
   INTELLIGENCE_VISITOR_SIGNUP_MESSAGE,
@@ -13,17 +12,14 @@ import {
 } from "../intelligence-interests";
 
 describe("intelligence interests", () => {
-  it("opens with the entry greeting and Login plus Explore only", () => {
-    expect(INTELLIGENCE_GREETING_HELLO).toBe("Hello,");
-    expect(INTELLIGENCE_ENTRY_QUESTION).toBe("How would you like to get started?");
+  it("opens with no copy and no explore action", () => {
+    expect(INTELLIGENCE_ENTRY_QUESTION).toBe("");
     expect(INTELLIGENCE_GREETING_QUESTION).toBe(INTELLIGENCE_ENTRY_QUESTION);
     expect(INTELLIGENCE_ENTRY_ACTIONS.map((item) => item.label)).toEqual([
-      "Login",
-      "Explore",
+      "Signup / Login",
     ]);
     expect(INTELLIGENCE_ENTRY_ACTIONS.map((item) => item.id)).toEqual([
       "login",
-      "explore",
     ]);
   });
 

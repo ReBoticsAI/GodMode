@@ -13,6 +13,7 @@ import { loadWebPlugins } from "@/plugins/loader";
 import type { GroupTabDef } from "./group-tab-definitions";
 import type { DepartmentNode, DivisionNode, PageNode, StructureNode } from "./navigation";
 import { nodesToLegacyDepartments } from "./structure-adapters";
+import { useTenant } from "./tenant-context";
 
 interface StructureRecord {
   id: string;
@@ -41,6 +42,11 @@ function adaptRecords(apiRes: StructureRecordsResponse): {
       objectType: (data.object_type as string | null) ?? null,
       rightSidebar: (data.right_sidebar as string | null) ?? null,
       agentId: (data.agent_id as string | null) ?? null,
+      ownerKind:
+        data.owner_kind === "agent" || data.owner_kind === "system"
+          ? data.owner_kind
+          : "person",
+      ownerId: (data.owner_id as string | null) ?? "self",
       builtIn: Boolean(data.built_in),
       sortOrder: Number(data.sort_order ?? 0),
       tabs: (data.tabs_json as GroupTabDef[] | null) ?? null,
@@ -78,6 +84,7 @@ const StructureCtx = createContext<StructureCtxValue>({
 });
 
 export function StructureProvider({ children }: { children: ReactNode }) {
+  const { activeTenantId } = useTenant();
   const [nodes, setNodes] = useState<StructureNode[]>([]);
   const [departments, setDepartments] = useState<DepartmentNode[]>([]);
   const [loading, setLoading] = useState(true);
@@ -102,9 +109,12 @@ export function StructureProvider({ children }: { children: ReactNode }) {
     } finally {
       if (gen === reloadGen.current) setLoading(false);
     }
-  }, []);
+  }, [activeTenantId]);
 
   useEffect(() => {
+    setNodes([]);
+    setDepartments([]);
+    setLoading(true);
     void reload();
   }, [reload]);
 

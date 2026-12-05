@@ -71,7 +71,7 @@ export default function MarketingPrivacy() {
         language only. This page is not legal advice.
       </p>
 
-      <Accordion multiple className="mt-2 border-t">
+      <Accordion multiple className="mt-2 border-t border-border/70">
         <AccordionItem value="overview">
           <AccordionTrigger className={privacyAccordionTriggerClass}>
             <SectionTrigger
@@ -229,11 +229,11 @@ export default function MarketingPrivacy() {
                   policy.
                 </li>
                 <li>
-                  <strong>GodMode Inference:</strong> when offered as a live product feature,
-                  prompts and related request context may be processed on ReBotics-operated
-                  inference infrastructure for that path. Until GodMode Inference is live for
-                  your tenant, assume Cloud AI calls use keys and endpoints you configure,
-                  plus any local or platform models enabled for your tenant.
+                  <strong>GodMode Inference / Inference Router:</strong> when you use
+                  platform Auto supply or paid Inference packs, prompts and related request
+                  context may be processed on ReBotics-operated inference infrastructure for
+                  that path. Otherwise Cloud AI calls use keys and endpoints you configure
+                  (Vault / User Inference), plus any local models enabled for your tenant.
                 </li>
               </ul>
 
@@ -429,7 +429,7 @@ export default function MarketingPrivacy() {
           <AccordionTrigger className={privacyAccordionTriggerClass}>
             <SectionTrigger
               title="Retention and deletion"
-              overview="Request Cloud account deletion in Platform Vault or email support@godmode.software. Soft-delete blocks login; default 30-day retention then hard wipe. Payment records may be kept where required. Do not rely on Cloud as your only backup."
+              overview="Request Cloud account deletion in Vault or email support@godmode.software. Soft-delete blocks login; default 30-day retention then hard wipe. Payment records may be kept where required. Do not rely on Cloud as your only backup."
             />
           </AccordionTrigger>
           <AccordionContent className="text-base">
@@ -442,7 +442,7 @@ export default function MarketingPrivacy() {
                 does not by itself delete your workspace.
               </p>
               <p>
-                You may request deletion in Platform Vault (GodMode Cloud) or email{" "}
+                You may request deletion in Vault (GodMode Cloud) or email{" "}
                 <a href="mailto:support@godmode.software">support@godmode.software</a>.
                 Self-serve deletion soft-deletes immediately (login blocked). By default we
                 retain workspace data for thirty (30) days, then hard-delete tenant workspaces

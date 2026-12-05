@@ -2,12 +2,14 @@
 slug: support
 title: "Support"
 section: "Productivity"
-location: "/support"
+location: "Directory → Support · Intelligence chat (legacy `/support` redirects)"
 summary: "Agent Support skill: gather then report or offer a Core fix PR; local Issues/PR Agents triage and merge under a strict matrix."
 ---
 # Support
 
-![support in GodMode](/features/support.png)
+![Support screen in GodMode](/features/support.png)
+
+Architecture: `docs/architecture/index.md`. Naming: `docs/NAMING.md`.
 
 Support intake is **Agent-first**. Chat Intelligence (or any entitled Agent) and `use_skill('support')`.
 
@@ -15,7 +17,7 @@ Gather is conversational (1–3 turns), so there is no durable `ai_workflows` gr
 
 ## End-user loop (any install)
 
-The Graph composer **Bug** pill captures a screenshot, asks what looks wrong, then opens Intelligence. The Support skill:
+The chat composer **Bug** action captures a screenshot, asks what looks wrong, then opens Intelligence. The Support skill:
 
 1. Gathers any missing expected vs actual / repro (short turns).
 2. Asks whether to **log a bug for developers** or **hand off to a coding subagent** for a focused fix PR (`ask_user_choice`; defaults match that pair).
@@ -44,6 +46,6 @@ Seeded notify hooks: `support.platform_issue.reported`, `support.platform_pr.upd
 
 Staff membership still lives in Admin → Support (Support group). The legacy in-app ticket inbox is retired as the source of truth for new reports.
 
-## Route
+## Where to open
 
-`/support` (guides you to Intelligence chat)
+Start in **Intelligence** chat (composer **Bug** pill or `use_skill('support')`). Legacy `/support` redirects into Support-oriented chat, not a standalone inbox.

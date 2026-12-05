@@ -25,7 +25,7 @@ Expect: `{ ok: true, deploymentMode: "local", hub: false }`
 ## 2. Official marketplace catalog
 
 1. Sign in at http://127.0.0.1:5173
-2. Open **Marketplace** (`/marketplace`)
+2. Open **Directory → Platform → Marketplace** (or **Plugins** for installed packs; legacy `/marketplace` redirects)
 3. **Official** tab should list curated entries from [GodMode-Marketplace](https://github.com/ReBoticsAI/GodMode-Marketplace) (and Cloud Official rows on SaaS), including:
    - Research Agent Pack
    - Work Starter Department
@@ -62,6 +62,17 @@ See [ONBOARDING.md](./ONBOARDING.md).
 
 ---
 
+## 3b. Chat-first shell smoke
+
+After sign-in, confirm the Command Center shell (not graph-first navigation). See [CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md).
+
+1. **Directory** (left rail or sheet): **Platform → Intelligence** opens; personal plane rows (Dashboard, Digital You, Tasks, Calendar, Vault) load; **Wiki**, **Settings**, **Plugins**, and **Chat** rows respond.
+2. **Chat** stays the primary pane while you navigate; send a short message to Intelligence and confirm streaming.
+3. **Drawer** (right): open **Page**, **Context**, and **Canvas** tabs without stacking a second sidebar; Tasks or Calendar from Directory should open in the drawer or linked surface without console errors.
+4. Toggle **Directory** off and on; resize or switch portrait/landscape if practical and confirm the split still shows chat + one drawer.
+
+---
+
 ## 4. Shared + Tailscale network
 
 1. Open **Shared** (`/settings/shared`)
@@ -78,13 +89,9 @@ See [SHARED_FEDERATION.md](./SHARED_FEDERATION.md).
 
 ## 5. Support routing
 
-1. Open **Support** (`/support`)
-2. **New request** → choose type:
-   - **GodMode open-source bug (GitHub)** creates a Core issue via the platform GitHub App (or opens GitHub `issues/new` if the App is unavailable)
-   - **Shared resource owner** creates a ticket routed to the grant owner
-3. On hubs: Admin can staff a **Support group** (users and/or agents) who answer inbound tickets
+The Support page and chat tab are retired. Use the `#support` Cloud Chat channel or open the Support agent and ask it to file the report. The agent gathers context first, then offers a Core issue (via the platform GitHub App when available) or a shared-resource handoff to the owner.
 
-![Support page](assets/readme/support.png)
+On hubs, Admin can still staff a **Support group** (users and/or agents) who answer inbound tickets.
 
 ---
 
@@ -163,7 +170,7 @@ entries only after the corresponding fix lands. Do not recreate the deleted
 `docs/KERNEL_MIGRATION_MATRIX.md` (OSS ban).
 
 Default product recommendation from the re-audit: **restore dual model**
-(personal `/tasks`/`/calendar` + per-agent Chat workspaces), not collapse.
+(personal **Directory → Tasks** / **Directory → Calendar** plus per-agent chat workspaces), not collapse. Legacy `/tasks` and `/calendar` redirects remain for deep links.
 `npm run test:gate` runs the package build, typecheck, kernel audit, and test
 suite together. At the completion baseline, strict audit output must report:
 
@@ -171,14 +178,14 @@ suite together. At the completion baseline, strict audit output must report:
   5 protocol exceptions;
 - 0 legacy routes, 0 legacy callers, 0 unmatched mutation callers;
 - 0 direct SQL/filesystem writes in audited entry points;
-- 74 ObjectTypes, 75 static tools, 346 generated tool candidates, and
+- 75 ObjectTypes, 75 static tools, 346 generated tool candidates, and
   0 static/generated collisions.
 
 Then validate the production deployment manually:
 
 1. Build the production Docker image and confirm `/api/health` returns `ok`.
 2. Sign in and inspect `/api/object-types` and `/api/kernel/capabilities`; the
-   deployed registry should expose the 74 audited core ObjectTypes including
+   deployed registry should expose the 75 audited core ObjectTypes including
    `StructureNode`, plus the ObjectTypes from plugins installed for that tenant.
 3. Create, update, read, list, and delete a disposable Record through a supported
    ObjectType. Confirm unsupported operations are rejected.
@@ -240,10 +247,15 @@ container image ID with the test evidence.
 The Z440 browser pass is manual; Playwright is not part of CI. Mark each item
 only after a human or browser agent verifies the running image:
 
-- sign up/sign in, tenant switch, and first-run wizard;
-- Home, Structure, Wiki, Tasks, Calendar, Notifications, Vault, Bank, Support,
-  Shared, Marketplace, Agents/Pipeline, and Settings load without console or
+- sign up/sign in, account-menu workspace switch, and first-run wizard;
+- left Directory rows (User, Digital subtree, Platform with Wiki, Plugins,
+  People, Agents, Chat) and drawer surfaces (Tasks, Calendar,
+  Vault, Bank, Shared, Records, Settings) load without console or
   network errors;
+- the header bell opens Notifications in the drawer, counts unread hub rows and
+  toast-backed rows once, and a new toast appears in the list;
+- the `#support` channel and Support agent still route reports without a
+  standalone Support page or chat Profile tab;
 - Intelligence chat streams tokens and executes a generated Record/action tool;
 - generic Record list/form create, edit, action, and delete flows;
 - viewer/editor shared-resource behavior across two tenants;
@@ -284,11 +296,11 @@ With tool autonomy off (or writes requiring confirm):
 
 With a local (non-`cursor_cloud`) Intelligence agent and a coding root that contains `AGENTS.md` and/or `.cursor/rules/*.mdc`:
 
-1. Open Knowledge → Rules / Skills (or `/api/ai/inspect`).
+1. Open **Directory → agent drawer → Context → Rules** or **Skills** (or `/api/ai/inspect`).
 2. Imported workspace rows appear with a **Workspace** source badge (ids like `cursor-ws-agents-md`).
-3. Create or edit a native rule in Knowledge; re-import / chat sync must **not** overwrite that edit (`user_edited`).
+3. Create or edit a native rule in **Context → Rules**; re-import / chat sync must **not** overwrite that edit (`user_edited`).
 4. Use **Import from coding root** for an explicit force refresh of unchanged imports.
-5. Switching the agent to `cursor_cloud` should not re-import those rows for double injection (SDK `settingSources` covers project instructions). Prefer editing Rules in Knowledge for local backends.
+5. Switching the agent to `cursor_cloud` should not re-import those rows for double injection (SDK `settingSources` covers project instructions). Prefer editing Rules in the agent drawer for local backends.
 
 ## MCP settings (#71 / #135 / #449 / #555 / #587 / Cloud dogfood)
 
@@ -319,6 +331,7 @@ Use [CURSOR_PARITY_EVAL.md](./CURSOR_PARITY_EVAL.md) for IDE vs GodMode scoring 
 - [ONBOARDING.md](./ONBOARDING.md)
 - [FEATURES.md](./FEATURES.md)
 - [GETTING_STARTED.md](./GETTING_STARTED.md)
+- [CHAT_FIRST_SHELL.md](./CHAT_FIRST_SHELL.md)
 - [LOCAL_LLM.md](./LOCAL_LLM.md)
 - [CURSOR_SUBSCRIPTION.md](./CURSOR_SUBSCRIPTION.md)
 - [CURSOR_PARITY_EVAL.md](./CURSOR_PARITY_EVAL.md)

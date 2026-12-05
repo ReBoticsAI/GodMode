@@ -95,7 +95,7 @@ describe("sellerLinkExchangeFromSearch (#706)", () => {
 });
 
 describe("marketplaceCloudVaultMarketplaceUrl", () => {
-  it("points at Cloud Personal Vault Marketplace", () => {
+  it("points at Cloud Vault Marketplace", () => {
     expect(marketplaceCloudVaultMarketplaceUrl("https://app.godmode.software")).toBe(
       "https://app.godmode.software/vault?tab=marketplace"
     );

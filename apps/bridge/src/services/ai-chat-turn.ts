@@ -32,6 +32,11 @@ export type AiChatTurnBody = {
   autoAcceptTools?: boolean;
   chatMode?: IntelligenceChatMode;
   toolAutonomy?: CodeAutonomyLevel;
+  /**
+   * Passenger: Agent drives the GodMode shell while the User watches.
+   * Never call this takeover.
+   */
+  passengerMode?: boolean;
   /** Welcome-guide interest. Not stored on the user message. */
   interestId?: string;
   /** Next-step button id. Not stored on the user message. */
@@ -40,10 +45,33 @@ export type AiChatTurnBody = {
   clientOs?: string;
   /** Continue an interrupted turn without inserting another user ChatMessage. */
   resumeInterrupted?: boolean;
+  /**
+   * Dogfood: pin this Auto roster row for the turn without mutating the
+   * workspace Intelligence model picker. Skips Auto re-route.
+   * Platform plane requires Admin. User plane requires the caller's Vault key.
+   */
+  forceRosterId?: string;
+  /** Optional toolSet pack when forceRosterId is set (dogfood suites). */
+  forceToolSet?: string;
+  /** GodMode Inference (platform) vs User Inference (Vault) dogfood plane. */
+  forceInferencePlane?: "platform" | "user";
+  /**
+   * Dogfood Compare Auto: force the Auto router path for this turn
+   * (no forceRosterId). Uses forceInferencePlane for supply.
+   */
+  forceAutoRoute?: boolean;
+  /** Optional harness profile id / model hint for experiment=harness. */
+  forceHarnessProfileId?: string;
+  /** Optional system prompt delta for experiment=scaffold. */
+  forceSystemDelta?: string;
+  /** Correlation id for bench logs (optional). */
+  benchRunId?: string;
+  /** Directory Notebook id for grant-scoped chat. */
+  notebookId?: string;
 };
 
 export type AiChatAuthContext = {
-  user: { id: string; isAdmin: boolean };
+  user: { id: string; isAdmin: boolean; temporary?: boolean };
   tenantId: string;
   tenantRole: string;
   tenantDb: AppDatabase;
@@ -66,6 +94,7 @@ export type PreparedAiChatTurn = {
   auth: AiChatAuthContext;
   chatMode: IntelligenceChatMode;
   sessionAutonomy: CodeAutonomyLevel;
+  passengerMode: boolean;
   resolvedAgentId: string;
   agent: AiAgent;
   scope: AiChatAgentScope;
@@ -87,6 +116,14 @@ export type PreparedAiChatTurn = {
   interestId?: string;
   pathId?: string;
   clientOs?: string;
+  forceRosterId?: string;
+  forceToolSet?: string;
+  forceInferencePlane?: "platform" | "user";
+  forceAutoRoute?: boolean;
+  forceHarnessProfileId?: string;
+  forceSystemDelta?: string;
+  benchRunId?: string;
+  notebookId?: string;
 };
 
 export type PrepareAiChatTurnResult =

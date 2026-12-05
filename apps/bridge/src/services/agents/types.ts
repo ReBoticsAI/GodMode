@@ -32,8 +32,14 @@ export interface AgentProviderConfig {
   model?: string;
   /** openai_compatible transport (openrouter, groq, zai, godmode_auto, …). */
   transport?: string;
-  /** GodMode Inference Auto selection; concrete upstream resolved per turn. */
+  /** GodMode Inference · Auto (platform onboarding supply). */
   godmodeAuto?: boolean;
+  /** Temporary visitor turn: onboarding and public reads only. */
+  visitorReadOnly?: boolean;
+  /** User Inference · Auto (caller's Vault keys only). */
+  userAuto?: boolean;
+  /** True when this turn's upstream key is from the user Vault (no grant). */
+  userVaultSupply?: boolean;
   godmodeAutoBand?: string;
   godmodeAutoRosterId?: string;
   openrouter?: boolean;
@@ -46,6 +52,10 @@ export interface AgentCliConfig {
   args?: string[];
   cwd?: string;
   timeoutMs?: number;
+  /** Catalog id from cli-harness-catalog (opencode, codex, gemini_cli, …). */
+  cliHarnessId?: string;
+  /** Model id for harnesses that accept {{model}} (e.g. OpenCode big-pickle). */
+  model?: string;
 }
 
 export interface AgentAcpConfig {
@@ -53,6 +63,7 @@ export interface AgentAcpConfig {
   args?: string[];
   cwd?: string;
   timeoutMs?: number;
+  cliHarnessId?: string;
 }
 
 /**

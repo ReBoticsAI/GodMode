@@ -4,7 +4,6 @@ import {
   Routes,
   useLocation,
   useNavigate,
-  useSearchParams,
 } from "react-router-dom";
 import Home from "./pages/Home";
 import AgentsPage from "./pages/Agents";
@@ -15,29 +14,32 @@ import Vault from "./pages/Vault";
 import Users from "./pages/Users";
 import Shared from "./pages/Shared";
 import AuthGate from "./pages/AuthGate";
-import MarketingRoutes from "./pages/marketing/MarketingRoutes";
 import {
   MARKETING_BASE,
   marketingAtRoot,
 } from "./pages/marketing/marketingBase";
+import {
+  isPublicResourceId,
+  resourceIdForLegacyPath,
+} from "@/lib/public-resources";
 import { FirstRunWizard, OnboardingWizardProvider, useOnboardingGate } from "@/components/FirstRunWizard";
 import { NoWorkspaceGate } from "@/components/NoWorkspaceGate";
-import { PreAuthChatCanvas } from "@/components/PreAuthChatCanvas";
 import {
   ACTIVE_AGENT_KEY,
   LEGACY_ACTIVE_AGENT_KEY,
   writeMigratedKey,
 } from "@/lib/storage-keys";
 import { ChatUnlockProvider } from "@/lib/chat-unlock-context";
-import { ChatGraphCanvas } from "@/components/ChatGraphCanvas";
+import { ChatAppShell } from "@/components/chat-shell/ChatAppShell";
+import { floatingSurfaceForPath } from "@/lib/graph-floating-surfaces";
 import Bank from "./pages/Bank";
 import DepartmentOverview from "./pages/DepartmentOverview";
 import UserCalendarPage from "./pages/UserCalendar";
 import UserTasksPage from "./pages/UserTasks";
 import Notifications from "./pages/Notifications";
-import Support from "./pages/Support";
 import Wiki from "./pages/Wiki";
 import WikiPage from "./pages/WikiPage";
+import Notebooks from "./pages/Notebooks";
 import CodingWorkspacePage from "./pages/coding/CodingWorkspacePage";
 import BrowserStagePage from "./pages/browser/BrowserStagePage";
 import ReleaseSubmissionsPage from "./pages/ReleaseSubmissionsPage";
@@ -45,12 +47,6 @@ import RecordListPage from "./pages/records/RecordListPage";
 import RecordFormPage from "./pages/records/RecordFormPage";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { AppHeader } from "@/components/AppHeader";
 import { AppFooter } from "@/components/AppFooter";
@@ -63,8 +59,8 @@ import {
   CALENDAR_PATH,
   TASKS_PATH,
   NOTIFICATIONS_PATH,
-  SUPPORT_PATH,
   WIKI_PATH,
+  NOTEBOOKS_PATH,
   CODING_PATH,
   BROWSER_PATH,
   RELEASES_PATH,
@@ -76,10 +72,16 @@ import {
   PLATFORM_VAULT_PATH,
   USERS_PATH,
   VAULT_PATH,
-  STRUCTURE_PATH,
+  WORKFLOWS_PATH,
+  HOOKS_PATH,
+  SCHEDULES_PATH,
+  EVENTS_PATH,
+  BENCHMARKS_PATH,
+  KNOWLEDGE_PATH,
   STRUCTURE_SETTINGS_PATH,
   divisionFromPath,
   isChromelessPath,
+  legacySettingsVaultHref,
   type DepartmentNode,
   type DivisionNode,
 } from "@/lib/navigation";
@@ -100,21 +102,18 @@ import SellerLinkGithubPage, {
 import SellerLinkStripePage, {
   SELLER_STRIPE_STATE_KEY,
 } from "./pages/SellerLinkStripe";
-import StructureEditor from "./pages/StructureEditor";
 import ContactsFlow from "./pages/ContactsFlow";
-import { IntelligencePanel } from "@/components/intelligence/IntelligencePanel";
-import { InformationFloatingPanel } from "@/components/intelligence/InformationFloatingPanel";
-import { CloudGuideWindow } from "@/components/graph/CloudGuideWindow";
-import { InferenceOfferWindow } from "@/components/graph/InferenceOfferWindow";
-import { MinimizedWindowsDock } from "@/components/floating/MinimizedWindowsDock";
-import { GraphEscMenu } from "@/components/graph/GraphEscMenu";
 import { pageElementFor } from "@/lib/page-registry";
 import { loadWebPlugins } from "@/plugins/loader";
 import { webPluginRuntime } from "@/plugins/runtime";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useEffect, useMemo, useState, useRef, createElement, type ComponentType } from "react";
 import { autoChatAgentIdForPagePath } from "@/lib/structure-agents";
-import { floatingSurfaceForPath, isGraphFloatingIndexPath } from "@/lib/graph-floating-surfaces";
+import {
+  flattenStructureNodes,
+  nodeFromPath,
+  resolveRightSidebar,
+} from "@/lib/structure-adapters";
 import { toast } from "sonner";
 import { connectWebSocket, fetchBridgeHealth, ensureTrialInference } from "@/api";
 import { useChatUnlock } from "@/lib/chat-unlock-context";
@@ -193,11 +192,57 @@ function landPublicChatOnIntelligence() {
 }
 
 function AppShell() {
-  const { pathname } = useLocation();
-  const [searchParams] = useSearchParams();
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const { departments, nodes, loading } = useStructure();
   const { openPanel, panelOpen } = useIntelligence();
   const isMobile = useIsMobile();
+
+  // Legacy product routes open as chat-shell drawers over home.
+  useEffect(() => {
+    const q = new URLSearchParams(search);
+    // `/settings/platform?tab=vault` predates the standalone Settings route.
+    // Redirect it before the Settings surface is rewritten into a drawer.
+    const legacyVaultTarget = legacySettingsVaultHref(q);
+    if (pathname === SETTINGS_PATH && legacyVaultTarget) {
+      navigate(legacyVaultTarget, { replace: true });
+      return;
+    }
+    // Settings deep links stay on the Settings page. Directory rows open the
+    // Settings drawer through surface events instead of this path rewrite.
+    if (pathname === SETTINGS_PATH) return;
+    const surface = floatingSurfaceForPath(pathname);
+    if (!surface) return;
+    if (surface.path === VAULT_PATH) {
+      // `/vault?tab=...` uses the inner Vault tab. Preserve it as `vault` and
+      // restore the surface id so the drawer can reopen from the URL alone.
+      q.set("vault", q.get("vault") ?? q.get("tab") ?? "integrations");
+      q.set("tab", surface.tab);
+    }
+    const nextSearch = q.toString();
+    navigate(
+      {
+        pathname: HOME_PATH,
+        search: nextSearch ? `?${nextSearch}` : undefined,
+      },
+      { replace: true }
+    );
+    const timer = window.setTimeout(() => {
+      const isVault = surface.path === VAULT_PATH;
+      window.dispatchEvent(
+        new CustomEvent(surface.event, {
+          detail: {
+            vault: q.get("vault"),
+            sub: q.get("sub"),
+            // Vault events use `vault` for the inner tab. Passing `tab` here
+            // would replace the surface id in the canonical drawer URL.
+            tab: isVault ? null : q.get("tab"),
+          },
+        })
+      );
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [navigate, pathname, search]);
 
   // Auto-open chat with page-bound agents only on divisions that use the price sidebar.
   const autoChatAgentId = useMemo(
@@ -210,44 +255,33 @@ function AppShell() {
     openPanel({ agentId: autoChatAgentId });
   }, [autoChatAgentId, pathname, openPanel]);
 
-  // Deep-link chrome index routes → Graph home + floating window.
-  useEffect(() => {
-    const surface = floatingSurfaceForPath(pathname);
-    if (!surface) return;
-    const detail: Record<string, string | null> = {};
-    if (surface.tab === "platform-vault") {
-      detail.vault = searchParams.get("vault");
-      detail.sub = searchParams.get("sub");
-    } else if (surface.tab === "admin" || surface.tab === "settings") {
-      detail.tab = searchParams.get("tab");
-    }
-    window.dispatchEvent(
-      new CustomEvent(surface.event, { detail })
-    );
-  }, [pathname, searchParams]);
-
   const [rightOpen, setRightOpen] = useState(false);
 
   const chromeless = isChromelessPath(pathname);
   const division = chromeless
     ? undefined
     : divisionFromPath(pathname, departments);
+  // Prefer StructureNode / ancestor rightSidebar so plugin roots nested under
+  // You → Trading still mount their shell (legacy division.rightSidebar is null).
+  const structureRightSidebar = chromeless
+    ? null
+    : resolveRightSidebar(
+        nodeFromPath(pathname, nodes),
+        flattenStructureNodes(nodes)
+      );
+  const rightSidebarKind = structureRightSidebar ?? division?.rightSidebar ?? null;
   const hasRightPanel = Boolean(
     !chromeless &&
-      division?.rightSidebar &&
-      webPluginRuntime.shellForSidebar(division.rightSidebar)
+      rightSidebarKind &&
+      webPluginRuntime.shellForSidebar(rightSidebarKind)
   );
   const RightSidebarComp =
-    division?.rightSidebar != null
-      ? webPluginRuntime.shellForSidebar(division.rightSidebar)
+    rightSidebarKind != null
+      ? webPluginRuntime.shellForSidebar(rightSidebarKind)
       : null;
 
-  // Graph is the primary surface on Home (no welcome overlay). Chrome index
-  // deep-links open floating windows over the Graph (Settings, Vaults, …).
-  // Detail routes (e.g. /wiki/:slug) still paint in main.
-  const onGraphHome = pathname === HOME_PATH || pathname === "/";
-  const onFloatingIndex = isGraphFloatingIndexPath(pathname);
-  const showAppRoutes = !onGraphHome && !onFloatingIndex;
+  // Chat-first home: ChatAppShell. Deep routes paint in main (no Graph).
+  const onChatHome = pathname === HOME_PATH || pathname === "/";
 
   // Close the plugin drawer whenever the route changes.
   useEffect(() => {
@@ -267,31 +301,30 @@ function AppShell() {
         className="relative flex min-w-0 flex-1 flex-col"
         data-godmode-capture-root=""
       >
-        <ChatGraphCanvas />
-        <AppHeader
-          onOpenRightPanel={
-            hasRightPanel ? () => setRightOpen(true) : undefined
-          }
-          rightPanelKind={hasRightPanel ? division?.rightSidebar ?? undefined : undefined}
-        />
-        <main
-          className={
-            showAppRoutes
-              ? panelOpen
-                ? "relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-background/90"
-                : "relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-background"
-              : "pointer-events-none invisible relative z-10 min-h-0 flex-1 overflow-hidden"
-          }
-          aria-hidden={!showAppRoutes}
-        >
-          <AppRoutes departments={departments} loading={loading} />
-        </main>
-        <IntelligencePanel />
-        <InformationFloatingPanel />
-        <CloudGuideWindow />
-        <InferenceOfferWindow />
-        <MinimizedWindowsDock />
-        <AppFooter />
+        {onChatHome ? (
+          <ChatAppShell />
+        ) : (
+          <>
+            <AppHeader
+              onOpenRightPanel={
+                hasRightPanel ? () => setRightOpen(true) : undefined
+              }
+              rightPanelKind={
+                hasRightPanel ? rightSidebarKind ?? undefined : undefined
+              }
+            />
+            <main
+              className={
+                panelOpen
+                  ? "relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-background/90"
+                  : "relative z-10 min-h-0 flex-1 overflow-y-auto overflow-x-hidden bg-background"
+              }
+            >
+              <AppRoutes departments={departments} loading={loading} />
+            </main>
+            <AppFooter />
+          </>
+        )}
       </div>
 
       {/* Right panel: static rail on desktop, drawer in compact mode */}
@@ -317,7 +350,6 @@ function AppShell() {
 
       <FirstLandChatBootstrap />
       <AiNotifications />
-      <GraphEscMenu />
       <Toaster richColors position="top-right" />
     </div>
   );
@@ -339,7 +371,13 @@ function AppRoutes({
       <Route path={USERS_PATH} element={<Users />} />
       <Route path={VAULT_PATH} element={<Vault />} />
       <Route path={SHARED_PATH} element={<Shared />} />
-      <Route path={STRUCTURE_SETTINGS_PATH} element={<Navigate to={STRUCTURE_PATH} replace />} />
+      <Route path={STRUCTURE_SETTINGS_PATH} element={<Navigate to={fallback} replace />} />
+      <Route path={WORKFLOWS_PATH} element={<Navigate to={`${HOME_PATH}?tab=workflows`} replace />} />
+      <Route path={HOOKS_PATH} element={<Navigate to={`${HOME_PATH}?tab=hooks`} replace />} />
+      <Route path={SCHEDULES_PATH} element={<Navigate to={`${HOME_PATH}?tab=schedules`} replace />} />
+      <Route path={EVENTS_PATH} element={<Navigate to={`${HOME_PATH}?tab=events`} replace />} />
+      <Route path={BENCHMARKS_PATH} element={<Navigate to={`${HOME_PATH}?tab=benchmarks`} replace />} />
+      <Route path={KNOWLEDGE_PATH} element={<Navigate to={`${HOME_PATH}?tab=knowledge`} replace />} />
       {/* /settings/ai retired — AI config now lives in the Intelligence chat panel. */}
       <Route path={AI_SETTINGS_PATH} element={<Navigate to={fallback} replace />} />
       <Route path={HOME_PATH} element={<Home />} />
@@ -349,9 +387,9 @@ function AppRoutes({
       <Route path={CALENDAR_PATH} element={<UserCalendarPage />} />
       <Route path={TASKS_PATH} element={<UserTasksPage />} />
       <Route path={NOTIFICATIONS_PATH} element={<Notifications />} />
-      <Route path={SUPPORT_PATH} element={<Support />} />
       <Route path={WIKI_PATH} element={<Wiki />} />
       <Route path={`${WIKI_PATH}/:slug`} element={<WikiPage />} />
+      <Route path={NOTEBOOKS_PATH} element={<Notebooks />} />
       <Route path={CODING_PATH} element={<CodingWorkspacePage />} />
       <Route path={BROWSER_PATH} element={<BrowserStagePage />} />
       <Route path={RELEASES_PATH} element={<ReleaseSubmissionsPage />} />
@@ -361,7 +399,6 @@ function AppRoutes({
         path={`${RECORDS_PATH}/:objectType/:recordId`}
         element={<RecordFormPage />}
       />
-      <Route path={STRUCTURE_PATH} element={<StructureEditor />} />
       <Route path={CONTACTS_PATH} element={<ContactsFlow />} />
       <Route path={MARKETPLACE_PATH} element={<Marketplace />} />
 
@@ -469,14 +506,28 @@ function buildDivisionRoutes(
   ];
 }
 function AuthGatedApp() {
-  const { authenticated, loading, user, tenants } = useTenant();
+  const { authenticated, loading, user, tenants, activeTenantId } = useTenant();
   const { checking, needsWizard, wizardEpoch, onFinished, onOpenVault, control } = useOnboardingGate();
   const [pluginsReady, setPluginsReady] = useState(false);
   const [pluginsEpoch, setPluginsEpoch] = useState(0);
   const [saas, setSaas] = useState<boolean | null>(null);
-  const [forceAuth, setForceAuth] = useState(false);
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+
+  // Former marketing URLs now land in the chat shell with the matching public
+  // resource open. The /www prefix is handled by the router redirect below.
+  useEffect(() => {
+    if (!marketingAtRoot || pathname === "/") return;
+    const resourceId = resourceIdForLegacyPath(pathname);
+    if (!resourceId || !isPublicResourceId(resourceId)) return;
+    const params = new URLSearchParams(search);
+    params.set("resource", resourceId);
+    navigate(
+      { pathname: "/", search: params.toString() ? `?${params}` : "" },
+      { replace: true }
+    );
+  }, [navigate, pathname, search]);
+
   const isSellerLinkConnect = pathname.startsWith("/seller-link/connect");
   const isSellerLinkGithub = pathname.startsWith("/seller-link/github");
   const isSellerLinkStripe = pathname.startsWith("/seller-link/stripe");
@@ -538,7 +589,7 @@ function AuthGatedApp() {
     }
     setPluginsReady(false);
     void loadWebPlugins().finally(() => setPluginsReady(true));
-  }, [isProductSession, needsAuthInterstitial, needsWorkspace]);
+  }, [isProductSession, needsAuthInterstitial, needsWorkspace, activeTenantId]);
 
   useEffect(() => {
     if (!isProductSession || needsAuthInterstitial || needsWorkspace) return;
@@ -555,10 +606,13 @@ function AuthGatedApp() {
   }, [isProductSession, needsAuthInterstitial, needsWorkspace]);
 
   useEffect(() => {
-    const onOpenAuth = () => setForceAuth(true);
+    const onOpenAuth = () => {
+      if (isProductSession) return;
+      window.dispatchEvent(new CustomEvent("godmode:open-inline-auth"));
+    };
     window.addEventListener("godmode:open-auth", onOpenAuth);
     return () => window.removeEventListener("godmode:open-auth", onOpenAuth);
-  }, []);
+  }, [isProductSession]);
 
   // Legacy /signup and /login paths → Graph AuthGate query (plan/email preserved).
   useEffect(() => {
@@ -569,18 +623,14 @@ function AuthGatedApp() {
     navigate({ pathname: "/", search: `?${params.toString()}` }, { replace: true });
   }, [pathname, search, navigate]);
 
-  // User node navigates to /?auth=1; honor the query so AuthGate survives remount/HMR.
+  // User node navigates to /?auth=1; the visitor chat hosts the AuthGate inline.
   const forceAuthFromUrl = new URLSearchParams(search).get("auth") === "1";
-  const showAuthGate = forceAuth || forceAuthFromUrl;
+  const showAuthGate = forceAuthFromUrl;
 
-  const closeAuthOverlay = () => {
-    setForceAuth(false);
-    if (!forceAuthFromUrl) return;
-    const params = new URLSearchParams(search);
-    params.delete("auth");
-    const qs = params.toString();
-    navigate({ pathname, search: qs ? `?${qs}` : "" }, { replace: true });
-  };
+  useEffect(() => {
+    if (!showAuthGate || isProductSession) return;
+    window.dispatchEvent(new CustomEvent("godmode:open-inline-auth"));
+  }, [isProductSession, showAuthGate]);
 
   if (loading || (authenticated && saas === null)) {
     return (
@@ -590,40 +640,14 @@ function AuthGatedApp() {
     );
   }
 
-  // Pre-auth + soft visitor sessions: Graph stays mounted; AuthGate opens in a Dialog.
+  // Pre-auth + soft visitor sessions: chat-first shell. AuthGate is embedded
+  // in the chat transcript, not a modal, so the visitor keeps their context.
   if (!isProductSession) {
     landPublicChatOnIntelligence();
-    const signupFromUrl =
-      new URLSearchParams(search).get("signup") === "1";
     return (
       <StructureProvider>
         <IntelligenceProvider>
-          <PreAuthChatCanvas />
-          <Dialog
-            open={showAuthGate}
-            onOpenChange={(open) => {
-              if (open) {
-                setForceAuth(true);
-                return;
-              }
-              closeAuthOverlay();
-            }}
-          >
-            <DialogContent
-              className="max-h-[90vh] overflow-y-auto border-0 bg-transparent p-0 shadow-none ring-0 sm:max-w-md"
-              showCloseButton
-            >
-              <DialogTitle className="sr-only">
-                {signupFromUrl ? "Choose a plan" : "Sign in"}
-              </DialogTitle>
-              <DialogDescription className="sr-only">
-                {signupFromUrl
-                  ? "Pick a GodMode Cloud plan, pay, then create your account."
-                  : "Sign in or create a GodMode account without leaving the Graph."}
-              </DialogDescription>
-              <AuthGate embedded />
-            </DialogContent>
-          </Dialog>
+          <ChatAppShell />
         </IntelligenceProvider>
       </StructureProvider>
     );
@@ -706,23 +730,38 @@ function AuthGatedApp() {
   );
 }
 
+function LegacyMarketingRedirect() {
+  const { pathname, search } = useLocation();
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    const resourceId = resourceIdForLegacyPath(pathname);
+    const params = new URLSearchParams(search);
+    if (resourceId && isPublicResourceId(resourceId)) {
+      params.set("resource", resourceId);
+    }
+    navigate(
+      { pathname: "/", search: params.toString() ? `?${params}` : "" },
+      { replace: true }
+    );
+  }, [navigate, pathname, search]);
+
+  return null;
+}
+
 export default function App() {
   return (
     <TooltipProvider delay={200}>
       <TenantProvider>
         <ChatUnlockProvider>
           <Routes>
-            {marketingAtRoot ? (
-              <Route path="/*" element={<MarketingRoutes />} />
-            ) : (
-              <>
-                <Route
-                  path={`${MARKETING_BASE}/*`}
-                  element={<MarketingRoutes />}
-                />
-                <Route path="*" element={<AuthGatedApp />} />
-              </>
-            )}
+            {MARKETING_BASE ? (
+              <Route
+                path={`${MARKETING_BASE}/*`}
+                element={<LegacyMarketingRedirect />}
+              />
+            ) : null}
+            <Route path="*" element={<AuthGatedApp />} />
           </Routes>
         </ChatUnlockProvider>
       </TenantProvider>

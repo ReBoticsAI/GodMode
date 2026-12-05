@@ -71,7 +71,7 @@ export default function MarketingTerms() {
         heading is plain language only.
       </p>
 
-      <Accordion multiple className="mt-2 border-t">
+      <Accordion multiple className="mt-2 border-t border-border/70">
         <AccordionItem value="overview">
           <AccordionTrigger className={termsAccordionTriggerClass}>
             <SectionTrigger
@@ -224,7 +224,7 @@ export default function MarketingTerms() {
 
               <h3>B6. Data deletion</h3>
               <p>
-                On GodMode Cloud you may request deletion in Platform Vault (GodMode Cloud
+                On GodMode Cloud you may request deletion in Vault (GodMode Cloud
                 settings), or email{" "}
                 <a href="mailto:support@godmode.software">support@godmode.software</a>.
                 Self-serve deletion soft-deletes your account immediately (login blocked). We

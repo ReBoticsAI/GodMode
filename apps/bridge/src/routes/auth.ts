@@ -26,6 +26,7 @@ import {
 import {
   listUserTenants,
   promoteFirstSignupAdmin,
+  SYSTEM_USER_ID,
   userHasTenantAccess,
 } from "../services/tenant-bootstrap.js";
 import {
@@ -493,10 +494,10 @@ export function createAuthRouter(): Router {
           `SELECT u.id, u.email, u.display_name, u.avatar_url, m.role
            FROM tenant_memberships m
            JOIN users u ON u.id = m.user_id
-           WHERE m.tenant_id=?
+           WHERE m.tenant_id=? AND u.id <> ?
            ORDER BY m.role DESC, u.display_name`
         )
-        .all(tenantId) as Array<{
+        .all(tenantId, SYSTEM_USER_ID) as Array<{
         id: string;
         email: string;
         display_name: string;

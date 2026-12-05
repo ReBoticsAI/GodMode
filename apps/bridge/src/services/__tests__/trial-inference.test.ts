@@ -552,7 +552,8 @@ describe("interestModelGuide", () => {
   });
 
   it("keeps the same rules in the welcome harness", () => {
-    expect(SIGNUP_GUIDE_HARNESS_DELTA).toContain("Never mention a sidebar");
+    expect(SIGNUP_GUIDE_HARNESS_DELTA).toContain("right sidebar above the chat");
+    expect(SIGNUP_GUIDE_HARNESS_DELTA).toContain("open_public_resource");
     expect(SIGNUP_GUIDE_HARNESS_DELTA).toContain("not the whole list");
     expect(SIGNUP_GUIDE_HARNESS_DELTA).toContain("ask_guide_choice");
     expect(SIGNUP_GUIDE_HARNESS_DELTA).toContain("Structure in Space");

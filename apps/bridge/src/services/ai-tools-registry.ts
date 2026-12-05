@@ -13,6 +13,8 @@ import {
 import { pageKindJsonSchema } from "../kernel/kind-registry.js";
 import { getBridgeMcpToolDefsForAgent } from "./coding/mcp-host.js";
 import { browserStageAllowed } from "./browser/browser-access.js";
+import { computerStageAllowed } from "./computer/computer-access.js";
+import { AGENT_OPEN_SURFACE_IDS } from "./agent-surface-tools.js";
 
 /** JSON-schema for structure node `kind` — live Kind registry (plugins extend). */
 function kindSchema(): Record<string, unknown> {
@@ -50,7 +52,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "open_guide_surface",
     description:
-      "Open a GodMode UI surface for the user (Platform Vault Inference buy screen, Supported BYOK, Personal Vault, Bank, Wiki, or Intelligence chat). Use this to SHOW pricing and Vault instead of inventing numbers. Pass a surface id such as godmode_inference, supported_byok, platform_vault, personal_vault, bank, wiki, or intelligence_chat.",
+      "Open a GodMode UI surface for the user (Vault Inference buy screen, Supported BYOK, Vault, Bank, Wiki, or Intelligence chat). Use this to SHOW pricing and Vault instead of inventing numbers. Pass a surface id such as godmode_inference, supported_byok, platform_vault, personal_vault, bank, wiki, or intelligence_chat.",
     mode: "auto",
     category: "guide",
     parameters: {
@@ -63,6 +65,24 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
         },
       },
       required: ["surface"],
+    },
+  },
+  {
+    name: "open_public_resource",
+    description:
+      "Open a public GodMode page in the right sidebar while you explain it. Use site:overview, site:features, site:marketplace, site:pricing, site:downloads, site:security, or site:contact. Use this for visitor questions about what GodMode does, Marketplace, pricing, downloads, security, or the product story. Do not only name the page in prose.",
+    mode: "auto",
+    category: "guide",
+    parameters: {
+      type: "object",
+      properties: {
+        resourceId: {
+          type: "string",
+          description:
+            "Public resource id: site:overview, site:features, site:marketplace, site:pricing, site:downloads, site:security, or site:contact.",
+        },
+      },
+      required: ["resourceId"],
     },
   },
   {
@@ -102,6 +122,33 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     },
   },
   {
+    name: "request_tools",
+    description:
+      "Expand this turn's advertised tools mid-run when you need a pack that was not provided (browser, filesystem, git, coding, vault, light). Prefer packs over listing every name. After it returns, call the newly available tool. Cap: a few expansions per turn.",
+    mode: "auto",
+    category: "guide",
+    parameters: {
+      type: "object",
+      properties: {
+        packs: {
+          type: "array",
+          description:
+            "Tool packs to add: light, browser, filesystem, git, coding, vault.",
+          items: { type: "string" },
+        },
+        names: {
+          type: "array",
+          description: "Optional specific registry tool names to add.",
+          items: { type: "string" },
+        },
+        reason: {
+          type: "string",
+          description: "Short why you need these tools.",
+        },
+      },
+    },
+  },
+  {
     name: "ask_user_choice",
     description:
       "Show custom mid-chat choice buttons. For Support job 1 (Bug pill / OSS bug): call once AFTER a short gather and BEFORE report_platform_issue with Log bug for developers vs Hand off to a coding subagent (defaults when options omitted). Not for signup next-steps (never use ask_guide_choice here). Wait for their pick; do not repeat the options in prose.",
@@ -137,6 +184,69 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     },
   },
   {
+    name: "ask_user_secure",
+    description:
+      "Secure HITL capture and escalate. Prefer agent-driven Browser for email verify (Vaulted mail login) and attempt CAPTCHA before calling this. Use when capturing site/mail logins (vault:agent:…), API key paste (connect:/admin:), or escalating stuck CAPTCHA/OTP/login. Secrets go to Vault or Admin Connect APIs, never into chat. Pass reason, blockerKind, optional sessionId+surface, optional fields with destination, and optional choices. With tool Auto accept the gate may auto-approve; otherwise wait. Do not invent codes or echo keys.",
+    mode: "auto",
+    category: "guide",
+    parameters: {
+      type: "object",
+      properties: {
+        reason: {
+          type: "string",
+          description: "Short explanation shown on the card. Required.",
+        },
+        blockerKind: {
+          type: "string",
+          description:
+            "captcha | email_verify | otp | login | api_key_paste | other",
+        },
+        surface: {
+          type: "string",
+          description: "browser or computer when pausing a session.",
+        },
+        sessionId: {
+          type: "string",
+          description:
+            "Active browser or computer session to pause or hand to Drive while the human finishes.",
+        },
+        fields: {
+          type: "array",
+          description:
+            "Optional secure inputs. destination: connect:<provider>, admin:<openrouter|groq|google_ai|deepseek|zai|zai_coding|dashscope>, or vault:<platform|user|agent>:<name>.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              label: { type: "string" },
+              inputType: {
+                type: "string",
+                description: "password | text | otp",
+              },
+              destination: { type: "string" },
+              placeholder: { type: "string" },
+            },
+            required: ["id", "label", "destination"],
+          },
+        },
+        choices: {
+          type: "array",
+          description:
+            "Optional non-secret buttons (e.g. I finished this step). Defaults by blockerKind.",
+          items: {
+            type: "object",
+            properties: {
+              id: { type: "string" },
+              label: { type: "string" },
+            },
+            required: ["id", "label"],
+          },
+        },
+      },
+      required: ["reason"],
+    },
+  },
+  {
     name: "focus_graph_node",
     description:
       "Focus a node on the 3D Graph so the user can see You, Hub, Intelligence, Vaults, Bank, Wiki, Workspaces, or Marketplace. Pass a node id/alias such as you, hub, intelligence, platform_vault, personal_vault, bank, wiki, workspaces, marketplace (or a hub:… id).",
@@ -152,6 +262,37 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
         },
       },
       required: ["node"],
+    },
+  },
+  {
+    name: "open_surface",
+    description:
+      "Open a GodMode shell surface or Canvas stage in the user's shell. Use after doing the work, or when the user asks to see a page. Shell surfaces include Dashboard, Chat, Tasks, Calendar, Contacts, Vault, Platform Vault, API keys, Notebooks, Wiki, Marketplace, Settings, Shared, Records, Bank, Admin, Inference supply, Workflows, Hooks, Schedules, Events, Benchmarks, Knowledge, Agents, Profile, Releases, Notifications. Canvas stages are Write, Browser, Computer, Terminal. For Vault detail pass vault and sub.",
+    mode: "auto",
+    category: "platform",
+    parameters: {
+      type: "object",
+      properties: {
+        surface: {
+          type: "string",
+          enum: [...AGENT_OPEN_SURFACE_IDS],
+          description: "Surface id or Canvas stage id to open.",
+        },
+        vault: {
+          type: "string",
+          description:
+            "Optional Vault section for platform-vault or personal-vault (for example inference).",
+        },
+        sub: {
+          type: "string",
+          description: "Optional Vault sub-tab (for example subscriptions).",
+        },
+        label: {
+          type: "string",
+          description: "Optional display label for the opened surface.",
+        },
+      },
+      required: ["surface"],
     },
   },
   {
@@ -203,7 +344,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "browser_session_create",
     description:
-      "Start a supervised Chromium browser session for interactive web work (forms, surveys). Opens the Browser stage so the human can watch or take over. Local desktop only; fail-closed on GodMode Cloud until disposable browser jobs exist. Prefer official APIs when available.",
+      "Start a supervised Chromium browser session for interactive web work (forms, surveys). Opens the Browser stage so the human can watch or Drive. Local desktop only; fail-closed on GodMode Cloud until disposable browser jobs exist. Prefer official APIs when available.",
     mode: "confirm",
     category: "browser",
     write: true,
@@ -265,7 +406,8 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   {
     name: "browser_click",
-    description: "Click a CSS selector in the Browser session.",
+    description:
+      "Click an element in the Browser session. Prefer suggestedSelectors from browser_snapshot (role=button[name=\"Continue\"]). CSS and text=Continue also work. Hidden duplicates are skipped.",
     mode: "confirm",
     category: "browser",
     write: true,
@@ -280,7 +422,8 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   {
     name: "browser_type",
-    description: "Type into a CSS selector in the Browser session.",
+    description:
+      "Type into a field in the Browser session. Prefer suggestedSelectors from browser_snapshot (role=textbox[name=\"Email address\"]). Do not guess input[type=email] unless the snapshot shows it.",
     mode: "confirm",
     category: "browser",
     write: true,
@@ -301,7 +444,8 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   {
     name: "browser_select",
-    description: "Select an option in a <select> by CSS selector.",
+    description:
+      "Select an option in a <select>. Prefer suggestedSelectors / role=combobox from browser_snapshot.",
     mode: "confirm",
     category: "browser",
     write: true,
@@ -317,7 +461,8 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   {
     name: "browser_screenshot",
-    description: "Capture a JPEG screenshot of the current Browser session page.",
+    description:
+      "Capture a JPEG of the current Browser session page and save it for the user to see in chat.",
     mode: "auto",
     category: "browser",
     parameters: {
@@ -331,7 +476,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "browser_snapshot",
     description:
-      "Return an accessibility / DOM snapshot of the current page for choosing selectors.",
+      "Accessibility snapshot plus suggestedSelectors (role=…[name=\"…\"]) to pass to browser_click / browser_type. Also saves a page JPEG for the user in chat. Always snapshot before typing or clicking unfamiliar pages.",
     mode: "auto",
     category: "browser",
     parameters: {
@@ -356,7 +501,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "browser_session_takeover",
     description:
-      "Hand the Browser session to the human (take-over). Agent actions blocked until resume.",
+      "Hand the Browser session to the human (Drive). Agent actions blocked until resume.",
     mode: "auto",
     category: "browser",
     parameters: {
@@ -367,9 +512,154 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   },
   {
     name: "browser_session_resume",
-    description: "Return a paused or human take-over Browser session to agent mode.",
+    description: "Return a paused or human-Drive Browser session to agent mode.",
     mode: "auto",
     category: "browser",
+    parameters: {
+      type: "object",
+      properties: { sessionId: { type: "string" } },
+      required: ["sessionId"],
+    },
+  },
+  // --- Computer Use (agent Linux desktop + noVNC; Docker Local) ---
+  {
+    name: "computer_session_create",
+    description:
+      "Start an agent-owned Linux desktop sandbox (Docker) with noVNC. Opens Canvas → Computer so the human can watch or Drive. Local + Docker only.",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Optional desktop title" },
+      },
+    },
+  },
+  {
+    name: "computer_session_list",
+    description: "List open Computer Use sessions.",
+    mode: "auto",
+    category: "computer",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "computer_session_close",
+    description: "Stop a Computer Use desktop container.",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: { sessionId: { type: "string" } },
+      required: ["sessionId"],
+    },
+  },
+  {
+    name: "computer_screenshot",
+    description: "Capture a screenshot of the agent desktop.",
+    mode: "auto",
+    category: "computer",
+    parameters: {
+      type: "object",
+      properties: { sessionId: { type: "string" } },
+      required: ["sessionId"],
+    },
+  },
+  {
+    name: "computer_click",
+    description: "Click at desktop coordinates (pixels).",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        sessionId: { type: "string" },
+        x: { type: "number" },
+        y: { type: "number" },
+        button: {
+          type: "string",
+          enum: ["left", "right", "middle"],
+        },
+      },
+      required: ["sessionId", "x", "y"],
+    },
+  },
+  {
+    name: "computer_type",
+    description: "Type text into the agent desktop (focused window).",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        sessionId: { type: "string" },
+        text: { type: "string" },
+      },
+      required: ["sessionId", "text"],
+    },
+  },
+  {
+    name: "computer_key",
+    description: "Press a key on the agent desktop (e.g. Return, Tab, ctrl+c).",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        sessionId: { type: "string" },
+        key: { type: "string" },
+      },
+      required: ["sessionId", "key"],
+    },
+  },
+  {
+    name: "computer_scroll",
+    description: "Scroll the agent desktop up or down.",
+    mode: "confirm",
+    category: "computer",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        sessionId: { type: "string" },
+        direction: { type: "string", enum: ["up", "down"] },
+        amount: { type: "number" },
+      },
+      required: ["sessionId", "direction"],
+    },
+  },
+  {
+    name: "computer_session_pause",
+    description: "Pause agent desktop actions.",
+    mode: "auto",
+    category: "computer",
+    parameters: {
+      type: "object",
+      properties: { sessionId: { type: "string" } },
+      required: ["sessionId"],
+    },
+  },
+  {
+    name: "computer_session_takeover",
+    description:
+      "Hand the desktop to the human via noVNC (Drive). Agent actions blocked until resume.",
+    mode: "auto",
+    category: "computer",
+    parameters: {
+      type: "object",
+      properties: { sessionId: { type: "string" } },
+      required: ["sessionId"],
+    },
+  },
+  {
+    name: "computer_session_resume",
+    description: "Return Computer Use control to the agent.",
+    mode: "auto",
+    category: "computer",
     parameters: {
       type: "object",
       properties: { sessionId: { type: "string" } },
@@ -693,6 +983,79 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
     description: "List available subagents (id, name, backend, description).",
     mode: "auto",
     parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "list_harness_components",
+    description:
+      "List the eight Harness2-style editable harness components for this agent (system prompt, guardrails, memory, skills, tool guidance, scripts, subagents, plugins). Prefer this before inventing a parallel knowledge store.",
+    mode: "auto",
+    category: "platform",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "read_harness_component",
+    description:
+      "Read one harness component by id (system_prompt, guardrails, memory, skills, tool_guidance, scripts, subagents, middleware_plugins).",
+    mode: "auto",
+    category: "platform",
+    parameters: {
+      type: "object",
+      properties: {
+        componentId: {
+          type: "string",
+          description:
+            "One of: system_prompt, guardrails, memory, skills, tool_guidance, scripts, subagents, middleware_plugins",
+        },
+      },
+      required: ["componentId"],
+    },
+  },
+  {
+    name: "propose_harness_edit",
+    description:
+      "Propose or apply an edit to a harness component. system_prompt and tool_guidance apply with confirmation. guardrails/memory/skills/scripts stage Reflection proposals for human approval. subagents and middleware_plugins return the existing tool path (create_agent / scaffold_plugin).",
+    mode: "confirm",
+    write: true,
+    category: "platform",
+    parameters: {
+      type: "object",
+      properties: {
+        componentId: {
+          type: "string",
+          description:
+            "One of: system_prompt, guardrails, memory, skills, tool_guidance, scripts, subagents, middleware_plugins",
+        },
+        content: {
+          type: "string",
+          description: "Full replacement text / rule body / skill body / memory text",
+        },
+        title: { type: "string" },
+        description: { type: "string" },
+        targetId: {
+          type: "string",
+          description: "Optional stable id for Reflection proposals",
+        },
+      },
+      required: ["componentId"],
+    },
+  },
+  {
+    name: "search_harness_library",
+    description:
+      "Search adopted harness edits and evidence-backed lessons from prior Propose/Probe/Compose runs (INDEX and EXPERIENCE). Use before reinventing a fix for a similar blocked task.",
+    mode: "auto",
+    category: "platform",
+    parameters: {
+      type: "object",
+      properties: {
+        task: {
+          type: "string",
+          description:
+            "The current task or blocked capability, used for keyword matching.",
+        },
+        limit: { type: "integer", minimum: 1, maximum: 10 },
+      },
+    },
   },
   {
     name: "todo_write",
@@ -1071,6 +1434,73 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
         },
       },
       required: ["workflowId"],
+    },
+  },
+  {
+    name: "bench_run_inference",
+    description:
+      "Pinned chat completion for router benches. Pass rosterId (or provider+model) and a frozen userMessage. Uses platform supply keys only. Never re-routes through Auto.",
+    mode: "auto",
+    category: "bench",
+    write: false,
+    parameters: {
+      type: "object",
+      properties: {
+        rosterId: { type: "string", description: "Auto roster row id" },
+        provider: { type: "string" },
+        model: { type: "string" },
+        userMessage: { type: "string" },
+        system: { type: "string" },
+        maxTokens: { type: "number" },
+      },
+      required: ["userMessage"],
+    },
+  },
+  {
+    name: "bench_run_suite",
+    description:
+      "Run a GodMode Inference quality bench suite across available platform roster rows and write scores into platform_meta for Auto capabilityScore blend.",
+    mode: "auto",
+    category: "bench",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        suiteId: {
+          type: "string",
+          description:
+            "bench-router-trivial | bench-router-browser-light | bench-router-coding-light",
+        },
+        rosterIds: {
+          type: "array",
+          items: { type: "string" },
+          description: "Optional roster id filter",
+        },
+      },
+      required: ["suiteId"],
+    },
+  },
+  {
+    name: "record_bench_score",
+    description:
+      "Write one bench score row (suite × roster) into platform_meta. Prefer bench_run_suite for full runs.",
+    mode: "auto",
+    category: "bench",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        rosterId: { type: "string" },
+        provider: { type: "string" },
+        model: { type: "string" },
+        suiteId: { type: "string" },
+        score: { type: "number" },
+        ok: { type: "boolean" },
+        latencyMs: { type: "number" },
+        gates: { type: "object" },
+        error: { type: "string" },
+      },
+      required: ["rosterId", "provider", "model", "suiteId", "score", "ok"],
     },
   },
   {
@@ -1550,7 +1980,7 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
   {
     name: "github_repo_create",
     description:
-      "Create a new public GitHub repository using Personal Vault GitHub Connect (the connected user, not the host App). Always requires confirmation, including full autonomy. Never deletes repositories. Refuses the platform GitHub account. Optional owner is an org login; omit to create under the connected user. After create, sets origin on the coding workspace unless setRemote is false. Then git_push / github_pr_create.",
+      "Create a new public GitHub repository using Vault GitHub Connect (the connected user, not the host App). Always requires confirmation, including full autonomy. Never deletes repositories. Refuses the platform GitHub account. Optional owner is an org login; omit to create under the connected user. After create, sets origin on the coding workspace unless setRemote is false. Then git_push / github_pr_create.",
     mode: "confirm",
     category: "coding",
     write: true,
@@ -2024,6 +2454,243 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
       },
     },
   },
+  // --- Notebook (grant-scoped research session) ---
+  {
+    name: "list_notebooks",
+    description:
+      "List the signed-in user's notebooks. Notebooks hold grant-scoped sources, notes, and research chat.",
+    mode: "auto",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "get_notebook",
+    description:
+      "Get one notebook with its granted sources and notes. Defaults to the active notebook.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+      },
+    },
+  },
+  {
+    name: "create_notebook",
+    description: "Create a notebook binder for grant-scoped research.",
+    mode: "auto",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Notebook title." },
+      },
+      required: ["title"],
+    },
+  },
+  {
+    name: "update_notebook",
+    description: "Rename a notebook binder. Defaults to the active notebook.",
+    mode: "auto",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        title: { type: "string", description: "New title." },
+      },
+      required: ["title"],
+    },
+  },
+  {
+    name: "delete_notebook",
+    description:
+      "Delete a notebook binder. Requires confirmation. Defaults to the active notebook.",
+    mode: "confirm",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+      },
+    },
+  },
+  {
+    name: "add_notebook_source",
+    description:
+      "Grant a wiki page, vault item, record, or plugin source to a notebook. Only granted sources can be read or cited.",
+    mode: "auto",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        sourceKind: {
+          type: "string",
+          enum: ["wiki_page", "vault_secret", "record", "plugin"],
+        },
+        sourceId: { type: "string" },
+        label: { type: "string", description: "Optional display label." },
+      },
+      required: ["sourceKind", "sourceId"],
+    },
+  },
+  {
+    name: "remove_notebook_source",
+    description:
+      "Revoke a notebook source grant. Pass sourceRowId, or sourceKind + sourceId. Requires confirmation.",
+    mode: "confirm",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        sourceRowId: { type: "string" },
+        sourceKind: {
+          type: "string",
+          enum: ["wiki_page", "vault_secret", "record", "plugin"],
+        },
+        sourceId: { type: "string" },
+      },
+    },
+  },
+  {
+    name: "notebook_chat",
+    description:
+      "Read grant-scoped notebook context for a question and return the sources and excerpts to cite. Use this instead of global wiki search when the user asks about a notebook.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        query: { type: "string", description: "Question or search query." },
+        maxChars: {
+          type: "integer",
+          description: "Optional excerpt budget. Defaults to the notebook service limit.",
+        },
+      },
+      required: ["query"],
+    },
+  },
+  {
+    name: "list_notebook_sources",
+    description:
+      "List sources granted to a notebook. Only these sources may be read or cited. Defaults to the active notebook.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+      },
+    },
+  },
+  {
+    name: "read_granted_source",
+    description:
+      "Read one granted notebook source (wiki page text, or vault item metadata). Ungranted sources are rejected.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        sourceKind: {
+          type: "string",
+          enum: ["wiki_page", "vault_secret", "record", "plugin"],
+        },
+        sourceId: { type: "string" },
+      },
+      required: ["sourceKind", "sourceId"],
+    },
+  },
+  {
+    name: "search_notebook",
+    description:
+      "Search granted notebook wiki sources only. Does not search the global wiki. Defaults to the active notebook.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        q: { type: "string", description: "Search query" },
+      },
+      required: ["q"],
+    },
+  },
+  {
+    name: "cite_sources",
+    description:
+      "Return citation objects for granted sources used in the answer. Pass source ids that were granted.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        citations: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              sourceKind: {
+                type: "string",
+                enum: ["wiki_page", "vault_secret", "record", "plugin"],
+              },
+              sourceId: { type: "string" },
+              quote: { type: "string" },
+            },
+            required: ["sourceKind", "sourceId"],
+          },
+        },
+      },
+      required: ["citations"],
+    },
+  },
+  {
+    name: "write_notebook_note",
+    description: "Create a notebook-local note (not a Wiki page). Defaults to the active notebook.",
+    mode: "auto",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        notebookId: {
+          type: "string",
+          description: "Notebook id. Defaults to the active notebook.",
+        },
+        title: { type: "string" },
+        bodyMarkdown: { type: "string" },
+      },
+      required: ["title"],
+    },
+  },
   {
     name: supersededStaticName("create_wiki_page"),
     description:
@@ -2068,6 +2735,152 @@ export const AI_TOOL_REGISTRY: AiToolDef[] = [
       type: "object",
       properties: { id: { type: "string" } },
       required: ["id"],
+    },
+  },
+  // --- Training (Local trainer / Autoresearch) ---
+  {
+    name: "list_training_backends",
+    description:
+      "List registered model training backends and whether each is available on this host. Call before start_training.",
+    mode: "auto",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "list_training_jobs",
+    description: "List recent training jobs with status and progress.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: {
+        limit: { type: "integer", description: "Max jobs (default 20, cap 100)." },
+      },
+    },
+  },
+  {
+    name: "get_training_job",
+    description: "Get one training job by id, including status, progress, and error.",
+    mode: "auto",
+    parameters: {
+      type: "object",
+      properties: { id: { type: "string" } },
+      required: ["id"],
+    },
+  },
+  {
+    name: "list_training_datasets",
+    description:
+      "List built training datasets available to start_training.",
+    mode: "auto",
+    parameters: { type: "object", properties: {} },
+  },
+  {
+    name: "start_training",
+    description:
+      "Start a LoRA/QLoRA or external-script training job. Requires confirmation. One trainer runs at a time. Check list_training_backends and list_training_datasets first.",
+    mode: "confirm",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        adapterName: { type: "string", description: "Adapter name." },
+        datasetId: { type: "string", description: "Built dataset id." },
+        datasetPath: {
+          type: "string",
+          description: "Absolute dataset path when no datasetId is used.",
+        },
+        baseModel: { type: "string" },
+        backendId: { type: "string" },
+        epochs: { type: "number" },
+        learningRate: { type: "number" },
+        loraRank: { type: "integer" },
+        budgetSeconds: { type: "integer" },
+        domain: { type: "string" },
+        description: { type: "string" },
+      },
+      required: ["adapterName"],
+    },
+  },
+  {
+    name: "report_capability_gap",
+    description:
+      "Record a missing GodMode capability (surface, action, or tool) for the RSI loop. Use when you cannot complete a user request because no tool or UI action exists.",
+    mode: "auto",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        feature: { type: "string", description: "Feature or surface name." },
+        action: {
+          type: "string",
+          description: "What the agent needed to do but could not.",
+        },
+        detail: { type: "string", description: "Reproduction or context." },
+      },
+      required: ["feature", "action"],
+    },
+  },
+  {
+    name: "build_capability",
+    description:
+      "Start the build-that path after a missing capability. Runs the bounded harness Propose/Probe/Compose loop with a default tool-guidance candidate, adopts the best edit, and opens Knowledge. Call when the user chooses Build the capability now.",
+    mode: "confirm",
+    write: true,
+    category: "platform",
+    parameters: {
+      type: "object",
+      required: ["feature", "action"],
+      properties: {
+        feature: { type: "string", description: "Feature or surface name." },
+        action: {
+          type: "string",
+          description: "What the agent needed to do but could not.",
+        },
+        detail: { type: "string", description: "Reproduction or context." },
+        agentId: { type: "string" },
+        gapId: { type: "string" },
+        candidates: {
+          type: "array",
+          description:
+            "Optional 1-3 harness candidates. Defaults to one tool-guidance edit from feature/action/detail.",
+          minItems: 1,
+          maxItems: 3,
+          items: {
+            type: "object",
+            required: ["componentId", "content"],
+            properties: {
+              componentId: {
+                type: "string",
+                enum: [
+                  "system_prompt",
+                  "guardrails",
+                  "memory",
+                  "skills",
+                  "tool_guidance",
+                  "scripts",
+                ],
+              },
+              content: { type: "string" },
+              title: { type: "string" },
+            },
+          },
+        },
+      },
+    },
+  },
+  {
+    name: "cancel_training",
+    description:
+      "Cancel the active training job. Requires confirmation. Returns cancelled=false when no job is running.",
+    mode: "confirm",
+    write: true,
+    parameters: {
+      type: "object",
+      properties: {
+        id: {
+          type: "string",
+          description: "Optional job id. Only the active job can be cancelled.",
+        },
+      },
     },
   },
   // --- DM / chat ---
@@ -2798,6 +3611,24 @@ export function isCodingTool(name: string): boolean {
 }
 
 /** Browser stage tools (Local Playwright; Cloud gated via browserStageAllowed). */
+export const COMPUTER_TOOL_NAMES = new Set<string>([
+  "computer_session_create",
+  "computer_session_list",
+  "computer_session_close",
+  "computer_screenshot",
+  "computer_click",
+  "computer_type",
+  "computer_key",
+  "computer_scroll",
+  "computer_session_pause",
+  "computer_session_takeover",
+  "computer_session_resume",
+]);
+
+export function isComputerToolName(name: string): boolean {
+  return COMPUTER_TOOL_NAMES.has(name);
+}
+
 export const BROWSER_TOOL_NAMES = new Set<string>([
   "browser_session_create",
   "browser_session_list",
@@ -2914,6 +3745,20 @@ export function departmentToolNames(departmentId: string): string[] {
   return [...core, ...plugin];
 }
 
+/** Persona default before browser and computer handoff tools were granted. */
+export const LEGACY_PERSONAL_DIGITAL_YOU_TOOL_NAMES = new Set<string>([
+  "remember",
+  "list_user_calendar",
+  "create_user_calendar_event",
+  "list_user_tasks",
+  "create_user_task",
+  "list_wiki_pages",
+  "read_wiki_page",
+  "web_search",
+  "fetch_url",
+  "open_surface",
+]);
+
 /** Personal workspaces: tools granted to Digital You by default. */
 export const PERSONAL_DIGITAL_YOU_TOOL_NAMES = [
   "remember",
@@ -2925,7 +3770,12 @@ export const PERSONAL_DIGITAL_YOU_TOOL_NAMES = [
   "read_wiki_page",
   "web_search",
   "fetch_url",
-] as const;
+  "open_surface",
+  "ask_user_choice",
+  "ask_user_secure",
+  ...BROWSER_TOOL_NAMES,
+  ...COMPUTER_TOOL_NAMES,
+];
 
 function allRegisteredTools(): AiToolDef[] {
   const staticTools = effectiveStaticTools();
@@ -3003,6 +3853,7 @@ export function isToolVisibleForAgent(
   const agent = getAgent(db, agentId);
   if (CODING_TOOL_NAMES.has(toolName) && !agentCodeAccess(agent)) return false;
   if (BROWSER_TOOL_NAMES.has(toolName) && !browserStageAllowed()) return false;
+  if (COMPUTER_TOOL_NAMES.has(toolName) && !computerStageAllowed()) return false;
   return true;
 }
 
@@ -3011,10 +3862,12 @@ function visibleTools(db?: AppDatabase, agentId?: string): AiToolDef[] {
   const agent = db && agentId ? getAgent(db, agentId) : null;
   const codeAccess = agentCodeAccess(agent);
   const browserOk = browserStageAllowed();
+  const computerOk = computerStageAllowed();
   return allRegisteredTools().filter((t) => {
     if (allowed && !allowed.has(t.name)) return false;
     if (CODING_TOOL_NAMES.has(t.name) && !codeAccess) return false;
     if (BROWSER_TOOL_NAMES.has(t.name) && !browserOk) return false;
+    if (COMPUTER_TOOL_NAMES.has(t.name) && !computerOk) return false;
     return true;
   });
 }

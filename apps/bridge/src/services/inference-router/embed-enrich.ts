@@ -69,7 +69,7 @@ export function cosine(a: number[], b: number[]): number {
   return Math.min(1, Math.max(-1, dot / denom));
 }
 
-async function embedOne(
+export async function embedOne(
   base: string,
   text: string,
   signal: AbortSignal
@@ -98,7 +98,7 @@ async function embedOne(
   return emb.map((x) => Number(x));
 }
 
-function pickBest(
+export function pickBest(
   scores: Array<[string, number]>
 ): { key: string; top1: number; top2?: number } | null {
   const ranked = [...scores].sort((a, b) => b[1] - a[1]);
@@ -111,23 +111,27 @@ function pickBest(
   };
 }
 
-async function scoreLabels(
+export async function scoreLabels(
   base: string,
   promptVec: number[],
   labels: LabelProto[],
-  signal: AbortSignal
+  signal: AbortSignal,
+  cache: Map<string, number[]> = labelCache
 ): Promise<Array<[string, number]>> {
   const out: Array<[string, number]> = [];
   for (const lab of labels) {
-    let emb = labelCache.get(lab.key);
+    let emb = cache.get(lab.key);
     if (!emb) {
       emb = await embedOne(base, lab.text, signal);
-      labelCache.set(lab.key, emb);
+      cache.set(lab.key, emb);
     }
     out.push([lab.key, cosine(promptVec, emb)]);
   }
   return out;
 }
+
+export const EMBED_CONFIDENCE_THRESHOLD = CONFIDENCE_THRESHOLD;
+export const EMBED_TIMEOUT_MS_DEFAULT = EMBED_TIMEOUT_MS;
 
 /** Reset label cache (tests). */
 export function resetEmbedLabelCacheForTests(): void {

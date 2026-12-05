@@ -1,0 +1,22 @@
+{
+  "id": "godmode-plugin-train",
+  "version": "0.1.0",
+  "name": "Train studio",
+  "description": "Directory Plugins studio for LoRA/QLoRA adapters and Autoresearch novel-model loops. Uses host AiTrainingManager, datasets, and adapter serve APIs.",
+  "engine": "^0.1.0",
+  "kernelApiVersion": 1,
+  "dataPlane": "domain",
+  "departments": ["train"],
+  "capabilities": {
+    "tools": {
+      "names": [
+        "list_training_jobs",
+        "enqueue_training_job",
+        "cancel_training_job",
+        "list_research_runs"
+      ]
+    }
+  },
+  "bridge": { "entry": "bundle/bridge.js" },
+  "web": { "entry": "bundle/web.js" }
+}
