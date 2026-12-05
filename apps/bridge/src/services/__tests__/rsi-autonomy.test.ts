@@ -6,6 +6,7 @@ import { createReflectionProposal } from "../reflection-proposals.js";
 import {
   getRsiAutonomy,
   listRsiCapabilityGaps,
+  listRsiRuns,
   patchRsiAutonomy,
   recordRsiCapabilityGap,
   rollbackRsiRun,
@@ -87,9 +88,15 @@ describe("RSI autonomy", () => {
     benchState.scores = [0.8, 0.9];
   });
 
-  it("defaults to off and persists policy changes", () => {
+  it("defaults to auto, scheduled, and persists policy changes", () => {
     const db = makeDb();
-    expect(getRsiAutonomy(db).mode).toBe("off");
+    const defaults = getRsiAutonomy(db);
+    expect(defaults.mode).toBe("auto");
+    expect(defaults.schedule.enabled).toBe(true);
+    expect(defaults.allowKinds).toEqual(["memory", "rule", "skill"]);
+    expect(defaults.allowHarnessComponents).toContain("tool_guidance");
+    expect(defaults.autoBuildGaps).toBe(true);
+    expect(defaults.benchSuiteId).toBe("bench-router-trivial");
     const next = patchRsiAutonomy(db, {
       mode: "auto",
       maxRunsPerDay: 2,
@@ -113,6 +120,7 @@ describe("RSI autonomy", () => {
 
   it("skips when off, killed, or over budget", async () => {
     const db = makeDb();
+    patchRsiAutonomy(db, { mode: "off" });
     const off = await runRsiCycle({ db, reflectionRunner: async () => ({ ok: true, agentId: "intelligence", trigger: "manual", summary: "ok" }) });
     expect(off.status).toBe("skipped");
     expect(off.reason).toMatch(/off/i);
@@ -408,5 +416,38 @@ describe("RSI autonomy", () => {
     });
     expect(gap.status).toBe("draft");
     expect(listRsiCapabilityGaps(db)).toHaveLength(1);
+  });
+
+  it("processes open capability gaps through the shared harness loop", async () => {
+    const db = makeDb();
+    db.prepare(
+      `INSERT INTO ai_agents
+         (id, name, backend, enabled, is_template, system_prompt, config_json)
+       VALUES ('intelligence', 'Intelligence', 'local', 1, 0, 'BASE_PROMPT_MARKER', '{}')
+       ON CONFLICT(id) DO UPDATE SET
+         system_prompt = excluded.system_prompt,
+         config_json = excluded.config_json`
+    ).run();
+    const gap = await recordRsiCapabilityGap(db, {
+      feature: "quasar widget",
+      action: "open the hyperdrive",
+    });
+    const result = await runRsiCycle({
+      db,
+      reflectionRunner: async () => ({
+        ok: true,
+        agentId: "intelligence",
+        trigger: "manual",
+        summary: "no proposals",
+      }),
+    });
+    expect(result.status).toBe("ok");
+    const runs = listRsiRuns(db, 10);
+    const harness = runs.find((run) => run.kind === "harness");
+    expect(harness?.source).toBe("gap");
+    const row = db
+      .prepare(`SELECT status FROM ai_rsi_capability_gaps WHERE id = ?`)
+      .get(gap.id) as { status: string };
+    expect(row.status).toBe("built");
   });
 });

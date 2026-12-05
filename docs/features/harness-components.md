@@ -28,7 +28,7 @@ Intelligence (and later other agents) expose eight editable harness components. 
 - Agent tools: `list_harness_components`, `read_harness_component`, `propose_harness_edit`.
 - HTTP: `GET /api/ai/agents/:id/harness-components` (+ `/:componentId`, `POST …/propose`).
 
-`system_prompt` and `tool_guidance` apply on confirm and affect the next assembled turn. Rules, skills, memory, and scripts stage Reflection proposals. Subagents and plugins keep their existing create/scaffold tools.
+`system_prompt` and `tool_guidance` apply directly. Rules, skills, memory, and scripts stage Reflection proposals. In the self-improvement loop, an allowlisted component that passes the coverage probe is applied automatically and recorded in the same `ai_rsi_runs` audit feed with `kind='harness'`. Subagents and plugins keep their existing create/scaffold tools.
 
 Platform early/late harness blocks and model harness profiles remain code-owned (see [[harness-profiles]], [[model-harness-profiles]]).
 

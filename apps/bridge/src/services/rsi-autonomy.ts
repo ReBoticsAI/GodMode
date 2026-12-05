@@ -19,9 +19,29 @@ import {
 } from "../tenant-registry.js";
 import { githubAppConfigured } from "./github-app.js";
 import { createCoreGithubIssue } from "./github-app-issues.js";
+import { updateAgent } from "./agents/agents-db.js";
+import { setHarnessToolGuidance } from "./harness-components.js";
+import { deleteRuleFile } from "./ai-rules.js";
+import { deleteSkillFile } from "./ai-skills.js";
 
 export type RsiAutonomyMode = "off" | "propose" | "auto";
 export type RsiApplyKind = "memory" | "rule" | "skill";
+export type RsiHarnessComponent =
+  | "system_prompt"
+  | "guardrails"
+  | "memory"
+  | "skills"
+  | "tool_guidance"
+  | "scripts";
+
+export const RSI_HARNESS_COMPONENTS: RsiHarnessComponent[] = [
+  "system_prompt",
+  "guardrails",
+  "memory",
+  "skills",
+  "tool_guidance",
+  "scripts",
+];
 
 export interface RsiSchedule {
   enabled: boolean;
@@ -35,6 +55,10 @@ export interface RsiAutonomyConfig {
   maxRunsPerDay: number;
   maxApplyPerRun: number;
   allowKinds: RsiApplyKind[];
+  /** Editable harness components the loop may auto-apply after a probe. */
+  allowHarnessComponents: RsiHarnessComponent[];
+  /** Pick up open capability gaps during a scheduled or manual cycle. */
+  autoBuildGaps: boolean;
   /** Catalog model id for reflection. null means Auto. */
   modelId: string | null;
   benchSuiteId: string | null;
@@ -47,7 +71,9 @@ export interface RsiAutonomyConfig {
 
 export interface RsiRunRow {
   id: string;
+  kind: string;
   mode: string;
+  source: string | null;
   trigger: string;
   status: string;
   started_at: string;
@@ -66,10 +92,14 @@ export interface RsiAppliedChange {
     | "rule_activation"
     | "skill_activation"
     | "proposal_rule"
-    | "proposal_skill";
+    | "proposal_skill"
+    | "harness_edit"
+    | "harness_proposal";
   memoryId?: string;
   targetId?: string;
   proposalId?: string;
+  componentId?: RsiHarnessComponent;
+  after?: string;
   before: {
     status?: string;
     enabled?: number;
@@ -83,7 +113,10 @@ export interface RsiAppliedChange {
     departmentsJson?: string | null;
     priority?: number;
     toolsJson?: string | null;
+    systemPrompt?: string;
+    toolGuidance?: string;
   };
+  deleteOnRollback?: boolean;
 }
 
 export interface RsiRunDeps {
@@ -101,17 +134,19 @@ export interface RsiRunDeps {
 
 const CONFIG_KEY = "rsi.autonomy";
 const DEFAULT_CONFIG: RsiAutonomyConfig = {
-  mode: "off",
+  mode: "auto",
   killSwitch: false,
   maxRunsPerDay: 3,
   maxApplyPerRun: 3,
-  allowKinds: ["memory"],
+  allowKinds: ["memory", "rule", "skill"],
+  allowHarnessComponents: [...RSI_HARNESS_COMPONENTS],
+  autoBuildGaps: true,
   modelId: null,
-  benchSuiteId: null,
+  benchSuiteId: "bench-router-trivial",
   benchRegressionTolerance: 0.05,
   fileCapabilityIssues: false,
   schedule: {
-    enabled: false,
+    enabled: true,
     cron: "0 3 * * *",
     timezone: "America/Denver",
   },
@@ -122,11 +157,26 @@ function nowSql(db: AppDatabase): string {
   return (db.prepare(`SELECT datetime('now') AS t`).get() as { t: string }).t;
 }
 
+function ensureColumn(
+  db: AppDatabase,
+  table: string,
+  column: string,
+  definition: string
+): void {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all() as Array<{
+    name: string;
+  }>;
+  if (columns.some((row) => row.name === column)) return;
+  db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+}
+
 export function ensureRsiSchema(db: AppDatabase): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS ai_rsi_runs (
       id TEXT PRIMARY KEY,
+      kind TEXT NOT NULL DEFAULT 'reflection',
       mode TEXT NOT NULL,
+      source TEXT,
       trigger TEXT NOT NULL,
       status TEXT NOT NULL,
       started_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -153,6 +203,9 @@ export function ensureRsiSchema(db: AppDatabase): void {
     CREATE INDEX IF NOT EXISTS ai_rsi_capability_gaps_created_idx
       ON ai_rsi_capability_gaps(created_at DESC);
   `);
+  ensureColumn(db, "ai_rsi_runs", "kind", "TEXT NOT NULL DEFAULT 'reflection'");
+  ensureColumn(db, "ai_rsi_runs", "source", "TEXT");
+  ensureColumn(db, "ai_rsi_runs", "probe_json", "TEXT");
   db.prepare(
     `UPDATE ai_rsi_runs
         SET status = 'error', error = 'Run interrupted', finished_at = datetime('now')
@@ -171,12 +224,23 @@ function mergeConfig(raw: Partial<RsiAutonomyConfig> | null): RsiAutonomyConfig 
           kind === "memory" || kind === "rule" || kind === "skill"
       )
     : [...base.allowKinds];
+  const allowHarnessComponents = Array.isArray(raw.allowHarnessComponents)
+    ? raw.allowHarnessComponents.filter(
+        (component): component is RsiHarnessComponent =>
+          RSI_HARNESS_COMPONENTS.includes(component)
+      )
+    : [...base.allowHarnessComponents];
   return {
     mode,
     killSwitch: raw.killSwitch === true,
     maxRunsPerDay: clampInt(raw.maxRunsPerDay, 1, 24, base.maxRunsPerDay),
     maxApplyPerRun: clampInt(raw.maxApplyPerRun, 0, 20, base.maxApplyPerRun),
     allowKinds: allowKinds.length ? allowKinds : ["memory"],
+    allowHarnessComponents,
+    autoBuildGaps:
+      raw.autoBuildGaps === undefined
+        ? base.autoBuildGaps
+        : raw.autoBuildGaps === true,
     benchSuiteId:
       typeof raw.benchSuiteId === "string" && raw.benchSuiteId.trim()
         ? raw.benchSuiteId.trim()
@@ -273,6 +337,47 @@ function runsInLastDay(db: AppDatabase): number {
   ).n;
 }
 
+export function rsiRunBudgetExceeded(db: AppDatabase): boolean {
+  return runsInLastDay(db) >= getRsiAutonomy(db).maxRunsPerDay;
+}
+
+export function listOpenRsiCapabilityGaps(
+  db: AppDatabase,
+  limit = 3
+): Array<{
+  id: string;
+  feature: string;
+  action: string;
+  detail: string;
+}> {
+  ensureRsiSchema(db);
+  return db
+    .prepare(
+      `SELECT id, feature, action, detail FROM ai_rsi_capability_gaps
+        WHERE status = 'draft'
+        ORDER BY created_at ASC
+        LIMIT ?`
+    )
+    .all(Math.min(10, Math.max(1, limit))) as Array<{
+    id: string;
+    feature: string;
+    action: string;
+    detail: string;
+  }>;
+}
+
+export function setRsiCapabilityGapStatus(
+  db: AppDatabase,
+  id: string,
+  status: string,
+  error?: string
+): void {
+  ensureRsiSchema(db);
+  db.prepare(
+    `UPDATE ai_rsi_capability_gaps SET status = ?, error = ? WHERE id = ?`
+  ).run(status, error ?? null, id);
+}
+
 function benchAverage(
   records: Array<{ score?: number; error?: string | null }>
 ): number | null {
@@ -320,15 +425,26 @@ function skipRun(
   db: AppDatabase,
   mode: RsiAutonomyMode,
   trigger: string,
-  reason: string
+  reason: string,
+  kind = "reflection",
+  source: string | null = trigger
 ): { run: RsiRunRow; status: "skipped"; reason: string } {
   const id = randomUUID();
   const startedAt = nowSql(db);
   db.prepare(
     `INSERT INTO ai_rsi_runs
-       (id, mode, trigger, status, started_at, finished_at, summary_json)
-     VALUES (?, ?, ?, 'skipped', ?, ?, ?)`
-  ).run(id, mode, trigger, startedAt, startedAt, JSON.stringify({ reason }));
+       (id, kind, mode, source, trigger, status, started_at, finished_at, summary_json)
+     VALUES (?, ?, ?, ?, ?, 'skipped', ?, ?, ?)`
+  ).run(
+    id,
+    kind,
+    mode,
+    source,
+    trigger,
+    startedAt,
+    startedAt,
+    JSON.stringify({ reason })
+  );
   return { run: getRsiRun(db, id)!, status: "skipped", reason };
 }
 
@@ -433,7 +549,7 @@ function applyPendingKnowledge(
   return applied;
 }
 
-function memorySnapshot(
+export function memorySnapshot(
   db: AppDatabase,
   id: string,
   agentId: string
@@ -455,7 +571,7 @@ function memorySnapshot(
   };
 }
 
-function ruleSnapshot(
+export function ruleSnapshot(
   db: AppDatabase,
   id: string,
   agentId: string
@@ -491,7 +607,7 @@ function ruleSnapshot(
   };
 }
 
-function skillSnapshot(
+export function skillSnapshot(
   db: AppDatabase,
   id: string,
   agentId: string
@@ -630,9 +746,10 @@ export async function runRsiCycle(
   const id = randomUUID();
   const startedAt = nowSql(db);
   db.prepare(
-    `INSERT INTO ai_rsi_runs (id, mode, trigger, status, started_at)
-     VALUES (?, ?, ?, 'running', ?)`
-  ).run(id, config.mode, trigger, startedAt);
+    `INSERT INTO ai_rsi_runs
+       (id, kind, mode, source, trigger, status, started_at)
+     VALUES (?, 'reflection', ?, ?, ?, 'running', ?)`
+  ).run(id, config.mode, trigger, trigger, startedAt);
 
   const beforeProposals = beforePendingProposalIds(db, agentId);
   const beforeMemories = beforePendingMemoryIds(db, agentId);
@@ -780,6 +897,55 @@ export async function runRsiCycle(
     }
   }
 
+  const gapsProcessed: Array<{ id: string; status: string }> = [];
+  if (
+    config.mode === "auto" &&
+    config.autoBuildGaps &&
+    config.allowHarnessComponents.length > 0
+  ) {
+    const openGaps = listOpenRsiCapabilityGaps(
+      liveDb,
+      Math.min(config.maxApplyPerRun, 3)
+    );
+    for (const gap of openGaps) {
+      const task = `${gap.feature}: ${gap.action}.${gap.detail ? ` ${gap.detail}` : ""}`;
+      const candidates = [
+        {
+          componentId: "tool_guidance" as const,
+          content: `For ${gap.feature}: ${gap.action}.${gap.detail ? ` ${gap.detail}` : ""}`,
+        },
+      ];
+      try {
+        const { runHarnessLoop } = await import("./harness-loop.js");
+        const result = await runHarnessLoop(liveDb, {
+          agentId,
+          task,
+          gapId: gap.id,
+          candidates,
+          source: "gap",
+        });
+        gapsProcessed.push({ id: gap.id, status: result.status });
+        setRsiCapabilityGapStatus(
+          liveDb,
+          gap.id,
+          result.status === "adopted"
+            ? "built"
+            : result.status === "awaiting_approval"
+              ? "proposed"
+              : "kept"
+        );
+      } catch (err) {
+        gapsProcessed.push({ id: gap.id, status: "error" });
+        setRsiCapabilityGapStatus(
+          liveDb,
+          gap.id,
+          "error",
+          err instanceof Error ? err.message : String(err)
+        );
+      }
+    }
+  }
+
   let benchRegressionDelta: number | null = null;
   let benchRegressionTriggered = false;
   if (applied.length > 0 && config.benchSuiteId && benchBeforeAvg != null) {
@@ -844,6 +1010,8 @@ export async function runRsiCycle(
       ? "partial"
       : "ok";
   const summary = {
+    kind: "reflection",
+    source: trigger,
     agentId,
     mode: config.mode,
     reflectionSummary: reflection.summary,
@@ -857,6 +1025,7 @@ export async function runRsiCycle(
     pendingRules,
     pendingSkills,
     applied,
+    gapsProcessed,
     bench: benchResult,
     benchRegression: {
       delta: benchRegressionDelta,
@@ -911,19 +1080,67 @@ export function rollbackRsiRun(
   if (run.rolled_back_at) {
     return { ok: false, restored: 0, errors: ["RSI run already rolled back"] };
   }
-  let summary: { applied?: RsiAppliedChange[] } = {};
+  let summary: {
+    applied?: RsiAppliedChange[];
+    changes?: RsiAppliedChange[];
+    agentId?: string;
+  } = {};
   try {
     summary = JSON.parse(run.summary_json || "{}") as {
       applied?: RsiAppliedChange[];
+      changes?: RsiAppliedChange[];
+      agentId?: string;
     };
   } catch {
     return { ok: false, restored: 0, errors: ["RSI run summary is invalid"] };
   }
-  const applied = summary.applied ?? [];
+  const applied = summary.applied ?? summary.changes ?? [];
+  if (applied.length === 0) {
+    return {
+      ok: false,
+      restored: 0,
+      errors: ["RSI run has no rollback changes"],
+    };
+  }
   const errors: string[] = [];
   let restored = 0;
   for (const change of [...applied].reverse()) {
     const targetId = change.targetId ?? change.memoryId ?? "";
+    if (change.type === "harness_edit") {
+      const agentId = summary.agentId ?? "intelligence";
+      try {
+        if (change.componentId === "system_prompt") {
+          updateAgent(db, agentId, {
+            systemPrompt: change.before.systemPrompt ?? "",
+          });
+        } else if (change.componentId === "tool_guidance") {
+          setHarnessToolGuidance(
+            db,
+            agentId,
+            change.before.toolGuidance ?? ""
+          );
+        }
+        restored += 1;
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
+      continue;
+    }
+    if (change.deleteOnRollback) {
+      try {
+        if (change.type === "proposal_rule") {
+          deleteRuleFile(db, targetId);
+        } else if (change.type === "proposal_skill") {
+          deleteSkillFile(db, targetId);
+        } else if (change.type === "proposal_memory") {
+          db.prepare(`DELETE FROM ai_memories WHERE id = ?`).run(targetId);
+        }
+        restored += 1;
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+      }
+      continue;
+    }
     if (change.type === "memory_activation") {
       try {
         db.prepare(
