@@ -13,7 +13,7 @@ npm run dev
 - Web: http://localhost:5173
 - Bridge: http://localhost:3847
 
-Fresh clone = **Control Center only** (Intelligence, wiki, tasks, structure). Copy `apps/bridge/.env.example` → `.env` before `npm run dev`. Root `.npmrc` sets `ignore-scripts=true` for Cloudflare Pages, so Bridge natives (`better-sqlite3`, `duckdb`, `node-pty`) need `npm run rebuild:natives` (or `NPM_CONFIG_IGNORE_SCRIPTS=false npm ci`). `npm run dev` / `dev:bridge` also ensure those addons before starting. Rebuild from the repo root only. Domain integrations ship as optional external plugin repos; see [docs/PLUGIN_AUTHORING.md](docs/PLUGIN_AUTHORING.md).
+Fresh clone = **Command Center only** (Intelligence, wiki, tasks, structure). Copy `apps/bridge/.env.example` → `.env` before `npm run dev`. Root `.npmrc` sets `ignore-scripts=true` for Cloudflare Pages, so Bridge natives (`better-sqlite3`, `duckdb`, `node-pty`) need `npm run rebuild:natives` (or `NPM_CONFIG_IGNORE_SCRIPTS=false npm ci`). `npm run dev` / `dev:bridge` also ensure those addons before starting. Rebuild from the repo root only. Domain integrations ship as optional external plugin repos; see [docs/PLUGIN_AUTHORING.md](docs/PLUGIN_AUTHORING.md).
 
 ## Development mode
 
@@ -94,7 +94,7 @@ Core vs plugin doctrine: [docs/CORE_VS_PLUGINS.md](docs/CORE_VS_PLUGINS.md).
 
 **Contribution shape (how we think about new work):**
 
-- Prefer **first-party Control Center depth** over bolting on SaaS APM or similar (see Platform principles above).
+- Prefer **first-party Command Center depth** over bolting on SaaS APM or similar (see Platform principles above).
 - **Owned email and domains** are Core. External calendar/mail/knowledge **sync** connectors (Gmail, Outlook, Notion, and similar) belong in **plugins**.
 - Domain-specific trading, exchange OAuth for funded agents, and vendor hardware packs belong in **plugins**, not hard core dependencies.
 - **Desktop download** (Electron + local Bridge) and **Hub PWA** (homescreen client of the hosted hub) are complementary install paths; do not collapse them into one product. Desktop installers already ship; PWA and other themes are tracked on the Roadmap.

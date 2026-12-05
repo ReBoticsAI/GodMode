@@ -214,7 +214,7 @@ Honest ceiling: still one physical VPS under everyone until Phase 5.
 Chat Session and Chat Message **reads** (HTTP Record API and agent `list_records` / `get_record`) go through the Data Router when `DATA_ROUTER_CHAT_READS` is on (default). The Router runs an in-process query step (`listRecordsDirect` / `getRecordDirect`) then a report step that JSON-clones digests so consumers never receive an `AppDatabase`. Writes, SSE/`/ws/chat`, and other ObjectTypes are unchanged. Set `DATA_ROUTER_CHAT_READS=0` for the legacy direct path.
 
 Migration style: **strangler**. Keep auth, Marketplace, plugins, and the shadcn
-Control Center. Do not ground-up rewrite the product to ship this ladder.
+Command Center. Do not ground-up rewrite the product to ship this ladder.
 
 ## Non-goals
 
