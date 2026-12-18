@@ -7,22 +7,9 @@
 **GodMode is the Command Center where you Create, Edit, Organize, Connect, Monitor, Execute, Validate and Govern yourself, your people and your agents.**
 
 <!-- Hero demo: GitHub inline video needs a github.com CDN URL (release or user-attachments). Local/repo path kept as fallback. -->
-<video
-  src="https://github.com/ReBoticsAI/GodMode/releases/download/demo-assets/demo.webm"
-  poster="docs/assets/readme/godmode-hero-poster.png"
-  width="900"
-  controls
-  muted
-  autoplay
-  loop
-  playsinline
->
-  <a href="docs/assets/readme/demo.webm">GodMode chat-first shell demo (WebM)</a>
-</video>
+
 
 ![GodMode chat-first shell](docs/assets/readme/demo.gif)
-
-> Demo also as [WebM](docs/assets/readme/demo.webm) · [GIF](docs/assets/readme/demo.gif)
 
 ## Why GodMode
 
